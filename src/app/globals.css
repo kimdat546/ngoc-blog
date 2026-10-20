@@ -168,6 +168,29 @@
   margin-top: calc(-20px - 1.25rem);
 }
 
+.gallery-dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  position: relative;
+  z-index: 2;
+  margin-top: -1.5rem;
+}
+
+.gallery-dots button {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--sage-green);
+  opacity: 0.4;
+  transition: opacity 0.2s, background 0.2s;
+}
+
+.gallery-dots button.is-active {
+  background: var(--moss-green);
+  opacity: 1;
+}
+
 .gallery-thumbs .swiper-slide {
   opacity: 0.45;
   transition: opacity 0.2s;
