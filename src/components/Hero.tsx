@@ -1,31 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-
-interface Spirit {
-  id: number;
-  x: number;
-  y: number;
-  delay: number;
-  duration: number;
-}
+import HeroScene from './hero/HeroScene';
 
 export default function Hero() {
-  const [spirits, setSpirits] = useState<Spirit[]>([]);
-
-  useEffect(() => {
-    const generateSpirits = (): Spirit[] => {
-      return Array.from({ length: 12 }, (_, i) => ({
-        id: i,
-        x: Math.random() * 100,
-        y: Math.random() * 100,
-        delay: Math.random() * 4,
-        duration: 4 + Math.random() * 2
-      }));
-    };
-    setSpirits(generateSpirits());
-  }, []);
-
   const scrollToSection = (sectionId: string) => {
     const element = document.getElementById(sectionId);
     if (element) {
@@ -36,51 +13,30 @@ export default function Hero() {
   return (
     <section
       id="hero"
-      className="relative min-h-screen flex items-center justify-center overflow-hidden"
-      style={{
-        backgroundImage: "url(/images/hero-image1.webp)",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundRepeat: "no-repeat",
-      }}
+      className="relative min-h-svh overflow-hidden bg-[#2f5f8f]"
     >
-
-      {/* Floating Forest Spirits */}
-      <div className="absolute inset-0">
-        {spirits.map((spirit) => (
-          <div
-            key={spirit.id}
-            className="spirit-orb absolute animate-float"
-            style={{
-              left: `${spirit.x}%`,
-              top: `${spirit.y}%`,
-              animationDelay: `${spirit.delay}s`,
-              animationDuration: `${spirit.duration}s`,
-            }}
-          />
-        ))}
-      </div>
+      <HeroScene />
 
       {/* Main Content */}
-      <div className="relative z-20 text-center max-w-4xl mx-auto px-4 sm:px-6">
-        <div className="mb-6 sm:mb-8 flex justify-center">
+      <div className="relative z-20 max-w-2xl px-6 pt-24 sm:pt-28 md:pt-[16vh] md:px-0 md:ml-[7vw] text-center md:text-left mx-auto md:mx-0">
+        <div className="mb-5 sm:mb-6 hidden sm:flex justify-center md:justify-start">
           <div className="w-16 h-16 sm:w-20 sm:h-20 bg-moss rounded-full flex items-center justify-center animate-float">
             <div className="icon-sparkles !text-2xl sm:!text-3xl text-white"></div>
           </div>
         </div>
 
-        <h1 className="text-4xl sm:text-5xl md:text-7xl font-bold text-white mb-4 sm:mb-6 leading-tight [text-shadow:0_0_24px_rgba(0,0,0,0.55),0_0_12px_rgba(0,0,0,0.45)]">
+        <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold text-white mb-4 sm:mb-6 leading-tight [text-shadow:0_0_24px_rgba(0,0,0,0.55),0_0_12px_rgba(0,0,0,0.45)]">
           Welcome to My
           <span className="block text-cream">Forest Blog</span>
         </h1>
 
-        <p className="text-base sm:text-lg md:text-xl text-white mb-6 sm:mb-8 max-w-2xl mx-auto leading-relaxed [text-shadow:0_0_18px_rgba(0,0,0,0.6),0_0_8px_rgba(0,0,0,0.5)] px-4">
+        <p className="text-base sm:text-lg md:text-xl text-white mb-6 sm:mb-8 max-w-md mx-auto md:mx-0 leading-relaxed [text-shadow:0_0_18px_rgba(0,0,0,0.6),0_0_8px_rgba(0,0,0,0.5)] md:px-0 px-2">
           Join me on a journey through nature-inspired stories, personal
           adventures, and articles about the magical connections between life
           and the natural world.
         </p>
 
-        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center px-4">
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center md:justify-start px-4 md:px-0">
           <button
             onClick={() => scrollToSection("blog")}
             className="btn-forest text-base sm:text-lg px-6 sm:px-8 py-3 sm:py-4"
@@ -100,7 +56,7 @@ export default function Hero() {
       </div>
 
       {/* Decorative Elements */}
-      <div className="absolute bottom-10 left-1/2 transform -translate-x-1/2 animate-bounce">
+      <div className="absolute z-20 bottom-6 left-1/2 transform -translate-x-1/2 animate-bounce motion-reduce:animate-none">
         <div className="icon-chevron-down text-2xl text-sage"></div>
       </div>
     </section>

@@ -208,3 +208,49 @@
     display: none;
   }
 }
+
+/* ---------- Layered hero ---------- */
+/* One stage with the 2752×1536 source aspect, covering the hero, anchored to
+   the bottom. --hero-focus picks which horizontal part stays in view. */
+.hero-stage {
+  --hero-focus: 0.5;
+  position: absolute;
+  bottom: 0;
+  width: max(104%, calc(104svh * 2752 / 1536));
+  aspect-ratio: 2752 / 1536;
+  left: 50%;
+  transform: translateX(calc(var(--hero-focus) * -100%));
+}
+@media (max-width: 767px) {
+  .hero-stage {
+    --hero-focus: 0.75;
+  }
+}
+.hero-petal {
+  position: absolute;
+  width: 0.55%;
+  aspect-ratio: 1 / 1.5;
+  border-radius: 60% 60% 60% 0;
+  background: radial-gradient(circle at 35% 30%, #e6d4ff, #a98ad8 70%);
+  opacity: 0;
+  pointer-events: none;
+}
+.hero-cat-closed { transition: none; }
+/* Paper texture / film grain */
+.hero-grain {
+  position: absolute;
+  inset: -60px;
+  pointer-events: none;
+  opacity: 0.16;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.45 0 0 0 0 0.4 0 0 0 1.1 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-grain { animation: hero-grain 0.9s steps(3) infinite; }
+}
+.hero-scene[data-paused='true'] .hero-grain { animation-play-state: paused; }
+@keyframes hero-grain {
+  0% { transform: translate(0, 0); }
+  33% { transform: translate(-37px, 21px); }
+  66% { transform: translate(19px, -43px); }
+}
