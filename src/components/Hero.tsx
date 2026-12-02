@@ -18,37 +18,37 @@ export default function Hero() {
       <HeroScene />
 
       {/* Main Content */}
-      <div className="relative z-20 max-w-2xl px-6 pt-24 sm:pt-28 md:pt-[16vh] md:px-0 md:ml-[7vw] text-center md:text-left mx-auto md:mx-0">
-        <div className="mb-5 sm:mb-6 hidden sm:flex justify-center md:justify-start">
+      <div className="relative z-20 max-w-[72%] sm:max-w-xl md:max-w-2xl ml-5 sm:ml-[7vw] pt-[5.25rem] sm:pt-28 md:pt-[16vh] portrait:md:pt-24 text-left">
+        <div className="mb-5 sm:mb-6 hidden md:flex portrait:hidden">
           <div className="w-16 h-16 sm:w-20 sm:h-20 bg-moss rounded-full flex items-center justify-center animate-float">
             <div className="icon-sparkles !text-2xl sm:!text-3xl text-white"></div>
           </div>
         </div>
 
-        <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold text-white mb-4 sm:mb-6 leading-tight [text-shadow:0_0_24px_rgba(0,0,0,0.55),0_0_12px_rgba(0,0,0,0.45)]">
+        <h1 className="text-[2rem] sm:text-5xl md:text-6xl portrait:sm:text-[2.6rem] font-bold text-white mb-3 sm:mb-6 leading-tight [text-shadow:0_0_24px_rgba(0,0,0,0.55),0_0_12px_rgba(0,0,0,0.45)]">
           Welcome to My
           <span className="block text-cream">Forest Blog</span>
         </h1>
 
-        <p className="text-base sm:text-lg md:text-xl text-white mb-6 sm:mb-8 max-w-md mx-auto md:mx-0 leading-relaxed [text-shadow:0_0_18px_rgba(0,0,0,0.6),0_0_8px_rgba(0,0,0,0.5)] md:px-0 px-2">
+        <p className="text-sm sm:text-lg md:text-xl portrait:sm:text-base text-white mb-5 sm:mb-8 portrait:sm:mb-5 max-w-md leading-relaxed [text-shadow:0_0_18px_rgba(0,0,0,0.6),0_0_8px_rgba(0,0,0,0.5)] ">
           Join me on a journey through nature-inspired stories, personal
           adventures, and articles about the magical connections between life
           and the natural world.
         </p>
 
-        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center md:justify-start px-4 md:px-0">
+        <div className="flex flex-row flex-wrap gap-2.5 sm:gap-4">
           <button
             onClick={() => scrollToSection("blog")}
-            className="btn-forest text-base sm:text-lg px-6 sm:px-8 py-3 sm:py-4"
+            className="btn-forest text-sm sm:text-lg portrait:sm:text-base px-4 sm:px-8 py-2.5 sm:py-4 portrait:sm:py-2.5"
           >
             <div className="flex items-center justify-center space-x-2">
               <span>Read My Stories</span>
-              <div className="icon-arrow-right text-base sm:text-lg"></div>
+              <div className="icon-arrow-right text-sm sm:text-lg"></div>
             </div>
           </button>
           <button
             onClick={() => scrollToSection("about")}
-            className="px-6 sm:px-8 py-3 sm:py-4 text-base sm:text-lg bg-moss border-2 border-moss text-white hover:border-white rounded-full transition-all duration-300"
+            className="px-4 sm:px-8 py-2.5 sm:py-4 portrait:sm:py-2.5 text-sm sm:text-lg portrait:sm:text-base bg-moss border-2 border-moss text-white hover:border-white rounded-full transition-all duration-300"
           >
             About Me
           </button>

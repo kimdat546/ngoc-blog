@@ -1,36 +1,46 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { L, Placement, boxStyle, widths, FRAME } from './layout';
+import { preload } from 'react-dom';
+import { L, Placement, boxStyle, tuftStyle, widths, FRAME } from './layout';
 
 const BASE = '/images/hero';
 
-/** Rendered-width hint: stage is max(104vw, 104·16/9 svh) wide (see .hero-stage). */
+/**
+ * Rendered-width hint. Landscape: the stage is max(104vw, 186vh) wide.
+ * Portrait: the stage is ~4× the viewport width but only ~¼ shows; we ask for ~1× so phones
+ * (2–3× DPR) don't pull desktop-sized files; painted art tolerates it.
+ */
 function sizes(p: Placement) {
-  const f = (p.w / FRAME.w) * 1.04;
-  // Phones only see ~1/4 of the stage width at 2–3× DPR; ask for ~half the
-  // true pixel width there (painted art tolerates it) to keep the payload small.
-  return `(max-width: 767px) ${Math.round(f * 80)}vh, max(${Math.round(f * 100)}vw, ${Math.round(f * 178)}vh)`;
+  const f = p.w / FRAME.w;
+  return `(orientation: portrait) ${Math.round(f * 100)}vw, max(${Math.round(f * 104)}vw, ${Math.round(f * 186)}vh)`;
 }
+// Portrait shows ~¼ of the sky; ~110vw of pixels is plenty for soft clouds.
+const SKY_SIZES = `(orientation: portrait) 110vw, max(104vw, 186vh)`;
 
-function Img({ p, className, alt = '', style, priority, lazy }: {
-  p: Placement; className?: string; alt?: string; style?: React.CSSProperties; priority?: boolean; lazy?: boolean;
+const srcSet = (key: string, ws: number[], ext: string) => ws.map((w) => `${BASE}/${key}-${w}.${ext} ${w}w`).join(', ');
+
+function Img({ p, className, priority, lazy, sizesOverride }: {
+  p: Placement; className?: string; priority?: boolean; lazy?: boolean; sizesOverride?: string;
 }) {
   const ws = widths(p.key);
+  const sz = sizesOverride ?? sizes(p);
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={`${BASE}/${p.key}-${ws[ws.length - 1]}.webp`}
-      srcSet={ws.map((w) => `${BASE}/${p.key}-${w}.webp ${w}w`).join(', ')}
-      sizes={sizes(p)}
-      alt={alt}
-      draggable={false}
-      decoding="async"
-      fetchPriority={priority ? 'high' : lazy ? 'low' : undefined}
-      loading={lazy ? 'lazy' : undefined}
-      className={`block w-full h-full select-none ${className ?? ''}`}
-      style={style}
-    />
+    <picture>
+      <source type="image/avif" srcSet={srcSet(p.key, ws, 'avif')} sizes={sz} />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={`${BASE}/${p.key}-${ws[Math.min(1, ws.length - 1)]}.webp`}
+        srcSet={srcSet(p.key, ws, 'webp')}
+        sizes={sz}
+        alt=""
+        draggable={false}
+        decoding={priority ? undefined : "async"}
+        fetchPriority={priority ? 'high' : 'low'}
+        loading={lazy ? 'lazy' : undefined}
+        className={`block w-full h-full select-none ${className ?? ''}`}
+      />
+    </picture>
   );
 }
 
@@ -55,12 +65,15 @@ export default function HeroScene() {
 
     let disposed = false;
     let cleanup = () => {};
+    let idleId = 0;
 
-    import('animejs').then(({ animate, engine, utils }) => {
+    // Start motion only once the page has loaded and the main thread is idle,
+    // so neither anime.js nor the rAF loop competes with first paint.
+    const start = () => import('animejs').then(({ animate, engine, utils }) => {
       if (disposed) return;
       const q = <T extends Element = HTMLElement>(s: string) => el.querySelector<T>(s)!;
       const qa = (s: string) => Array.from(el.querySelectorAll<HTMLElement>(s));
-      const mobile = window.matchMedia('(max-width: 767px)').matches;
+      const mobile = window.matchMedia('(orientation: portrait)').matches;
       const anims: { pause(): unknown; play?(): unknown; revert?(): unknown }[] = [];
 
       // ---- shared wind (read by the rAF loop) + gusts
@@ -70,19 +83,18 @@ export default function HeroScene() {
 
       // ---- clouds drift very slowly
       anims.push(animate(q('.hero-cloud-a'), { x: ['-4%', '6%'], duration: 70000, ease: 'inOutSine', loop: true, alternate: true }));
-      anims.push(animate(q('.hero-cloud-b'), { x: ['5%', '-6%'], duration: 90000, ease: 'inOutSine', loop: true, alternate: true }));
 
       // ---- dragon: right → left across the sky on a wavy path
       if (!mobile) {
         const dragon = q('.hero-dragon');
-        anims.push(animate(dragon, { x: ['780%', '-130%'], duration: 75000, ease: 'linear', loop: true }));
+        anims.push(animate(dragon, { x: ['930%', '-120%'], duration: 70000, ease: 'linear', loop: true }));
         anims.push(animate(q('.hero-dragon-bob'), {
           y: ['-22%', '26%'], rotate: [-4, 5], duration: 6800, ease: 'inOutSine', loop: true, alternate: true,
         }));
       }
 
       // ---- cloud pup floats
-      anims.push(animate(q('.hero-pup'), { y: ['-5%', '6%'], rotate: [-2.5, 2], duration: 3400, ease: 'inOutSine', loop: true, alternate: true }));
+      anims.push(animate(qa('.hero-pup'), { y: ['-5%', '6%'], rotate: [-2.5, 2], duration: 3400, ease: 'inOutSine', loop: true, alternate: true }));
 
       // ---- falling wisteria petals
       const stageH = () => el.getBoundingClientRect().height;
@@ -92,7 +104,7 @@ export default function HeroScene() {
           utils.set(p, { opacity: 0, x: 0, y: 0, rotate: utils.random(0, 360) });
           anims.push(animate(p, {
             opacity: [{ to: 0.9, duration: 800 }, { to: 0.9, duration: 7000 }, { to: 0, duration: 1200 }],
-            y: h * utils.random(0.22, 0.34),
+            y: h * utils.random(0.3, 0.5),
             x: [{ to: utils.random(-60, -20) }, { to: utils.random(-140, -60) }],
             rotate: `+=${utils.random(180, 540)}`,
             duration: 9000,
@@ -123,9 +135,9 @@ export default function HeroScene() {
 
       // ---- one rAF loop: parallax (mouse + scroll), wind skew, spirit tilt
       const planes = qa('.hero-plane').map((n) => ({ n, d: Number(n.dataset.depth) }));
-      const swayGrass = q('.hero-grass');
+      const swayGrass = qa('.hero-grass');
       const swayTree = q('.hero-tree-group');
-      const spirit = q('.hero-spirit');
+      const spirits = qa('.hero-spirit');
       const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
       const onMove = (e: PointerEvent) => {
         if (e.pointerType !== 'mouse') return;
@@ -146,9 +158,11 @@ export default function HeroScene() {
           n.style.transform = `translate3d(${tx.toFixed(2)}px, ${ty.toFixed(2)}px, 0)`;
         }
         const w = wind.v * 0.6 + wind.gust * 0.9;
-        swayGrass.style.transform = `skewX(${(w * 1.4).toFixed(3)}deg)`;
+        const gs = `skewX(${(w * 1.4).toFixed(3)}deg)`;
+        for (const g of swayGrass) g.style.transform = gs;
         swayTree.style.transform = `skewX(${(w * 0.45).toFixed(3)}deg)`;
-        spirit.style.transform = `rotate(${(mouse.x * 7 - w * 1.5).toFixed(2)}deg)`;
+        const sr = `rotate(${(mouse.x * 7 - w * 1.5).toFixed(2)}deg)`;
+        for (const sp of spirits) sp.style.transform = sr;
         raf = requestAnimationFrame(tick);
       };
 
@@ -187,28 +201,46 @@ export default function HeroScene() {
       };
     });
 
+    const whenIdle = () => {
+      const ric = window.requestIdleCallback ?? ((cb: () => void) => window.setTimeout(cb, 200));
+      idleId = ric(() => { if (!disposed) start(); }, { timeout: 2500 } as IdleRequestOptions);
+    };
+    if (document.readyState === 'complete') whenIdle();
+    else window.addEventListener('load', whenIdle, { once: true });
+
     return () => {
       disposed = true;
+      window.removeEventListener('load', whenIdle);
+      window.cancelIdleCallback?.(idleId);
       cleanup();
     };
   }, []);
+
+  // Only the sky is preloaded/high priority; it is tiny (AVIF ≤ 35 KB).
+  const skyWs = widths('sky');
+  preload(`${BASE}/sky-${skyWs[2]}.avif`, {
+    as: 'image',
+    type: 'image/avif',
+    fetchPriority: 'high',
+    imageSrcSet: srcSet('sky', skyWs, 'avif'),
+    imageSizes: SKY_SIZES,
+  });
 
   return (
     <div ref={root} className="hero-scene absolute inset-0 overflow-hidden" aria-hidden="true">
       <div className="hero-stage">
         <Plane depth={0.04}>
-          <div style={boxStyle(L.sky)}><Img p={L.sky} priority /></div>
+          <div style={boxStyle(L.sky)}><Img p={L.sky} priority sizesOverride={SKY_SIZES} /></div>
         </Plane>
 
-        <Plane depth={0.1} className="max-md:hidden">
+        <Plane depth={0.1} className="portrait:hidden">
           <div className="hero-dragon" style={boxStyle(L.dragon)}>
             <div className="hero-dragon-bob w-full h-full"><Img p={L.dragon} lazy /></div>
           </div>
         </Plane>
 
-        <Plane depth={0.14}>
+        <Plane depth={0.14} className="portrait:hidden">
           <div className="hero-cloud-a" style={boxStyle(L.cloudA)}><Img p={L.cloudA} lazy /></div>
-          <div className="hero-cloud-b" style={boxStyle(L.cloudB)}><Img p={L.cloudB} lazy /></div>
         </Plane>
 
         <Plane depth={0.3}>
@@ -220,34 +252,35 @@ export default function HeroScene() {
             <Img p={L.tree} priority />
             <div className="absolute" style={boxStyle(L.cat, L.tree)}>
               <Img p={L.cat} />
-              <Img
-                p={{ ...L.cat, key: 'cat-closed' }}
-                className="hero-cat-closed absolute inset-0 opacity-0"
-                lazy
-              />
+              <Img p={{ ...L.cat, key: 'cat-closed' }} className="hero-cat-closed absolute inset-0 opacity-0" />
             </div>
           </div>
           {Array.from({ length: PETALS }, (_, i) => (
             <span
               key={i}
               className="hero-petal"
-              style={{ left: `${58 + ((i * 37) % 30)}%`, top: `${34 + ((i * 13) % 14)}%` }}
+              style={{ left: `${60 + ((i * 37) % 34)}%`, top: `${14 + ((i * 13) % 22)}%` }}
             />
           ))}
         </Plane>
 
         <Plane depth={0.7}>
-          <div style={boxStyle(L.girl)}><Img p={L.girl} /></div>
-          <div className="hero-pup" style={boxStyle(L.pup)}><Img p={L.pup} /></div>
+          <div className="hero-pup portrait:hidden" style={boxStyle(L.pup)}><Img p={L.pup} /></div>
+          <div className="portrait:hidden" style={boxStyle(L.girl)}><Img p={L.girl} /></div>
+          <div className="hero-pup landscape:hidden" style={boxStyle(L.pupPortrait)}><Img p={L.pupPortrait} /></div>
+          <div className="landscape:hidden" style={boxStyle(L.girlPortrait)}><Img p={L.girlPortrait} /></div>
         </Plane>
 
         <Plane depth={0.95}>
-          <div className="hero-grass origin-bottom" style={boxStyle(L.grass)}><Img p={L.grass} priority /></div>
-          <div className="hero-spirit origin-bottom" style={boxStyle(L.spirit)}><Img p={L.spirit} /></div>
+          <div className="hero-grass origin-bottom" style={boxStyle(L.grass)}><Img p={L.grass} /></div>
+          <div className="hero-spirit origin-bottom portrait:hidden" style={boxStyle(L.spirit)}><Img p={L.spirit} /></div>
+          <div className="hero-grass origin-bottom portrait:hidden" style={tuftStyle(L.spirit)}><Img p={L.grass} /></div>
+          <div className="hero-spirit origin-bottom landscape:hidden" style={boxStyle(L.spiritPortrait)}><Img p={L.spiritPortrait} /></div>
+          <div className="hero-grass origin-bottom landscape:hidden" style={tuftStyle(L.spiritPortrait)}><Img p={L.grass} /></div>
         </Plane>
       </div>
       {/* soft shade behind the headline so it reads over white clouds */}
-      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_55%_50%_at_18%_38%,rgba(14,38,62,0.42),transparent_70%)] max-md:bg-[radial-gradient(ellipse_90%_40%_at_50%_24%,rgba(14,38,62,0.42),transparent_70%)]" />
+      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_55%_50%_at_18%_38%,rgba(14,38,62,0.42),transparent_70%)] portrait:bg-[radial-gradient(ellipse_90%_32%_at_50%_22%,rgba(14,38,62,0.35),transparent_70%)]" />
       <div className="hero-grain" />
     </div>
   );

@@ -59,7 +59,7 @@ def magenta_key(rgb, lo=70.0, hi=190.0):
     return a
 
 
-def unmix_despill(rgb, a, edge_px=4):
+def unmix_despill(rgb, a, edge_px=4, allow=25.0, b_factor=0.85, clamp_green=False):
     """Remove the magenta contribution from semi-transparent pixels and
     pull residual pink out of pixels near the edge."""
     a3 = np.maximum(a, 1e-3)[..., None]
@@ -71,8 +71,10 @@ def unmix_despill(rgb, a, edge_px=4):
     near = solid & ~ndi.binary_erosion(solid, iterations=edge_px)
     near |= (a > 0.02) & (a < 0.98)
     r, g, b = col[..., 0], col[..., 1], col[..., 2]
-    spill = np.clip(np.minimum(r, b) - g - 25, 0, None)  # allow a little lavender
-    r2, b2 = r - spill, b - spill * 0.85
+    spill = np.clip(np.minimum(r, b) - g - allow, 0, None)  # allow a little lavender
+    r2, b2 = r - spill, b - spill * b_factor
+    if clamp_green:  # foliage: edge pixels may not be redder/bluer than green
+        r2, b2 = np.minimum(r2, g * 1.08), np.minimum(b2, g)
     col[..., 0] = np.where(near, r2, r)
     col[..., 2] = np.where(near, b2, b)
     return col.clip(0, 255)
@@ -146,6 +148,30 @@ def defringe_grey(rgb, a, grey=(205, 205, 205)):
     return np.where((a[..., None] > 0.05) & (a[..., None] < 0.97), col, rgb).clip(0, 255)
 
 
+def fill_small_holes(m, max_area):
+    holes = ndi.binary_fill_holes(m) & ~m
+    lab, n = ndi.label(holes)
+    if n == 0:
+        return m
+    sz = ndi.sum(holes, lab, range(1, n + 1))
+    return m | np.isin(lab, [i + 1 for i, s in enumerate(sz) if s < max_area])
+
+
+def cat_mask(rgb, a):
+    """The cat is blue-black (hue ~212deg), its log is brown/moss (~30deg)."""
+    hsv = cv2.cvtColor(rgb.astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
+    h, s, v = hsv[..., 0] * 2, hsv[..., 1] / 255, hsv[..., 2] / 255
+    cat = (a > 0.3) & (v < 0.62) & (((h > 150) & (h < 290)) | (s < 0.07))
+    ears = (a > 0.3) & ((h > 290) | (h < 15)) & (v < 0.78) & (s > 0.08)
+    cat = ndi.binary_opening(cat, iterations=2)
+    cat = fill_small_holes(cat | (ears & ndi.binary_dilation(cat, iterations=25)), 8000)
+    lab, n = ndi.label(cat)
+    sz = ndi.sum(cat, lab, range(1, n + 1))
+    cat = lab == (np.argmax(sz) + 1)
+    cat = ndi.binary_closing(cat, iterations=2)
+    return fill_small_holes(cat, 8000)
+
+
 # ---------------------------------------------------------------- export
 def bbox(a, pad=4, thresh=0.02):
     ys, xs = np.where(a > thresh)
@@ -156,7 +182,8 @@ def bbox(a, pad=4, thresh=0.02):
 manifest = {"frame": [W, H], "layers": {}}
 
 
-def export(key, rgb, a=None, widths=(), box=None, quality=78, alpha_quality=80):
+def export(key, rgb, a=None, widths=(), box=None, quality=78, alpha_quality=80, avif_quality=None):
+    """Write <key>-<w>.webp and <key>-<w>.avif for each width."""
     if box is None:
         box = bbox(a) if a is not None else (0, 0, W, H)
     x0, y0, x1, y1 = box
@@ -179,27 +206,29 @@ def export(key, rgb, a=None, widths=(), box=None, quality=78, alpha_quality=80):
         if a is not None:
             kw["alpha_quality"] = alpha_quality
         r.save(p, "WEBP", **kw)
-        files[w] = p.stat().st_size
+        pa = OUT / f"{key}-{w}.avif"
+        r.save(pa, "AVIF", quality=avif_quality or max(quality - 30, 35), speed=4)
+        files[w] = pa.stat().st_size
     manifest["layers"][key] = {
         "box": [int(x0), int(y0), int(x1 - x0), int(y1 - y0)],
         "widths": sorted(files),
         "bytes": files,
     }
-    print(f"{key:12s} box={box} " + " ".join(f"{w}:{s // 1024}K" for w, s in files.items()))
+    print(f"{key:12s} box={box} avif " + " ".join(f"{w}:{s // 1024}K" for w, s in files.items()))
     return im
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    for f in OUT.glob("*.webp"):
+    for f in [*OUT.glob("*.webp"), *OUT.glob("*.avif")]:
         f.unlink()
 
     # L1 sky + far mountains (opaque)
     sky = inpaint_wm(load("L1-sky-mountains"))
-    export("sky", sky, None, (1280, 1920, 2560), quality=72)
+    export("sky", sky, None, (640, 960, 1280, 1920, 2560), quality=72, avif_quality=40)
 
     # Loose cloud puffs cut from the sky, drawn in front of the dragon.
-    for key, (x0, y0, x1, y1) in {"cloud-a": (0, 300, 1250, 900), "cloud-b": (1850, 140, 2752, 880)}.items():
+    for key, (x0, y0, x1, y1) in {"cloud-a": (0, 300, 1250, 900)}.items():
         reg = sky[y0:y1, x0:x1]
         mn, mx = reg.min(axis=2), reg.max(axis=2)
         # white-ish AND bright; excludes the pale blue haze above the mountains
@@ -228,8 +257,26 @@ def main():
     fill = cv2.resize(cv2.inpaint(small, hs, 12, cv2.INPAINT_TELEA), (W, H), interpolation=cv2.INTER_CUBIC)
     src = np.where(hole[..., None] > 0, fill.astype(np.float32), src)
     a = np.where(below, np.maximum(a, 1.0), a)
+    # Soften cliffs in the detected ridge: the top edge may only rise gradually
+    # (a jump straight up becomes a slope).
+    solid = a > 0.5
+    top = np.where(solid.any(0), solid.argmax(0), H).astype(np.float32)
+    # Limit how steeply the ridge may rise (both directions) right of the pine
+    # forest, so a plateau ending in a vertical drop becomes a slope.
+    ts = top.copy()
+    k = 1.6
+    for x in range(1001, W):
+        ts[x] = max(ts[x], ts[x - 1] - k)
+    for x in range(W - 2, 999, -1):
+        ts[x] = max(ts[x], ts[x + 1] - k)
+    # Round the corners the limiter leaves (a gaussian lowers sharp peaks).
+    sm = ndi.gaussian_filter1d(ts, 28)
+    ts[1000:] = np.maximum(ts[1000:], sm[1000:])
+    yy = np.arange(H)[:, None]
+    a = a * np.clip((yy - np.maximum(top, ts)[None, :] + 2) / 3, 0, 1)
     rgb = unmix_despill(src, np.clip(a * 1.0, 0, 1))
-    export("hills", rgb, a, (1280, 1920, 2560), quality=72)
+    a = erode_alpha(a, 3)  # drop the despilled (greenish) rim along the ridge
+    export("hills", rgb, a, (800, 1280, 1920, 2560), quality=72)
 
     # L3 wisteria tree
     src = load("L3-wisteria-tree-magenta")
@@ -238,31 +285,34 @@ def main():
     a *= 1 - wm_mask(a.shape) / 255
     rgb = unmix_despill(src, a)
     a = erode_alpha(a, 1)
-    # Source canopy touches the top edge: fade it so there is no hard cut.
-    a *= np.clip(np.arange(H)[:, None] / 260, 0, 1) ** 1.5
-    a *= np.clip((1440 - np.arange(H)[:, None]) / 110, 0, 1)  # soft ground edge
-    export("tree", rgb, a, (800, 1200, 1600), quality=76)
+    # The canopy touches the source's top edge; the layout pushes that edge
+    # above the stage instead of fading it.
+    export("tree", rgb, a, (480, 640, 960, 1400, 2000), quality=74)
 
     # L4 foreground grass
     src = inpaint_wm(load("L4-grass-magenta"))
     a = magenta_key(src)
     # Drop the stray wisteria clump floating above the grass.
     hsv = cv2.cvtColor(src.astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
-    stray = ((hsv[..., 0] * 2 > 230) & (hsv[..., 1] > 40)) | (hsv[..., 2] < 80)
-    stray = ndi.binary_dilation(stray, iterations=6)
-    stray[720:] = False
-    stray[:, :1450] = False
-    a = a * ~stray
-    a = keep_components(a, dilate=2, keep="bottom")
-    rgb = unmix_despill(src, a)
-    a = erode_alpha(a, 1)
-    export("grass", rgb, a, (1280, 1920, 2560), quality=72)
+    # Clear its blossoms (purple) and twigs (brown/dark) inside the clump's
+    # box; the remaining leaves float free and keep_components drops them.
+    hue, sat, val = hsv[..., 0] * 2, hsv[..., 1] / 255, hsv[..., 2] / 255
+    clump = ((hue > 230) & (sat > 0.15)) | ((hue < 50) & (val < 0.6)) | (val < 0.3)
+    box = np.zeros_like(clump)
+    box[:676, 1500:2250] = True
+    clump = ndi.binary_dilation(clump & box, iterations=5) & box
+    a = a * ~clump
+    a = keep_components(a, dilate=1, keep="bottom")
+    # Grass has no lavender near its top edge: despill harder and deeper there.
+    rgb = unmix_despill(src, a, edge_px=14, allow=0, b_factor=1.0, clamp_green=True)
+    a = erode_alpha(a, 2)
+    export("grass", rgb, a, (800, 1280, 1920, 2560), quality=72)
 
     # Characters (grey backgrounds)
     for key, name, widths in [
-        ("girl", "girl-drawing", (360, 540)),
-        ("pup", "cloud-pup", (240, 360)),
-        ("spirit", "spirit-wood-mask", (200, 300)),
+        ("girl", "girl-drawing", (180, 300, 440)),
+        ("pup", "cloud-pup", (120, 200, 300)),
+        ("spirit", "spirit-wood-mask", (60, 100, 150)),
     ]:
         rgb, a = cutout(name)
         export(key, defringe_grey(rgb, a), a, widths, quality=80)
@@ -295,9 +345,14 @@ def main():
     M = np.float32([[1, 0, dx], [0, 1, dy]])
     rgb_c = cv2.warpAffine(rgb_c, M, (W, H), borderMode=cv2.BORDER_REPLICATE)
     a_c = cv2.warpAffine(a_c, M, (W, H))
+    # Drop the cat's own log: keep the blue-black cat (+ pink ears), one shared
+    # mask for both frames so they stay pixel-aligned.
+    m = cat_mask(rgb_o, a_o) | cat_mask(rgb_c, a_c)
+    m = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 0.8)
+    a_o, a_c = a_o * m, a_c * m
     box = bbox(np.maximum(a_o, a_c))
-    export("cat-open", defringe_grey(rgb_o, a_o), a_o, (240, 360), box=box, quality=80)
-    export("cat-closed", defringe_grey(rgb_c, a_c), a_c, (240, 360), box=box, quality=80)
+    export("cat-open", defringe_grey(rgb_o, a_o), a_o, (120, 200, 300), box=box, quality=80)
+    export("cat-closed", defringe_grey(rgb_c, a_c), a_c, (120, 200, 300), box=box, quality=80)
 
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
     MANIFEST.write_text(json.dumps(manifest, indent=2))

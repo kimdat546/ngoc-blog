@@ -213,18 +213,21 @@
 /* One stage with the 2752×1536 source aspect, covering the hero, anchored to
    the bottom. --hero-focus picks which horizontal part stays in view. */
 .hero-stage {
-  --hero-focus: 0.5;
+  /* Landscape: cover the hero (≥4 % slack for parallax), bottom-anchored.
+     --hero-focus = which frame x (0–1) we try to keep centred; clamp() keeps
+     the stage covering both edges. */
+  --hero-focus: 0.55;
+  --stage-w: max(104vw, calc(104svh * 2752 / 1536));
   position: absolute;
   bottom: 0;
-  width: max(104%, calc(104svh * 2752 / 1536));
+  width: var(--stage-w);
   aspect-ratio: 2752 / 1536;
-  left: 50%;
-  transform: translateX(calc(var(--hero-focus) * -100%));
+  left: clamp(calc(100vw - var(--stage-w)), calc(50vw - var(--hero-focus) * var(--stage-w)), 0px);
 }
-@media (max-width: 767px) {
-  .hero-stage {
-    --hero-focus: 0.75;
-  }
+@media (orientation: portrait) {
+  /* Portrait: same cover stage, framed on the sky + branch/cat (frame x≈800–1480)
+     so the headline sits on open sky and the tree top still runs off-screen. */
+  .hero-stage { --hero-focus: 0.565; }
 }
 .hero-petal {
   position: absolute;

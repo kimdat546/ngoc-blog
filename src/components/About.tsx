@@ -46,6 +46,8 @@ export default function About() {
               <img
                 src="/images/chibi.png"
                 alt="Forest Spirit"
+                loading="lazy"
+                decoding="async"
                 className="absolute -bottom-12 sm:-bottom-16 -right-2 sm:-right-12 w-24 h-24 sm:w-32 sm:h-32 animate-float drop-shadow-lg"
               />
             </div>
