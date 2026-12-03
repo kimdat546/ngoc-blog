@@ -1,6 +1,7 @@
 'use client';
 
 import HeroScene from './hero/HeroScene';
+import { ABOUT_HREF } from '@/lib/siteConfig';
 import { edgeMaskSvg, floatLines, EDGE_SPAN, EDGE_BAND } from './hero/paperEdge';
 
 // Static, computed once at module load (same shape as the WebGL edge).
@@ -33,22 +34,16 @@ export default function Hero() {
       </div>
 
       {/* Main Content */}
-      <div className="hero-copy relative z-20 pointer-events-none [&>*]:pointer-events-auto max-w-[72%] sm:max-w-xl md:max-w-2xl ml-5 sm:ml-[7vw] pt-[5.25rem] sm:pt-28 md:pt-[16vh] portrait:md:pt-24 text-left">
-        <div className="mb-5 sm:mb-6 hidden md:flex portrait:hidden">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-moss rounded-full flex items-center justify-center animate-float">
-            <div className="icon-sparkles !text-2xl sm:!text-3xl text-white"></div>
-          </div>
-        </div>
-
+      <div className="hero-copy relative z-20 pointer-events-none [&>*]:pointer-events-auto max-w-[72%] sm:max-w-xl md:max-w-2xl ml-5 sm:ml-[7vw] pt-[5.75rem] sm:pt-28 md:pt-[16vh] portrait:md:pt-28 text-left">
+        <p className="font-hand text-lg sm:text-2xl text-cream mb-1 sm:mb-2 [text-shadow:0_0_14px_rgba(0,0,0,0.6)]">Chào bạn, mình là Ngọc ^^</p>
         <h1 className="text-[2rem] sm:text-5xl md:text-6xl portrait:sm:text-[2.6rem] font-bold text-white mb-3 sm:mb-6 leading-tight [text-shadow:0_0_24px_rgba(0,0,0,0.55),0_0_12px_rgba(0,0,0,0.45)]">
-          Welcome to My
-          <span className="block text-cream">Forest Blog</span>
+          Khu rừng nhỏ
+          <span className="block text-cream">của những điều dịu dàng</span>
         </h1>
 
         <p className="text-sm sm:text-lg md:text-xl portrait:sm:text-base text-white mb-5 sm:mb-8 portrait:sm:mb-5 max-w-md leading-relaxed [text-shadow:0_0_18px_rgba(0,0,0,0.6),0_0_8px_rgba(0,0,0,0.5)] ">
-          Join me on a journey through nature-inspired stories, personal
-          adventures, and articles about the magical connections between life
-          and the natural world.
+          Nơi mình ghi lại gió, trăng, hoa tử đằng, những chuyến đi và những
+          ngày học cách thương lấy chính mình. Cứ từ từ thôi, rồi sẽ tới mà.
         </p>
 
         <div className="flex flex-row flex-wrap gap-2.5 sm:gap-4">
@@ -56,23 +51,20 @@ export default function Hero() {
             onClick={() => scrollToSection("blog")}
             className="btn-forest text-sm sm:text-lg portrait:sm:text-base px-4 sm:px-8 py-2.5 sm:py-4 portrait:sm:py-2.5"
           >
-            <div className="flex items-center justify-center space-x-2">
-              <span>Read My Stories</span>
-              <div className="icon-arrow-right text-sm sm:text-lg"></div>
-            </div>
+            Đọc chuyện của mình <span aria-hidden="true">→</span>
           </button>
-          <button
-            onClick={() => scrollToSection("about")}
-            className="px-4 sm:px-8 py-2.5 sm:py-4 portrait:sm:py-2.5 text-sm sm:text-lg portrait:sm:text-base bg-moss border-2 border-moss text-white hover:border-white rounded-full transition-all duration-300"
+          <a
+            href={ABOUT_HREF}
+            className="px-4 sm:px-8 py-2.5 sm:py-4 portrait:sm:py-2.5 text-sm sm:text-lg portrait:sm:text-base text-white border-2 border-white/80 hover:bg-white/15 transition-colors duration-500 [border-radius:255px_18px_225px_18px/18px_225px_18px_255px] [text-shadow:0_1px_6px_rgba(0,0,0,0.6)]"
           >
-            About Me
-          </button>
+            Về mình
+          </a>
         </div>
       </div>
 
       {/* Decorative Elements */}
       <div className="absolute z-20 pointer-events-none bottom-6 left-1/2 transform -translate-x-1/2 animate-bounce motion-reduce:animate-none">
-        <div className="icon-chevron-down text-2xl text-sage"></div>
+        <span className="sr-only">Cuộn xuống</span><div className="icon-chevron-down text-2xl text-sage" aria-hidden="true"></div>
       </div>
     </section>
   );

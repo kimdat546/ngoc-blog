@@ -1,10 +1,11 @@
 import Hero from '@/components/Hero';
 import About from '@/components/About';
-import BlogPosts from '@/components/BlogPosts';
-import Contact from '@/components/Contact';
+import LatestPosts from '@/components/LatestPosts';
+import CategoryFlags from '@/components/CategoryFlags';
 import Footer from '@/components/Footer';
 import { getBlogPosts, toPostSummary } from '@/lib/blogData';
 import { getCategories } from '@/lib/categoryData';
+import { SHOW_ABOUT_INLINE } from '@/lib/siteConfig';
 
 // Rebuilt in the background at most every 10 minutes (and on demand via /api/revalidate).
 export const revalidate = 600;
@@ -15,9 +16,9 @@ export default async function Home() {
   return (
     <main>
       <Hero />
-      <About />
-      <BlogPosts posts={posts.map((p) => toPostSummary(p))} categories={categories} />
-      <Contact />
+      <LatestPosts posts={posts.slice(0, 6).map((p) => toPostSummary(p))} />
+      <CategoryFlags categories={categories} />
+      {SHOW_ABOUT_INLINE && <About />}
       <Footer />
     </main>
   );
