@@ -16,12 +16,12 @@ import {
   getRelatedPosts,
 } from "@/lib/blogData";
 import { contentfulImageUrl } from "@/lib/gallery";
-import Companion from "@/components/notebook/Companion";
-import Signature from "@/components/notebook/Signature";
-import PostCard, { formatDateVi } from "@/components/notebook/PostCard";
-import ReadingModeToggle from "@/components/notebook/ReadingModeToggle";
-import { InkRule } from "@/components/notebook/Doodles";
-import { categoryTheme } from "@/components/notebook/categoryTheme";
+import ArtTile, { formatDateVi } from "@/components/artbook/ArtTile";
+import Wash from "@/components/artbook/Wash";
+import ReadingModeToggle from "@/components/artbook/ReadingModeToggle";
+import { Note, PageTitle, PencilRule, Signature } from "@/components/artbook/Pencil";
+import { swatchFor } from "@/components/artbook/palette";
+import { swatchBg } from "@/components/artbook/edges";
 import { toPostSummary } from "@/lib/blogData";
 import { documentToReactComponents } from "@contentful/rich-text-react-renderer";
 import { BLOCKS, INLINES, Block, Inline } from "@contentful/rich-text-types";
@@ -114,7 +114,7 @@ export default async function PostPage({
     publisher: { "@type": "Organization", name: "My Forest Blog" },
   };
 
-  const theme = categoryTheme(post.categorySlug);
+  const sw = swatchFor(post.categorySlug);
 
   return (
     <div className="min-h-screen">
@@ -123,45 +123,41 @@ export default async function PostPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
 
-      <main className="container mx-auto px-3 pb-12 pt-24 sm:px-6 sm:pt-28">
-        <div className="mx-auto max-w-3xl">
-          <Link href="/posts" className="text-page-muted inline-flex items-center gap-1 font-hand text-xl hover:opacity-80">
-            ← Quay lại sổ
-          </Link>
-        </div>
+      <main className="px-5 pb-16 pt-28 sm:px-8 sm:pt-32">
+        <article className="mx-auto max-w-[41rem]">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link href="/posts" className="note text-lg hover:text-page-accent">
+              ← về cuốn sách
+            </Link>
+            <ReadingModeToggle />
+          </div>
 
-        <article className="sheet relative mx-auto mt-5 max-w-3xl px-5 pb-12 pt-10 sm:px-12 sm:pt-12 md:px-16">
-          <span className="washi washi-top" style={{ ["--tape" as string]: theme.tape }} aria-hidden="true" />
-          <Companion name="cat" width={78} className="-right-3 -top-[3.6rem] hidden sm:block" />
-
-          <header className="mx-auto max-w-[40rem]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {post.category &&
-                (post.categorySlug ? (
-                  <Link href={`/category/${post.categorySlug}`} className="font-hand text-xl hover:underline" style={{ color: theme.ink }}>
-                    {post.category}
-                  </Link>
-                ) : (
-                  <span className="font-hand text-xl" style={{ color: theme.ink }}>{post.category}</span>
-                ))}
-              <ReadingModeToggle />
-            </div>
-            <h1 className="mt-3 text-[2rem] font-semibold leading-tight text-ink [text-wrap:balance] sm:text-5xl">{post.title}</h1>
-            <p className="mt-4 text-[#5a5562]">
+          <header className="mt-10">
+            {post.category && (
+              <Link href={post.categorySlug ? `/category/${post.categorySlug}` : "/posts"} className="note inline-flex items-center gap-2 text-lg hover:underline" style={{ color: sw.ink }}>
+                <span className="swatch-dot" style={{ backgroundImage: swatchBg(sw.paint, 5) }} aria-hidden="true" />
+                {post.category}
+              </Link>
+            )}
+            <h1 className="display mt-3 text-[2.4rem] leading-[1.08] sm:text-[3.4rem]">{post.title}</h1>
+            <Note className="mt-4 text-lg">
               <time dateTime={post.date}>{formatDateVi(post.date)}</time>
               {post.readTime ? ` · ${post.readTime} phút đọc` : ""}
-            </p>
+            </Note>
           </header>
+        </article>
 
-          {post.image && (
-            <figure className="photo-frame relative mx-auto mt-8 max-w-[44rem] pb-3" style={{ transform: "rotate(-0.6deg)" }}>
-              <span className="washi washi-corner" aria-hidden="true" />
-              <img src={contentfulImageUrl(post.image, 1400)} alt="" className="aspect-video w-full object-cover" />
-            </figure>
-          )}
+        {post.image && (
+          <figure className="mx-auto mt-10 max-w-[50rem]">
+            <Wash shape="wide" seed={7} className="aspect-[16/9]">
+              <img src={contentfulImageUrl(post.image, 1400)} alt="" fetchPriority="high" className="h-full w-full object-cover" />
+            </Wash>
+          </figure>
+        )}
 
-          <div className="reading mx-auto mt-10 max-w-[40rem] text-ink">
-            <div className="text-[1.2rem] italic leading-relaxed text-[#4a4652] mb-8">
+        <article className="mx-auto max-w-[41rem]">
+          <div className="reading mt-12">
+            <div className="mb-8 text-[1.22rem] italic leading-relaxed text-page-muted">
             {documentToReactComponents(post.excerptRichText, {
               renderText: renderColoredText,
               renderNode: {
@@ -210,24 +206,23 @@ export default async function PostPage({
 
             <PostContent document={post.contentRichText} />
 
-            <InkRule className="mx-auto mt-14 h-4 w-56 text-[#b9a5dc]" />
+            <PencilRule className="mx-auto mt-16 h-2 w-48" />
             <Signature className="mt-8" />
           </div>
 
           <PostDisclaimer />
+
+          <div className="mt-16">
+            <CommentSection postSlug={post.slug} postId={post.id} postTitle={post.title} />
+          </div>
         </article>
 
-        <div className="mx-auto mt-14 max-w-3xl">
-          <CommentSection postSlug={post.slug} postId={post.id} postTitle={post.title} />
-        </div>
-
         {relatedPosts.length > 0 && (
-          <section className="mx-auto mt-20 max-w-5xl" aria-labelledby="related-title">
-            <p className="text-page-accent font-hand text-xl">lật tiếp trang khác</p>
-            <h2 id="related-title" className="text-page text-3xl font-semibold"><span className="scribble-underline">Có thể bạn cũng thích</span></h2>
-            <div className="mt-10 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-              {relatedPosts.map((rp, i) => (
-                <PostCard key={rp.id} post={toPostSummary(rp)} index={i + 1} />
+          <section className="quiet-hide mx-auto mt-24 max-w-5xl" aria-labelledby="related-title">
+            <PageTitle kicker="lật tiếp vài trang" id="related-title">Có thể bạn cũng thích</PageTitle>
+            <div className="mt-12 grid items-start gap-x-10 gap-y-14 sm:grid-cols-2 lg:grid-cols-3">
+              {relatedPosts.slice(0, 3).map((rp, i) => (
+                <ArtTile key={rp.id} post={toPostSummary(rp)} seed={i * 5 + 2} shape={i === 1 ? "tall" : "wide"} size="sm" className={i === 1 ? "lg:mt-14" : ""} />
               ))}
             </div>
           </section>

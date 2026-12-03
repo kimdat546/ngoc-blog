@@ -36,15 +36,15 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
   return (
     <header
       className={`fixed top-0 z-50 w-full transition-[background-color,box-shadow] duration-700 ${
-        overHero ? 'bg-gradient-to-b from-black/40 to-transparent' : 'nb-header shadow-[0_1px_0_rgba(43,43,54,0.12)]'
+        overHero ? 'bg-gradient-to-b from-black/40 to-transparent' : 'ab-header shadow-[0_1px_0_rgba(70,62,52,0.16)]'
       }`}
     >
       <nav className="container mx-auto flex items-center justify-between gap-4 px-5 py-3 sm:px-6" aria-label="Điều hướng chính">
         <Link href="/" className="flex shrink-0 items-center gap-2">
           <Image src="/logo.svg" alt="" width={36} height={36} className={`size-9 ${overHero ? 'drop-shadow-md' : ''}`} />
-          <span className={`text-lg font-semibold ${text}`}>
+          <span className={`font-['Cormorant_Garamond',serif] text-[1.35rem] font-semibold leading-none ${text}`}>
             My Forest Blog
-            <span className="block font-hand text-sm font-normal leading-none opacity-90">sổ tay trong rừng của Ngọc</span>
+            <span className="mt-0.5 block font-hand text-sm font-normal leading-none opacity-90">artbook khu rừng nhỏ của Ngọc</span>
           </span>
         </Link>
 
@@ -63,14 +63,13 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
                   <FiChevronDown className="text-sm transition-transform duration-300 group-hover:rotate-180 group-focus-within:rotate-180" />
                 </Link>
                 <div className="invisible absolute left-1/2 top-full -translate-x-1/2 translate-y-1 pt-3 opacity-0 transition-all duration-300 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
-                  <div className="sheet min-w-52 py-3" style={{ ['--tilt' as string]: '-0.6deg' }}>
-                    <span className="washi washi-top" aria-hidden="true" />
-                    <Link href={`/category/${cat.slug}`} className="block px-5 py-1.5 text-sm text-ink hover:text-wisteria">
+                  <div className="paper min-w-52 py-3 shadow-[0_14px_30px_-16px_rgba(60,45,25,0.5)]">
+                    <Link href={`/category/${cat.slug}`} className="block px-5 py-1.5 text-sm text-page hover:text-page-accent">
                       Tất cả bài trong “{cat.name}”
                     </Link>
-                    <div className="mx-5 my-1 border-t border-dashed border-[#2b2b36]/20" />
+                    <div className="mx-5 my-1 border-t border-dashed border-[#463e34]/25" />
                     {cat.children.map((child) => (
-                      <Link key={child.id} href={`/category/${child.slug}`} className="block whitespace-nowrap px-5 py-1.5 text-sm text-ink hover:text-wisteria">
+                      <Link key={child.id} href={`/category/${child.slug}`} className="block whitespace-nowrap px-5 py-1.5 text-sm text-page hover:text-page-accent">
                         {child.name}
                       </Link>
                     ))}
@@ -97,20 +96,19 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
 
       {open && (
         <div id="mobile-menu" className="lg:hidden px-4 pb-5">
-          <div className="sheet sheet-ruled mx-auto max-w-md px-6 pb-6 pt-7" style={{ ['--tilt' as string]: '-0.4deg' }}>
-            <span className="washi washi-top" aria-hidden="true" />
-            <p className="pl-6 font-hand text-xl text-wisteria">Mục lục</p>
-            <ul className="mt-2 space-y-1 pl-6 text-lg text-ink">
+          <div className="mx-auto max-w-md border-t gutter-rule px-2 pb-4 pt-4">
+            <p className="note text-xl">mục lục</p>
+            <ul className="display mt-2 space-y-1 text-[1.35rem] text-page">
               <li><Link href="/" className="block py-1">Trang chủ</Link></li>
               <li><Link href="/posts" className="block py-1">Tất cả bài viết</Link></li>
               {menuCategories.map((cat) => (
                 <li key={cat.id}>
                   <Link href={`/category/${cat.slug}`} className="block py-1">{cat.name}</Link>
                   {cat.children.length > 0 && (
-                    <ul className="mb-1 ml-3 border-l border-dashed border-[#2b2b36]/25 pl-3 text-base">
+                    <ul className="mb-1 ml-3 border-l border-dashed border-[#463e34]/30 pl-3 text-base">
                       {cat.children.map((child) => (
                         <li key={child.id}>
-                          <Link href={`/category/${child.slug}`} className="block py-1 text-[#4a4652]">{child.name}</Link>
+                          <Link href={`/category/${child.slug}`} className="block py-1 text-page-muted">{child.name}</Link>
                         </li>
                       ))}
                     </ul>

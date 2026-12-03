@@ -1,43 +1,33 @@
 import Link from 'next/link';
-import Companion from './notebook/Companion';
-import Signature from './notebook/Signature';
-import { Moon, Star } from './notebook/Doodles';
+import { NightMeadowStrip } from './artbook/Strips';
+import { Note, Signature } from './artbook/Pencil';
 import { ABOUT_HREF } from '@/lib/siteConfig';
 
-// Last page of the sketchbook: a signed note, the pup napping in the corner.
+// Last page of the artbook: a signed note on the paper, then the moonlit meadow.
 export default function Footer() {
   const year = new Date().getFullYear();
   return (
-    <footer className="paper relative overflow-hidden pt-16 pb-10">
-      <div className="container relative mx-auto px-5 sm:px-6">
-        <div className="sheet sheet-ruled mx-auto max-w-3xl px-8 pb-10 pt-10 sm:px-14" style={{ ['--tilt' as string]: '0.4deg' }}>
-          <span className="washi washi-corner" aria-hidden="true" />
-          <span className="washi" style={{ top: '-0.6rem', right: '-1.2rem', transform: 'rotate(35deg)', width: '5rem', ['--tape' as string]: 'rgba(238,179,156,0.8)' }} aria-hidden="true" />
-          <div className="grid gap-8 pl-6 sm:grid-cols-[1.4fr_1fr]">
-            <div>
-              <p className="text-lg leading-relaxed text-ink">
-                Cảm ơn bạn đã ghé khu rừng nhỏ này. Cứ đi chậm thôi nha, từ từ rồi sẽ tới mà ^^
-              </p>
-              <Signature className="mt-5" />
-            </div>
-            <nav aria-label="Liên kết cuối trang" className="text-ink">
-              <p className="font-hand text-xl text-wisteria">Lật trang</p>
-              <ul className="mt-1 space-y-1">
-                <li><Link href="/" className="hover:text-wisteria">Trang chủ</Link></li>
-                <li><Link href="/posts" className="hover:text-wisteria">Tất cả bài viết</Link></li>
-                <li><Link href={ABOUT_HREF} className="hover:text-wisteria">Về mình</Link></li>
-                <li><a href="/sitemap.xml" className="hover:text-wisteria">Sơ đồ trang</a></li>
-              </ul>
-            </nav>
+    <footer className="relative pt-16">
+      <div className="container mx-auto px-5 pb-12 sm:px-8">
+        <div className="mx-auto grid max-w-4xl gap-10 sm:grid-cols-[1.5fr_1fr]">
+          <div>
+            <p className="display text-[1.7rem] leading-snug">Cảm ơn bạn đã ghé khu rừng nhỏ này.</p>
+            <p className="mt-2 text-lg text-page-muted">Cứ đi chậm thôi nha, từ từ rồi sẽ tới mà ^^</p>
+            <Signature className="mt-5" />
           </div>
-        </div>
-        <Companion name="pup" width={110} motion="breathe" className="bottom-[-0.6rem] right-[4%] hidden sm:block" />
-        <div className="text-page-muted mt-10 flex items-center justify-center gap-2 text-sm">
-          <Moon className="twinkle size-4" />
-          <span>© {year} My Forest Blog · vẽ bằng tình thương, gió và trăng</span>
-          <Star className="twinkle size-4" style={{ animationDelay: '-2s' }} />
+          <nav aria-label="Liên kết cuối trang">
+            <Note className="text-xl">mục lục</Note>
+            <ul className="mt-2 space-y-1.5 text-[1.05rem] text-page">
+              <li><Link href="/" className="hover:text-page-accent">Trang chủ</Link></li>
+              <li><Link href="/posts" className="hover:text-page-accent">Tất cả bài viết</Link></li>
+              <li><Link href={ABOUT_HREF} className="hover:text-page-accent">Về mình</Link></li>
+              <li><a href="/sitemap.xml" className="hover:text-page-accent">Sơ đồ trang</a></li>
+            </ul>
+          </nav>
         </div>
       </div>
+      <NightMeadowStrip />
+      <p className="note py-6 text-center text-[1rem]">© {year} My Forest Blog · vẽ bằng tình thương, gió và trăng</p>
     </footer>
   );
 }

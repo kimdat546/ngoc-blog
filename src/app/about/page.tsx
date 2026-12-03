@@ -2,94 +2,117 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Footer from "@/components/Footer";
-import Companion from "@/components/notebook/Companion";
-import Signature from "@/components/notebook/Signature";
-import SectionTitle from "@/components/notebook/SectionTitle";
-import { DOODLES, type DoodleName } from "@/components/notebook/Doodles";
+import CharacterSheet from "@/components/artbook/CharacterSheet";
+import { WindyHillStrip } from "@/components/artbook/Strips";
+import { Note, PageTitle, PencilRule, Signature } from "@/components/artbook/Pencil";
+import { swatchBg } from "@/components/artbook/edges";
 import { SHOW_ABOUT_PAGE } from "@/lib/siteConfig";
 
-// About — version B: a full page. Toggle with NEXT_PUBLIC_ABOUT_MODE (see src/lib/siteConfig.ts).
+// About — version B: the full character-sheet page. Toggle with NEXT_PUBLIC_ABOUT_MODE (see src/lib/siteConfig.ts).
 export const metadata: Metadata = {
   title: "Về mình",
   description: "Đôi dòng về Ngọc và khu rừng nhỏ My Forest Blog: chậm rãi, dịu dàng, yêu trăng sao, tử đằng, gió và matcha.",
   alternates: { canonical: "/about" },
 };
 
-const LOVES: { doodle: DoodleName; title: string; text: string; tilt: number; tape: string }[] = [
-  { doodle: "moon", title: "Trăng & sao", text: "Mình mê ánh trăng, thích ngồi đếm sao. Bầu trời đêm là nơi mình thấy lòng nhẹ nhất.", tilt: -1.5, tape: "rgba(150,180,225,0.75)" },
-  { doodle: "wisteria", title: "Hoa tử đằng", text: "Loài hoa của tình yêu bền bỉ. Mình tập vẽ nó mãi, rồi một ngày cũng vẽ được ^^", tilt: 1, tape: "rgba(201,184,230,0.8)" },
-  { doodle: "flag", title: "Cờ Lungta", text: "Những lá cờ năm màu gửi lời nguyện cầu theo gió. Mình hay nghĩ về chúng mỗi khi gió thổi.", tilt: -0.6, tape: "rgba(238,179,156,0.8)" },
-  { doodle: "cup", title: "Ly matcha", text: "Một ly matcha (hoặc Thiết Quan Âm latte) cho buổi chiều tự hẹn hò với chính mình.", tilt: 1.4, tape: "rgba(170,205,150,0.75)" },
-  { doodle: "leaf", title: "Đà Lạt", text: "Thông, sương, gió lạnh. Ước mơ nhỏ: một căn nhà ở đó, trồng tử đằng leo từ từ.", tilt: -1, tape: "rgba(240,210,120,0.75)" },
+const FRIENDS = [
+  { file: "pup", w: 200, h: 171, name: "Bé cún mây", note: "bông xù, đeo nơ cỏ ba lá, đi đâu cũng theo" },
+  { file: "cat-closed", w: 200, h: 175, name: "Mèo mực", note: "ngủ trên cành tử đằng, đêm mới chịu dậy" },
+  { file: "spirit", w: 100, h: 182, name: "Lặng", note: "linh hồn nhỏ của rừng, chỉ ngồi im… hiện diện" },
+  { file: "dragon", w: 480, h: 125, name: "Rồng ngố", note: "bay ngang trời cho vui, hông có hù ai đâu" },
+];
+
+const LOVES = [
+  { paint: "#f1e3b8", title: "Trăng & sao", text: "Mình mê ánh trăng, thích ngồi đếm sao. Bầu trời đêm là nơi lòng mình nhẹ nhất." },
+  { paint: "#a98ad8", title: "Hoa tử đằng", text: "Loài hoa của tình yêu bền bỉ. Mình tập vẽ nó mãi, rồi một ngày cũng vẽ được ^^" },
+  { paint: "#4f82b8", title: "Gió & cờ Lungta", text: "Những lá cờ năm màu gửi lời nguyện cầu theo gió. Gió thổi là mình lại nhớ." },
+  { paint: "#93ae5c", title: "Ly matcha", text: "Một ly matcha (hoặc Thiết Quan Âm latte) cho buổi chiều tự hẹn hò với chính mình." },
+  { paint: "#9bb19a", title: "Đà Lạt", text: "Thông, sương, gió lạnh. Ước mơ nhỏ: một căn nhà ở đó, trồng tử đằng leo từ từ." },
 ];
 
 export default function AboutPage() {
   if (!SHOW_ABOUT_PAGE) notFound();
   return (
     <div className="min-h-screen">
-      <main className="container mx-auto px-5 pb-10 pt-28 sm:px-6 sm:pt-32">
-        <div className="mx-auto grid max-w-5xl items-start gap-12 md:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
-          <figure className="sheet relative mx-auto w-full max-w-sm p-4 pb-3 md:sticky md:top-28" style={{ ["--tilt" as string]: "-2deg" }}>
-            <span className="washi washi-corner" aria-hidden="true" />
-            <div className="photo-frame">
-              <div className="relative flex aspect-[4/5] items-end justify-center overflow-hidden bg-gradient-to-b from-[#bcd3ea] via-[#e6e6d8] to-[#c8ddb0]">
-                <img src="/images/hero/girl-440.webp" alt="Ngọc — tranh vẽ cô gái ngồi trên đồi cỏ" width={340} height={398} className="w-[85%] translate-y-[5%]" />
-              </div>
+      <main className="pt-28 sm:pt-36">
+        <div className="container mx-auto px-5 sm:px-8">
+          <div className="mx-auto grid max-w-6xl items-start gap-14 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
+            <div className="md:sticky md:top-28">
+              <CharacterSheet big />
             </div>
-            <figcaption className="pt-2 text-center font-hand text-xl text-[#4a4652]">Ngọc 🍀 — trốn trong bụi hoa</figcaption>
-            <Companion name="pup" width={96} className="-bottom-6 -left-8" />
-          </figure>
-
-          <article className="sheet sheet-ruled relative px-8 pb-10 pt-10 sm:px-12" style={{ ["--tilt" as string]: "0.4deg" }}>
-            <span className="washi washi-top" aria-hidden="true" />
-            <div className="reading pl-6 text-ink">
-              <p className="font-hand text-2xl text-wisteria">trang đầu của cuốn sổ</p>
-              <h1 className="text-4xl font-semibold sm:text-5xl">Về mình</h1>
-              <p className="mt-6">
-                Chào bạn, mình là Ngọc. Mình là kiểu người đi chậm: nói chậm, nghĩ chậm, lớn lên cũng chậm. Câu cửa miệng của mình là
-                “từ từ rồi sẽ được mà”. Có lúc mình cũng muốn mạnh mẽ, dữ dằn lên một chút, mà thử hoài không được, vì đó đâu phải là mình =))
+            <article className="reading max-w-xl">
+              <PageTitle as="h1" kicker="trang ký hoạ nhân vật">
+                Về mình
+              </PageTitle>
+              <p className="mt-8">
+                Chào bạn, mình là Ngọc. Mình là kiểu người đi chậm: nói chậm, nghĩ chậm, lớn lên cũng chậm. Câu cửa miệng của mình là “từ từ
+                rồi sẽ được mà”. Có lúc mình cũng muốn mạnh mẽ, dữ dằn lên một chút, mà thử hoài không được, vì đó đâu phải là mình =))
               </p>
               <p className="mt-4">
-                My Forest Blog là khu rừng nhỏ mình tự trồng. Ở đây mình kể chuyện những chuyến đi xa, những buổi chiều bình thường,
-                những điều mình học được trên hành trình chữa lành và thương lấy chính mình. Không cần hoàn hảo, chỉ cần thật.
+                My Forest Blog là khu rừng nhỏ mình tự trồng. Ở đây mình kể chuyện những chuyến đi xa, những buổi chiều bình thường, những
+                điều mình học được trên hành trình chữa lành và thương lấy chính mình. Không cần hoàn hảo, chỉ cần thật.
               </p>
               <p className="mt-4">
-                Mình thích vẽ (tranh vẫn chưa cứng tay lắm), từng mê múa, có kéo đàn một chút (thôi khỏi nói 🤣). Mỗi tuần mình cố
-                dành ra một ngày để tự hẹn hò với chính mình: đi xe buýt, ngồi quán quen, nhấm nháp ly trà và nhìn mây.
+                Mình thích vẽ (tranh vẫn chưa cứng tay lắm), từng mê múa, có kéo đàn một chút (thôi khỏi nói 🤣). Mỗi tuần mình cố dành ra một
+                ngày để tự hẹn hò với chính mình: đi xe buýt, ngồi quán quen, nhấm nháp ly trà và nhìn mây.
               </p>
               <p className="mt-4">
                 Nếu bạn đang mệt, cứ ngồi lại đây một chút nha. Khu rừng này không vội, gió vẫn thổi, trăng vẫn lên, và mọi thứ rồi sẽ ổn.
               </p>
-              <Signature className="mt-8" />
-            </div>
-            <Companion name="cat" width={80} className="-right-5 -top-14" />
-          </article>
-        </div>
+              <PencilRule className="mt-10 h-2 w-40" />
+              <Signature className="mt-6" />
+            </article>
+          </div>
 
-        <section className="mx-auto mt-24 max-w-5xl" aria-labelledby="loves-title">
-          <SectionTitle kicker="dán vào sổ" className="text-center">
-            <span id="loves-title">Những thứ mình thương</span>
-          </SectionTitle>
-          <ul className="mt-12 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-5">
-            {LOVES.map((l) => {
-              const Icon = DOODLES[l.doodle];
-              return (
-                <li key={l.title} className="sheet px-5 pb-6 pt-7 text-center" style={{ ["--tilt" as string]: `${l.tilt}deg` }}>
-                  <span className="washi washi-top" style={{ ["--tape" as string]: l.tape, width: "4.5rem" }} aria-hidden="true" />
-                  <Icon className="mx-auto size-10 text-wisteria" />
-                  <h3 className="mt-2 font-hand text-2xl text-ink">{l.title}</h3>
-                  <p className="mt-2 text-[0.95rem] leading-relaxed text-[#4a4652]">{l.text}</p>
+          <section className="mx-auto mt-28 max-w-6xl" aria-labelledby="friends-title" data-motion>
+            <PageTitle kicker="ký hoạ phụ" id="friends-title">
+              Bạn đồng hành
+            </PageTitle>
+            <ul className="mt-12 grid grid-cols-2 gap-x-8 gap-y-12 lg:grid-cols-4">
+              {FRIENDS.map((f) => (
+                <li key={f.name} className="flex flex-col">
+                  <div className="flex h-36 items-end justify-center border-b gutter-rule pb-2">
+                    <picture>
+                      <source type="image/avif" srcSet={`/images/hero/${f.file}-${f.w}.avif`} />
+                      <img src={`/images/hero/${f.file}-${f.w}.webp`} alt="" width={f.w} height={f.h} loading="lazy" decoding="async" className="ab-breathe max-h-32 w-auto max-w-full" />
+                    </picture>
+                  </div>
+                  <h3 className="display mt-3 text-[1.45rem]">{f.name}</h3>
+                  <Note className="text-[1.02rem]">{f.note}</Note>
                 </li>
-              );
-            })}
-          </ul>
-        </section>
-
-        <div className="relative mx-auto mt-20 max-w-xl text-center">
-          <Companion name="spirit" width={44} className="-left-2 -top-6" motion="drift" />
-          <p className="text-page text-lg">Muốn đọc tiếp chuyện của mình?</p>
-          <Link href="/posts" className="btn-forest mt-4">Mở sổ ra đọc nè <span aria-hidden="true">→</span></Link>
+              ))}
+            </ul>
+          </section>
         </div>
+
+        <div className="mt-28">
+          <WindyHillStrip />
+        </div>
+
+        <section className="container mx-auto mt-24 px-5 sm:px-8" aria-labelledby="loves-title">
+          <div className="mx-auto max-w-5xl">
+            <PageTitle kicker="quệt thử ra lề giấy" id="loves-title">
+              Những thứ mình thương
+            </PageTitle>
+            <ul className="mt-12 grid gap-x-12 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
+              {LOVES.map((l, i) => (
+                <li key={l.title} className="grid grid-cols-[4.5rem_1fr] items-start gap-4">
+                  <span className="swatch mt-1 block h-12 w-[4.5rem]" style={{ backgroundImage: swatchBg(l.paint, 40 + i) }} aria-hidden="true" />
+                  <div>
+                    <h3 className="display text-[1.45rem] leading-tight">{l.title}</h3>
+                    <p className="mt-1 leading-relaxed text-page-muted">{l.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-20 text-center">
+              <p className="text-lg text-page">Muốn đọc tiếp chuyện của mình?</p>
+              <Link href="/posts" className="btn-forest mt-4">
+                Mở sách ra đọc nè <span aria-hidden="true">→</span>
+              </Link>
+            </div>
+          </div>
+        </section>
       </main>
       <Footer />
     </div>

@@ -3,12 +3,15 @@
 import type { PostSummary } from "@/lib/blogData";
 import type { Category } from "@/lib/categoryData";
 import { useEffect, useMemo, useState } from "react";
-import PostCard from "./notebook/PostCard";
-import Lungta from "./notebook/Lungta";
-import Companion from "./notebook/Companion";
-import { Cup, Feather } from "./notebook/Doodles";
+import ArtTile from "./artbook/ArtTile";
+import { Note, PageTitle } from "./artbook/Pencil";
+import { swatchFor } from "./artbook/palette";
+import { swatchBg } from "./artbook/edges";
 
-// Interactive part of /posts: a writing desk — sticky-note search + Lungta flag filters.
+// Rhythm of plate shapes down the page (repeats); the middle column sits lower.
+const SHAPES = ["wide", "tall", "square", "tall", "wide", "square"] as const;
+
+// Interactive part of /posts: the whole artbook — pencil search + colour swatch filters.
 export default function PostsBrowser({ posts, categories }: { posts: PostSummary[]; categories: Category[] }) {
   const [slug, setSlug] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -35,25 +38,20 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
     return list;
   }, [posts, selected, searchTerm]);
 
-  const flags = [{ name: "Tất cả", slug: "" }, ...categories.filter((c) => c.slug).map((c) => ({ name: c.name, slug: c.slug }))];
+  const chips = categories.filter((c) => c.slug);
 
   return (
-    <main className="container mx-auto px-5 pb-12 pt-28 sm:px-6 sm:pt-32">
-      <div className="relative mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[1fr_20rem]">
+    <main className="container mx-auto px-5 pb-20 pt-28 sm:px-8 sm:pt-36">
+      <div className="mx-auto grid max-w-6xl items-end gap-10 lg:grid-cols-[1fr_22rem]">
         <div>
-          <p className="font-hand text-xl text-page-accent">góc bàn làm việc của Ngọc</p>
-          <h1 className="text-page text-4xl font-semibold sm:text-5xl">
-            <span className="scribble-underline">Tất cả bài viết</span>
-          </h1>
-          <p className="text-page-muted mt-4 max-w-xl text-lg">
-            Sổ nhật ký, ghi chép đường đi, mấy điều nhỏ xinh. Chọn một lá cờ hoặc tìm thử một chữ nha.
+          <PageTitle as="h1" kicker="cả cuốn sách tranh">Tất cả bài viết</PageTitle>
+          <p className="mt-4 max-w-xl text-lg text-page-muted">
+            Những trang nhật ký, ghi chép đường đi, mấy điều nhỏ xinh. Chọn một vệt màu, hoặc tìm thử một chữ nha.
           </p>
         </div>
-
-        <div className="sheet relative p-5 pt-6" style={{ ["--tilt" as string]: "1.5deg", backgroundColor: "#f6e9b4" }}>
-          <span className="washi washi-top" style={{ ["--tape" as string]: "rgba(170,205,150,0.8)" }} aria-hidden="true" />
-          <label htmlFor="post-search" className="flex items-center gap-2 font-hand text-xl text-ink">
-            <Feather className="size-5" /> Tìm trong sổ
+        <div>
+          <label htmlFor="post-search" className="note text-xl">
+            tìm trong sách
           </label>
           <input
             id="post-search"
@@ -61,39 +59,60 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
             placeholder="ví dụ: Đà Lạt, tử đằng…"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="mt-2 w-full border-0 border-b-2 border-dashed border-[#2b2b36]/40 bg-transparent px-1 py-2 text-lg text-ink placeholder:text-[#6b6573] focus:border-wisteria focus:outline-none"
+            className="pencil-field mt-1 text-lg"
           />
-          <Cup className="absolute -bottom-3 -right-3 size-10 rotate-6 text-grass" />
         </div>
-        <Companion name="spirit" width={46} motion="drift" className="-top-6 right-[22rem] hidden lg:block" />
       </div>
 
-      {categories.length > 0 && (
-        <div className="mx-auto mt-12 max-w-6xl" role="group" aria-label="Lọc theo danh mục">
-          <Lungta items={flags} activeSlug={slug ?? ""} onSelect={selectCategory} />
-        </div>
+      {chips.length > 0 && (
+        <ul className="mx-auto mt-12 flex max-w-6xl flex-wrap gap-x-2 gap-y-2" role="group" aria-label="Lọc theo danh mục">
+          {[{ id: "all", name: "Tất cả", slug: "" }, ...chips].map((c, i) => {
+            const sw = c.slug ? swatchFor(c.slug) : { paint: "#c9bfa9", ink: "var(--page-ink)" };
+            const active = (slug ?? "") === c.slug;
+            return (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => selectCategory(c.slug || null)}
+                  aria-pressed={active}
+                  className={`note inline-flex items-center gap-2 rounded-full px-3 py-1 text-[1.05rem] transition-colors duration-500 ${active ? "bg-[#fffaf0]/70 shadow-[inset_0_0_0_1.5px_currentColor]" : "hover:bg-[#fffaf0]/40"}`}
+                  style={{ color: sw.ink }}
+                >
+                  <span className="swatch-dot" style={{ backgroundImage: swatchBg(sw.paint, i + 3) }} aria-hidden="true" />
+                  {c.name}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
       )}
 
       {selected?.description && (
-        <p className="text-page-muted mx-auto mt-8 max-w-2xl whitespace-pre-line text-center text-lg leading-relaxed">{selected.description}</p>
+        <p className="mx-auto mt-8 max-w-2xl whitespace-pre-line text-center text-lg leading-relaxed text-page-muted">{selected.description}</p>
       )}
 
-      <p className="text-page-muted mx-auto mt-8 max-w-6xl font-hand text-lg" aria-live="polite">
-        {filtered.length > 0 ? `${filtered.length} trang trong sổ` : ""}
-      </p>
+      <Note className="mx-auto mt-10 max-w-6xl text-lg" aria-live="polite">
+        {filtered.length > 0 ? `${filtered.length} trang tranh` : ""}
+      </Note>
 
       {filtered.length > 0 ? (
-        <div className="mx-auto mt-6 grid max-w-6xl gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mx-auto mt-8 grid max-w-6xl items-start gap-x-10 gap-y-16 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((post, i) => (
-            <PostCard key={post.id} post={post} index={i} attach={i % 4 === 2 ? "pin" : "tape"} priority={i < 3} />
+            <ArtTile
+              key={post.id}
+              post={post}
+              shape={SHAPES[i % SHAPES.length]}
+              seed={i * 3 + 1}
+              size="sm"
+              priority={i < 2}
+              className={i % 3 === 1 ? "lg:mt-16" : ""}
+            />
           ))}
         </div>
       ) : (
-        <div className="sheet relative mx-auto mt-10 max-w-md px-8 py-10 text-center" style={{ ["--tilt" as string]: "-1deg" }}>
-          <span className="washi washi-top" aria-hidden="true" />
-          <p className="font-hand text-2xl text-wisteria">Hông tìm thấy trang nào hết :(</p>
-          <p className="mt-2 text-ink">Bạn thử chữ khác, hoặc chọn lá cờ “Tất cả” nha.</p>
-          <Companion name="cat" width={80} className="-bottom-4 -right-6" />
+        <div className="mx-auto mt-10 max-w-md py-10 text-center">
+          <Note className="text-2xl">Hông tìm thấy trang nào hết :(</Note>
+          <p className="mt-2 text-page">Bạn thử chữ khác, hoặc chọn “Tất cả” nha.</p>
         </div>
       )}
     </main>
