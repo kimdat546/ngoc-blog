@@ -6,7 +6,9 @@ import PostContent from "@/components/PostContent";
 import PostDisclaimer from "@/components/PostDisclaimer";
 import CommentSection from "@/components/CommentSection";
 import ReadingModeToggle from "../components/ReadingModeToggle";
-import { CategoryPill, Framed, PostCard, SectionTitle, Signature, TitleCat, formatDateVi } from "../components/ui";
+import { Signature, TitleCat, formatDateVi } from "../components/ui";
+import { CatTag, Note, PlateSpread, SpreadHead, Wash } from "../components/plates";
+import { swatchFor } from "../components/palette";
 
 // /post/[slug]: a quiet page of painting paper in the forest; the cat keeps watch
 // on top of it. `excerpt` is the rendered rich-text excerpt (rendering stays in the route).
@@ -19,24 +21,32 @@ export default function PostView({ post, related, excerpt }: { post: BlogPost; r
         </Link>
       </div>
 
-      <div className="relative mx-auto mt-14 max-w-3xl">
-        <TitleCat width={88} className="-top-[64px] right-8 z-10 hidden sm:block" />
-        <article className="fr-panel px-5 pb-12 pt-9 sm:px-12 sm:pt-11 md:px-16">
-          <header className="mx-auto max-w-[40rem]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              {post.category ? <CategoryPill slug={post.categorySlug} name={post.category} /> : <span />}
-              <ReadingModeToggle />
-            </div>
-            <h1 className="mt-4 text-[2rem] font-semibold leading-tight text-ink [text-wrap:balance] sm:text-5xl">{post.title}</h1>
-            <p className="mt-4 text-[#5a5562]">
-              <time dateTime={post.date}>{formatDateVi(post.date)}</time>
-              {post.readTime ? ` · ${post.readTime} phút đọc` : ""}
-            </p>
-          </header>
+      <header className="mx-auto mt-10 max-w-3xl">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {post.category ? <CatTag slug={post.categorySlug} name={post.category} className="-rotate-1" /> : <span />}
+          <ReadingModeToggle />
+        </div>
+        <h1 className="text-page mt-5 text-[2.2rem] font-medium leading-[1.1] tracking-tight [text-wrap:balance] sm:text-[3.3rem]">{post.title}</h1>
+        <p className="text-page-muted mt-4">
+          <time dateTime={post.date}>{formatDateVi(post.date)}</time>
+          {post.readTime ? ` · ${post.readTime} phút đọc` : ""}
+        </p>
+      </header>
 
-          {post.image && <Framed src={post.image} width={1400} aspect="16/9" priority className="mx-auto mt-8 max-w-[44rem]" />}
+      {post.image && (
+        <div className="relative z-10 mx-auto mt-10 max-w-4xl px-1 sm:px-6">
+          <Wash src={post.image} width={1400} aspect="16/9" seed={2} color={swatchFor(post.categorySlug).paint} priority className="pl-cover" />
+          <Note arrow="down-left" className="fr-extra -top-9 right-2 hidden sm:inline-flex">
+            tranh mở đầu
+          </Note>
+          <TitleCat width={86} className="-top-[58px] left-[12%] z-10 hidden sm:block" />
+        </div>
+      )}
 
-          <div className="fr-reading mx-auto mt-10 max-w-[40rem] text-ink">
+      <div className={`relative mx-auto max-w-3xl ${post.image ? "-mt-16 sm:-mt-24" : "mt-12"}`}>
+        {!post.image && <TitleCat width={88} className="-top-[64px] right-8 z-10 hidden sm:block" />}
+        <article className={`fr-panel px-5 pb-12 sm:px-12 md:px-16 ${post.image ? "pt-24 sm:pt-32" : "pt-10"}`}>
+          <div className="fr-reading mx-auto max-w-[40rem] text-ink">
             <div className="mb-8 text-[1.2rem] italic leading-relaxed text-[#4a4652]">{excerpt}</div>
             <PostContent document={post.contentRichText} />
             <svg className="mx-auto mt-14 block h-4 w-56 text-[#b9a5dc]" viewBox="0 0 220 16" fill="none" aria-hidden="true">
@@ -55,14 +65,10 @@ export default function PostView({ post, related, excerpt }: { post: BlogPost; r
       </div>
 
       {related.length > 0 && (
-        <section className="mx-auto mt-20 max-w-5xl" aria-labelledby="related-title">
-          <SectionTitle kicker="đi tiếp lối khác" id="related-title">
-            Có thể bạn cũng thích
-          </SectionTitle>
-          <div className="mt-10 grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
-            {related.slice(0, 3).map((rp) => (
-              <PostCard key={rp.id} post={toPostSummary(rp)} />
-            ))}
+        <section className="mx-auto mt-24 max-w-6xl" aria-labelledby="related-title">
+          <SpreadHead kicker="lật tiếp vài trang" title="Có thể bạn cũng thích" id="related-title" />
+          <div className="mt-16">
+            <PlateSpread posts={related.slice(0, 3).map((rp) => toPostSummary(rp))} notes={false} />
           </div>
         </section>
       )}

@@ -15,7 +15,7 @@ export default async function Home() {
   return (
     <main>
       <Hero />
-      <LatestPosts posts={posts.slice(0, 4).map((p) => toPostSummary(p))} />
+      <LatestPosts posts={posts.slice(0, 6).map((p) => toPostSummary(p))} />
       <CategoriesScene categories={categories} counts={counts} />
       {SHOW_ABOUT_INLINE && <AboutScene />}
       <Footer />

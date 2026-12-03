@@ -94,9 +94,9 @@ export function SectionTitle({
 
 export function Signature({ className = "", light = false }: { className?: string; light?: boolean }) {
   return (
-    <p className={`font-hand text-2xl leading-snug ${light ? "text-[#e4d6ff]" : "text-wisteria"} ${className}`}>
+    <p className={`font-hand text-2xl leading-snug ${light ? "text-[#e4d6ff]" : "text-page-accent"} ${className}`}>
       Từ trái tim tới trái tim,
-      <span className={`mt-1 block text-3xl ${light ? "text-[#cfe6b8]" : "text-grass"}`}>
+      <span className={`mt-1 block text-3xl ${light ? "text-[#cfe6b8]" : "sig-name"}`}>
         Ngọc <span aria-hidden="true">🍀</span>
       </span>
     </p>

@@ -1,13 +1,15 @@
 import Link from "next/link";
 import { WisteriaScene } from "../components/Scenes";
 import { Char, type CharName, SectionTitle, Signature } from "../components/ui";
+import { Dab, SpreadHead } from "../components/plates";
+import { CharacterSheet } from "./Home";
 
 // /about — version B: the full page, opening under the wisteria tree.
 const FRIENDS: { char: CharName; w: number; name: string; text: string; bg: string }[] = [
-  { char: "pup", w: 120, name: "Bé cún mây", text: "Bông xù như mây, đeo nơ cỏ ba lá, mình đi đâu là theo đó.", bg: "linear-gradient(170deg,#dbe9f3,#f3efe2)" },
-  { char: "cat", w: 130, name: "Bé mèo mực", text: "Ngủ trên cành tử đằng cả ngày, tối mới chịu mở mắt ra canh trăng.", bg: "linear-gradient(170deg,#e6dcf3,#f3efe2)" },
-  { char: "spirit", w: 52, name: "Lặng", text: "Linh hồn nhỏ của rừng. Hông nói gì, chỉ ngồi đó… hiện diện.", bg: "linear-gradient(170deg,#e3ecd6,#f3efe2)" },
-  { char: "dragon", w: 190, name: "Rồng ngố", text: "Bay ngang trời cho vui thôi, hông có hù ai đâu nha =))", bg: "linear-gradient(170deg,#d7ece6,#f3efe2)" },
+  { char: "pup", w: 120, name: "Bé cún mây", text: "Bông xù như mây, đeo nơ cỏ ba lá, mình đi đâu là theo đó.", bg: "#bcd6ea" },
+  { char: "cat", w: 130, name: "Bé mèo mực", text: "Ngủ trên cành tử đằng cả ngày, tối mới chịu mở mắt ra canh trăng.", bg: "#d6c6ee" },
+  { char: "spirit", w: 52, name: "Lặng", text: "Linh hồn nhỏ của rừng. Hông nói gì, chỉ ngồi đó… hiện diện.", bg: "#cfe0b8" },
+  { char: "dragon", w: 190, name: "Rồng ngố", text: "Bay ngang trời cho vui thôi, hông có hù ai đâu nha =))", bg: "#bfe0d6" },
 ];
 
 const LOVES = [
@@ -47,34 +49,37 @@ export default function AboutPage() {
       </div>
 
       <section className="container mx-auto mt-24 max-w-6xl px-5 sm:px-6" aria-labelledby="friends-title">
-        <SectionTitle kicker="những người bạn trong rừng" id="friends-title">
-          Bạn đồng hành
-        </SectionTitle>
-        <ul className="mt-10 grid gap-7 sm:grid-cols-2 lg:grid-cols-4" data-motion>
-          {FRIENDS.map((f) => (
-            <li key={f.name} className="fr-card">
-              <div className="fr-frame">
-                <div className="fr-art flex aspect-[4/3] items-center justify-center" style={{ background: f.bg }}>
-                  <Char name={f.char} width={f.w} className="fr-breathe relative!" />
+        <SpreadHead kicker="trang ký họa · những người bạn trong rừng" title="Bạn đồng hành" id="friends-title" />
+        <div className="mt-14 grid items-center gap-14 lg:grid-cols-[22rem_1fr]">
+          <CharacterSheet />
+          <ul className="grid gap-x-10 gap-y-12 sm:grid-cols-2" data-motion>
+            {FRIENDS.map((f, i) => (
+              <li key={f.name} className={i % 2 ? "sm:mt-10" : ""}>
+                <div className="relative flex h-40 items-end justify-center" aria-hidden="true">
+                  <Dab color={f.bg} seed={i + 2} className="absolute inset-x-[6%] bottom-0 top-[18%]" />
+                  <Char name={f.char} width={f.w} className="fr-breathe relative! mb-3" />
                 </div>
-              </div>
-              <h3 className="mt-4 px-2 text-xl font-semibold text-ink">{f.name}</h3>
-              <p className="mt-1 px-2 leading-relaxed text-[#4a4652]">{f.text}</p>
-            </li>
-          ))}
-        </ul>
+                <h3 className="text-page mt-4 text-[1.4rem] font-medium">{f.name}</h3>
+                <p className="text-page-muted mt-1 leading-relaxed">{f.text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       <section className="container mx-auto mt-24 max-w-6xl px-5 sm:px-6" aria-labelledby="loves-title">
-        <SectionTitle kicker="nhặt dọc đường" id="loves-title">
-          Những thứ mình thương
-        </SectionTitle>
-        <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-5">
-          {LOVES.map((l) => (
-            <li key={l.title} className="fr-card px-5! pt-6! text-center">
-              <span className="text-4xl" aria-hidden="true">{l.e}</span>
-              <h3 className="mt-2 font-hand text-2xl text-ink">{l.title}</h3>
-              <p className="mt-2 text-[0.95rem] leading-relaxed text-[#4a4652]">{l.text}</p>
+        <SpreadHead kicker="nhặt dọc đường" title="Những thứ mình thương" id="loves-title" />
+        <ul className="mt-12 grid gap-x-12 gap-y-9 sm:grid-cols-2 lg:grid-cols-3">
+          {LOVES.map((l, i) => (
+            <li key={l.title} className="flex gap-4">
+              <span className="relative grid size-14 flex-none place-items-center" aria-hidden="true">
+                <Dab color={["#f1e3b8", "#d6c6ee", "#bcd6ea", "#cfe0b8", "#bfd8c4"][i]} seed={i} className="absolute inset-0" />
+                <span className="relative text-2xl">{l.e}</span>
+              </span>
+              <div>
+                <h3 className="text-page font-hand text-2xl">{l.title}</h3>
+                <p className="text-page-muted mt-1 leading-relaxed">{l.text}</p>
+              </div>
             </li>
           ))}
         </ul>

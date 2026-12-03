@@ -418,5 +418,204 @@ html[data-tod='night'] body.forest.paper {
     radial-gradient(60% 40% at 18% 20%, rgba(124, 100, 178, 0.28), transparent 70%),
     radial-gradient(55% 45% at 86% 58%, rgba(70, 118, 112, 0.24), transparent 70%),
     radial-gradient(70% 50% at 40% 95%, rgba(98, 80, 150, 0.22), transparent 70%);
-  background-size: 340px 340px, 410px 410px, 380px 380px, 290px 290px, 450px 450px, 360px 360px, 1600px 1400px, 1600px 1400px, 1600px 1400px;
+  background-size: 340px 340px, 410px 410px, 380px 380px, 290px 290px, 450px 450px, 360px 360px, 100% 100%, 100% 100%, 100% 100%;
+  background-repeat: repeat, repeat, repeat, repeat, repeat, repeat, no-repeat, no-repeat, no-repeat;
 }
+
+/* =====================================================================
+   v3 "sổ tranh" — plates on the paper (components/plates.tsx)
+   ===================================================================== */
+.forest { --pencil: rgba(74, 66, 86, 0.42); --pencil-text: #5d5666; }
+html[data-tod='night'] .forest { --pencil: rgba(226, 218, 255, 0.34); --pencil-text: #cfc6e4; }
+
+/* paint dab: a puddle with a darker pooled rim and granulation */
+.pl-dab {
+  display: inline-block;
+  flex: none;
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  background:
+    radial-gradient(closest-side, color-mix(in oklab, var(--c) 62%, #fffaf0) 0%, var(--c) 78%, color-mix(in oklab, var(--c) 82%, #2a2030) 100%),
+    var(--c);
+}
+
+/* the painted picture */
+.pl-plate { position: relative; isolation: isolate; }
+.pl-bloom {
+  position: absolute;
+  inset: 6% -5% -7% 8%;
+  z-index: -1;
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  background: radial-gradient(closest-side, color-mix(in oklab, var(--c) 30%, transparent), color-mix(in oklab, var(--c) 70%, transparent) 88%, var(--c));
+  opacity: 0.55;
+  transition: opacity 1s, transform 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-tod='night'] .pl-bloom { opacity: 0.32; }
+.pl-wash {
+  position: relative;
+  overflow: hidden;
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  background: color-mix(in oklab, var(--c) 30%, #f4efe2);
+}
+.pl-wash img { display: block; width: 100%; height: 100%; object-fit: cover; filter: saturate(0.92) contrast(0.98); transition: transform 1.6s cubic-bezier(0.22, 1, 0.36, 1); }
+.pl-wash img[data-fit='contain'] { object-fit: contain; padding: 7%; background: #fffdf7; }
+.pl-empty { display: block; height: 100%; background: var(--c); }
+/* soft paper grain over the wash so photos sit *in* the paper */
+.pl-wash::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  opacity: 0.5;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.6 0 0 0 0 0.55 0 0 0 0 0.45 0 0 0 0.16 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+}
+/* pencil registration ticks at the corners (no boxes) */
+.pl-ticks {
+  position: absolute;
+  inset: -10px;
+  pointer-events: none;
+  --t: var(--pencil);
+  background:
+    linear-gradient(var(--t), var(--t)) 0 12px / 20px 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) 12px 0 / 1px 20px no-repeat,
+    linear-gradient(var(--t), var(--t)) 100% 12px / 20px 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) calc(100% - 12px) 0 / 1px 20px no-repeat,
+    linear-gradient(var(--t), var(--t)) 0 calc(100% - 12px) / 20px 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) 12px 100% / 1px 20px no-repeat,
+    linear-gradient(var(--t), var(--t)) 100% calc(100% - 12px) / 20px 1px no-repeat,
+    linear-gradient(var(--t), var(--t)) calc(100% - 12px) 100% / 1px 20px no-repeat;
+  opacity: 0;
+  transition: opacity 0.9s;
+}
+.pl:hover .pl-ticks, .pl:focus-within .pl-ticks, .pl-xl .pl-ticks, .pl-plate[data-ticks] .pl-ticks { opacity: 1; }
+.pl:hover .pl-wash img { transform: scale(1.025); }
+.pl:hover .pl-bloom { opacity: 0.58; transform: translate(4px, 5px); }
+
+.pl-num {
+  position: absolute;
+  top: -1.35rem;
+  right: 0.25rem;
+  font-family: var(--font-hand);
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  color: var(--pencil-text);
+}
+
+/* the handwritten label overlapping the plate */
+.pl-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.2rem 0.7rem 0.2rem 0.45rem;
+  font-family: var(--font-hand);
+  font-size: 1.05rem;
+  line-height: 1.25;
+  color: var(--ink);
+  background: #fffaf0;
+  border-radius: 3px 10px 4px 9px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 6px 14px -9px rgba(38, 30, 50, 0.55), 0 0 0 1px rgba(80, 70, 60, 0.1);
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pl-tag:hover { transform: translateY(-2px) rotate(-1deg); }
+.pl-tag-on { position: absolute; z-index: 2; bottom: -0.9rem; left: 1rem; rotate: -2deg; }
+.pl-tag-on.pl-tag-r { left: auto; right: 1rem; rotate: 1.5deg; }
+
+/* caption */
+.pl-cap { position: relative; margin-top: 1.7rem; padding-inline: 0.25rem; }
+.pl-title {
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--page-ink);
+  text-wrap: balance;
+  font-size: 1.35rem;
+}
+.pl-title a { transition: color 0.6s; }
+.pl:hover .pl-title a { color: var(--ink); }
+html[data-tod='night'] .pl:hover .pl-title a { color: color-mix(in oklab, var(--c) 55%, #fff); }
+.pl-lg .pl-title { font-size: 1.6rem; }
+.pl-xl .pl-title { font-size: clamp(1.7rem, 2.6vw, 2.35rem); }
+.pl-excerpt { margin-top: 0.55rem; color: var(--page-muted); line-height: 1.65; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; max-width: 38rem; }
+.pl-meta { margin-top: 0.55rem; font-size: 0.9rem; color: var(--page-muted); }
+
+/* handwritten margin note */
+.pl-note {
+  position: absolute;
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 0.1rem;
+  font-family: var(--font-hand);
+  font-size: 1.15rem;
+  line-height: 1.1;
+  color: var(--page-accent);
+  rotate: -4deg;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.pl-note-arrow { width: 48px; height: 36px; flex: none; opacity: 0.8; }
+.pl-note-0 { right: -0.5rem; top: -2.6rem; }
+.pl-note-3 { left: -0.5rem; bottom: -2.6rem; rotate: 3deg; }
+@media (max-width: 1023px) { .pl-note-3 { display: none; } }
+
+/* spread rhythm below lg: alternate widths so even mobile reads as a laid-out page */
+@media (max-width: 639px) {
+  .pl-spread > .pl:nth-child(3n + 2) { width: 86%; margin-left: auto; }
+  .pl-spread > .pl:nth-child(3n) { width: 90%; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .pl-spread > .pl:nth-child(odd):not(:first-child) { margin-top: 4rem; }
+}
+
+/* ---------- swatch sheet (categories) ---------- */
+.sw-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 2.2rem 1.6rem;
+}
+.sw-sheet > li:nth-child(4n + 2) { transform: translateY(1.1rem); }
+.sw-sheet > li:nth-child(4n + 3) { transform: translateY(-0.4rem); }
+.sw-sheet > li:nth-child(4n) { transform: translateY(0.6rem); }
+.sw-item { display: flex; flex-direction: column; align-items: flex-start; }
+.sw-dab { width: 5.6rem; height: 4.4rem; transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1); }
+.sw-item:hover .sw-dab { transform: rotate(-4deg) scale(1.06); }
+.sw-name { margin-top: 0.6rem; font-size: 1.08rem; font-weight: 500; line-height: 1.25; color: var(--page-ink); }
+.sw-item:hover .sw-name { text-decoration: underline; text-decoration-style: wavy; text-decoration-color: var(--c); text-underline-offset: 4px; }
+.sw-note { font-family: var(--font-hand); font-size: 1rem; color: var(--ink); }
+html[data-tod='night'] .sw-note,
+html[data-tod='night'] .ink-sw { color: color-mix(in oklab, var(--c) 45%, #fff); }
+
+/* swatch filter buttons (/posts) */
+.sw-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.7rem 0.25rem 0.35rem;
+  font-family: var(--font-hand);
+  font-size: 1.08rem;
+  color: var(--page-ink);
+  border-radius: 999px;
+  transition: background-color 0.5s;
+}
+.sw-btn .pl-dab { width: 1.6rem; height: 1.25rem; }
+.sw-btn:hover { background: color-mix(in oklab, var(--c) 16%, transparent); }
+.sw-btn[aria-pressed='true'] { background: color-mix(in oklab, var(--c) 28%, transparent); box-shadow: inset 0 0 0 1.5px var(--c); }
+
+/* pencil rule (section heads) */
+.pencil-rule { height: 6px; width: 100%; color: var(--pencil); }
+
+/* character sheet (about) */
+.cs-label { font-family: var(--font-hand); font-size: 1.05rem; color: var(--pencil-text); white-space: nowrap; }
+.cs-line { stroke: var(--pencil); }
+.sig-name { color: #3f6a2c; }
+html[data-tod='night'] .sig-name { color: #cfe6b8; }
+.fr-panel .sig-name { color: #3f6a2c; }
+.fr-field-page { color: var(--page-ink); border-bottom-color: var(--pencil); }
+.fr-field-page::placeholder { color: var(--page-muted); }
+html[data-tod='night'] .fr-field-page:focus { border-bottom-color: #d8c8f2; }
+.pl-cover .pl-ticks { opacity: 1; }
+.pl-cover .pl-bloom { opacity: 0.35; }
+
+.ink-sw { color: var(--ink); }
