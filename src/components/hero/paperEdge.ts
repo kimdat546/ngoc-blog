@@ -1,58 +1,84 @@
 /**
- * Bottom edge of the hero: gouache stopping on cream paper. One shared shape
- * so the WebGL pass and the DOM/SVG fallback draw the same line.
+ * Bottom edge of the hero: the gouache running dry on cream paper (after ardia.dev).
+ * One DOM overlay used by both the WebGL and the DOM hero, so the paper under the
+ * edge is the exact same `.paper` background as the sections below.
  *
- * Big soft waves in CSS px (wavelengths ~265–640 px, ±~18 px, never regular):
- *   depth(x) = depthPx(x) px measured up from the hero bottom.
+ *   depthPx(x): long, low, irregular waves (±~10 px) + 2–3 px roughness, in css px.
+ *   The overlay is masked by an SVG: solid paper below the edge, and a ~14 px
+ *   dry-brush zone above it where noise lets the paper show through the paint.
  */
 export const PAPER = '#ECE8DE';
-export const PAPER_RGB: [number, number, number] = [0xec / 255, 0xe8 / 255, 0xde / 255];
-/** Height of the band that holds the edge (css px). */
-export const EDGE_BAND = 56;
-/** SVG viewBox width (css px); wider screens just scale up. */
+/** Height of the overlay (css px). */
+export const EDGE_BAND = 64;
+/** Mask width (css px); repeats beyond that. */
 export const EDGE_SPAN = 3000;
-/** [amplitude px, wavelength px, phase] */
-export const EDGE_TERMS: [number, number, number][] = [
-  [8, 390, 0.7],
-  [5, 265, 2.1],
-  [5, 640, 0.3],
+/** [amplitude px, wavelength px, phase] — long waves, then small roughness. */
+const TERMS: [number, number, number][] = [
+  [6, 520, 0.7],
+  [3.5, 310, 2.1],
+  [3.5, 830, 0.3],
+  [0.8, 47, 1.1],
+  [0.5, 23, 2.6],
 ];
-export const EDGE_BASE = 26;
+const BASE = 26;
 
 export function depthPx(x: number) {
-  let d = EDGE_BASE;
-  for (const [a, l, p] of EDGE_TERMS) d += a * Math.sin((2 * Math.PI * x) / l + p);
+  let d = BASE;
+  for (const [a, l, p] of TERMS) d += a * Math.sin((2 * Math.PI * x) / l + p);
   return d;
 }
 
-/** SVG path (viewBox 0 0 EDGE_SPAN EDGE_BAND) for the paper below the edge. */
-export function paperPath() {
+const H = EDGE_BAND;
+function edgeLine(lift: number) {
   const pts: string[] = [];
-  for (let x = 0; x <= EDGE_SPAN; x += 10) pts.push(`${x},${(EDGE_BAND - depthPx(x)).toFixed(2)}`);
-  return `M0,${EDGE_BAND} L${pts.join(' L')} L${EDGE_SPAN},${EDGE_BAND} Z`;
+  for (let x = 0; x <= EDGE_SPAN; x += 4) pts.push(`${x},${(H - depthPx(x) - lift).toFixed(1)}`);
+  return pts.join(' L');
+}
+const fill = (lift: number) => `M0,${H} L${edgeLine(lift)} L${EDGE_SPAN},${H} Z`;
+
+/** Mask image (white = paper). */
+export function edgeMaskSvg() {
+  const feather = [1.5, 3, 4.5, 6, 8]
+    .map((l, i) => `<path d='${fill(l)}' fill='white' fill-opacity='${(0.3 - i * 0.05).toFixed(2)}'/>`)
+    .join('');
+  const svg =
+    `<svg xmlns='http://www.w3.org/2000/svg' width='${EDGE_SPAN}' height='${H}'>` +
+    `<filter id='r' x='0' y='-20%' width='100%' height='140%'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.06 0.03' numOctaves='2' seed='3'/>` +
+    `<feDisplacementMap in='SourceGraphic' scale='2.5' yChannelSelector='G'/></filter>` +
+    // dry brush: soft ramp above the edge, cut by streaky noise into flecks of paper
+    `<filter id='d' x='0' y='0' width='100%' height='100%'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.07 0.55' numOctaves='2' seed='8' result='n'/>` +
+    `<feColorMatrix in='n' values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 1.6 0 0 0 -0.55' result='na'/>` +
+    `<feComposite in='SourceGraphic' in2='na' operator='arithmetic' k1='2.6' k2='0.35' k3='0' k4='0' result='m'/>` +
+    `<feComponentTransfer in='m'><feFuncA type='linear' slope='3' intercept='-1'/></feComponentTransfer></filter>` +
+    `<g filter='url(#d)'>${feather}</g>` +
+    `<path d='${fill(0)}' fill='white' filter='url(#r)'/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 }
 
-/** Thin broken dry-brush strokes in grass colour, lying on the paper just under the edge. */
-export const STREAKS = [
-  { drop: 4, w: 1.6, dash: '70 140 30 220', off: 0 },
-  { drop: 7.5, w: 1.1, dash: '40 260 90 180', off: 120 },
-  { drop: 10, w: 0.8, dash: '25 330 55 240', off: 260 },
-];
-export function streakPaths() {
-  return STREAKS.map((s, k) => {
-    const pts: string[] = [];
-    for (let x = 0; x <= EDGE_SPAN; x += 10) {
-      const y = EDGE_BAND - depthPx(x) + s.drop + 0.8 * Math.sin(x / 37 + k * 3);
-      pts.push(`${x},${y.toFixed(2)}`);
+/** Very thin pale horizontal brush lines floating along the edge, broken. */
+export function floatLines() {
+  let s = 0x9e3779b9;
+  const rnd = () => { // mulberry32
+    s = (s + 0x6d2b79f5) | 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const out: { x1: number; x2: number; y: number; o: number; c: string }[] = [];
+  for (let x = 20; x < EDGE_SPAN; ) {
+    const len = 40 + rnd() * 180;
+    if (rnd() < 0.75) {
+      const mid = x + len / 2;
+      out.push({
+        x1: x, x2: x + len,
+        y: +(H - Math.max(depthPx(x), depthPx(mid), depthPx(x + len)) - 2 - rnd() * 10).toFixed(1),
+        o: +(0.7 + rnd() * 0.3).toFixed(2),
+        c: rnd() < 0.7 ? '#fbfaf4' : '#d9d6cc',
+      });
     }
-    return { d: `M${pts.join(' L')}`, dash: s.dash, w: s.w, off: s.off };
-  });
+    x += len + 20 + rnd() * 160;
+  }
+  return out;
 }
-
-/** GLSL for the same depthPx(x). */
-export const EDGE_GLSL = `
-float depthPx(float x){
-  float d = ${EDGE_BASE.toFixed(4)};
-${EDGE_TERMS.map(([a, l, p]) => `  d += ${a.toFixed(4)} * sin(6.28318 * x / ${l.toFixed(4)} + ${p.toFixed(4)});`).join('\n')}
-  return d;
-}`;

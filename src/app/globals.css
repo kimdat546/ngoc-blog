@@ -239,21 +239,33 @@
   pointer-events: none;
 }
 .hero-cat-closed { transition: none; }
-/* Paper edge at the hero bottom (DOM fallback; same shape as the WebGL pass) */
+/* Paper edge at the hero bottom (one DOM overlay for both the WebGL and DOM hero) */
 .hero-paper-edge {
   position: absolute;
   left: 0;
   bottom: -1px;
   width: 100%;
-  height: 57px;
+  height: 65px;
   z-index: 10;
   pointer-events: none;
+  overflow: hidden;
 }
-.hero-scene[data-gl='true'] ~ .hero-paper-edge { display: none; }
-/* Cream drawing paper with a faint grain (one small static tile) */
+.hero-paper-fill {
+  position: absolute;
+  inset: 0;
+  mask-size: 3000px 64px;
+  mask-repeat: repeat-x;
+  mask-position: left top;
+  -webkit-mask-size: 3000px 64px;
+  -webkit-mask-repeat: repeat-x;
+}
+.hero-paper-edge svg { position: absolute; left: 0; top: 0; }
+/* Cream drawing paper: embossed cold-press grain + faint fibres (one static tile) */
 .paper {
   background-color: #ece8de;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.4 0 0 0 0 0.32 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.35' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.5 0 0 0 0 0.45 0 0 0 0 0.36 0 0 0 0.07 -0.02'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' seed='2' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='0.8' lighting-color='%23f4f0e6' diffuseConstant='1'%3E%3CfeDistantLight azimuth='225' elevation='74'/%3E%3C/feDiffuseLighting%3E%3CfeColorMatrix values='1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 0 0.45'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
 }
 /* WebGL compositor canvas (replaces the DOM stage once its first frame is drawn) */
 .hero-gl {

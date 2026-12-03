@@ -1,11 +1,11 @@
 'use client';
 
 import HeroScene from './hero/HeroScene';
-import { paperPath, streakPaths, EDGE_SPAN, EDGE_BAND } from './hero/paperEdge';
+import { edgeMaskSvg, floatLines, EDGE_SPAN, EDGE_BAND } from './hero/paperEdge';
 
 // Static, computed once at module load (same shape as the WebGL edge).
-const PAPER_D = paperPath();
-const STREAKS = streakPaths();
+const EDGE_MASK = edgeMaskSvg();
+const LINES = floatLines();
 
 export default function Hero() {
   const scrollToSection = (sectionId: string) => {
@@ -22,14 +22,15 @@ export default function Hero() {
     >
       <HeroScene />
 
-      {/* Paper edge (DOM fallback; hidden once the WebGL canvas draws its own) */}
-      <svg className="hero-paper-edge" viewBox={`0 0 ${EDGE_SPAN} ${EDGE_BAND}`} preserveAspectRatio="xMinYMax slice" aria-hidden="true">
-        <path d={PAPER_D} fill="#ECE8DE" />
-        {STREAKS.map((st, i) => (
-          <path key={i} d={st.d} fill="none" stroke="#6b8f45" strokeWidth={st.w} strokeDasharray={st.dash}
-            strokeDashoffset={st.off} strokeLinecap="round" opacity={0.6 - i * 0.12} />
-        ))}
-      </svg>
+      {/* Paper edge: paint running dry on the same paper as the sections below (WebGL + DOM) */}
+      <div className="hero-paper-edge" aria-hidden="true">
+        <div className="paper hero-paper-fill" style={{ maskImage: EDGE_MASK, WebkitMaskImage: EDGE_MASK }} />
+        <svg viewBox={`0 0 ${EDGE_SPAN} ${EDGE_BAND}`} width={EDGE_SPAN} height={EDGE_BAND}>
+          {LINES.map((l, i) => (
+            <line key={i} x1={l.x1} x2={l.x2} y1={l.y} y2={l.y} stroke={l.c} strokeOpacity={l.o} strokeWidth={1.2} />
+          ))}
+        </svg>
+      </div>
 
       {/* Main Content */}
       <div className="hero-copy relative z-20 pointer-events-none [&>*]:pointer-events-auto max-w-[72%] sm:max-w-xl md:max-w-2xl ml-5 sm:ml-[7vw] pt-[5.25rem] sm:pt-28 md:pt-[16vh] portrait:md:pt-24 text-left">

@@ -11,7 +11,6 @@ import { SpringGrid } from './spring';
 import { grade, vnHour, Grade, SUN, MOON } from './daycycle';
 import { noise1, wobble, rand } from './noise';
 import * as S from './shaders';
-import { PAPER_RGB, depthPx, EDGE_BAND } from '../paperEdge';
 
 export interface HeroGLHandle { dispose(): void }
 export interface HeroGLOptions {
@@ -24,7 +23,7 @@ export interface HeroGLOptions {
 
 type V3 = [number, number, number];
 type Mode = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
-const MODE = { plain: 0, sky: 1, hills: 2, tree: 3, grass: 4, girl: 5, char: 6, sun: 7, dragon: 8, paper: 9 } as const;
+const MODE = { plain: 0, sky: 1, hills: 2, tree: 3, grass: 4, girl: 5, char: 6, sun: 7, dragon: 8} as const;
 const DEG = Math.PI / 180;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -138,21 +137,6 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   gl.vertexAttribPointer(aSeed, 2, gl.FLOAT, false, 24, 16);
   gl.vertexAttribDivisor(aSeed, 1);
   let bladeCount = 0;
-  // overhang blades (lean out over the paper edge) — same strip, own instances
-  const hangVao = gl.createVertexArray();
-  gl.bindVertexArray(hangVao);
-  gl.bindBuffer(gl.ARRAY_BUFFER, bladeGeo);
-  gl.enableVertexAttribArray(aV);
-  gl.vertexAttribPointer(aV, 2, gl.FLOAT, false, 0, 0);
-  const hangInst = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, hangInst);
-  gl.enableVertexAttribArray(aRoot);
-  gl.vertexAttribPointer(aRoot, 4, gl.FLOAT, false, 24, 0);
-  gl.vertexAttribDivisor(aRoot, 1);
-  gl.enableVertexAttribArray(aSeed);
-  gl.vertexAttribPointer(aSeed, 2, gl.FLOAT, false, 24, 16);
-  gl.vertexAttribDivisor(aSeed, 1);
-  let hangCount = 0;
 
   // petals
   const NP = mobile ? 16 : 28;
@@ -298,25 +282,10 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     canvas.width = Math.round(W * pr);
     canvas.height = Math.round(H * pr);
   };
-  const buildHang = () => {
-    const n = mobile ? 12 : 30;
-    const out: number[] = [];
-    for (let i = 0; i < n; i++) {
-      const x = Math.random() * W, y = H - depthPx(x) - rand(2, 6); // root just inside the gouache
-      const side = Math.random() < 0.5 ? -1 : 1;
-      const flower = Math.random() < 0.22;
-      out.push((x - st.l) / st.s, (y - st.t) / st.s, rand(12, 28) / st.s, rand(3, 5.5) / st.s,
-        (flower ? 2 : 0) + Math.random(), side * rand(1.7, 2.35));
-    }
-    hangCount = n;
-    gl.bindBuffer(gl.ARRAY_BUFFER, hangInst);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW);
-  };
   const onResize = () => {
     measure();
     resizeCanvas();
     buildBlades();
-    buildHang();
     placeFlies();
   };
   onResize();
@@ -704,7 +673,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       window.setTimeout(() => {
         if (disposed) return;
         stage.style.visibility = 'hidden';
-        scene.dataset.gl = 'true'; // also hides the DOM paper edge (the canvas draws its own)
+        scene.dataset.gl = 'true';
       }, 800);
     }
   };
@@ -746,7 +715,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     const catR = rectOf(L.cat), pupR = rectOf(p.pup), spR = rectOf(p.spirit);
     const w0 = windCPU(spR[0], spR[1]);
     const pupBob = wobble(clock * 0.45, 1) * 16;
-    const draws: (Draw | 'petals' | 'blades' | 'flies' | 'hang')[] = [
+    const draws: (Draw | 'petals' | 'blades' | 'flies')[] = [
       { tex: 'sky', rect: rectOf(L.sky), depth: 0.04, mode: MODE.sky, far: 1, glowK: 1 },
       // the loose cloud is cut from the day sky → fade it out once the painted night sky takes over
       { tex: 'cloud-a', rect: rectOf(L.cloudA), depth: 0.14, mode: MODE.plain, far: 0.95, glowK: 0.9, xf: [wobble(clock * 0.02, 4) * 90, 0, 0, 1], alpha: 1 - nightMix(g) },
@@ -783,8 +752,6 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
         mask: [spR[0] + spR[2] / 2, spR[1] + spR[3] * 0.95, spR[2] * 1.1, spR[3] * 0.42] },
       'blades',
       'flies',
-      { tex: 'grass', rect: [0, 0, 1, 1], depth: 0, mode: MODE.paper, far: 0, glowK: 0, screen: true },
-      'hang',
     );
 
     const gy0 = clamp(st.t + 1000 * st.s + off(0.95)[1], 0, H - 40);
@@ -802,12 +769,9 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, fly ? NF : NP);
         continue;
       }
-      if (d === 'blades' || d === 'hang') {
-        const hang = d === 'hang';
+      if (d === 'blades') {
         gl.useProgram(blade.p);
         common(blade, g, 0.95);
-        gl.uniform1f(blade.u('uDroop'), hang ? 1 : 0);
-        if (hang) gl.uniform2f(blade.u('uOff'), 0, 0); // pinned to the paper edge
         setGrade(blade.u, g, 0.2, 0.3);
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D, texs.grass.t);
@@ -818,8 +782,8 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
         gl.uniform4fv(blade.u('uGrassRect'), rectOf(L.grass));
         gl.uniform4f(blade.u('uBrushRect'), 0, gy0, W, H - gy0 + 4);
         gl.uniform1f(blade.u('uRim'), g.rim);
-        gl.bindVertexArray(hang ? hangVao : bladeVao);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (SEG + 1) * 2, hang ? hangCount : bladeCount);
+        gl.bindVertexArray(bladeVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (SEG + 1) * 2, bladeCount);
         continue;
       }
       const { u } = layer;
@@ -835,11 +799,6 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       gl.uniform1i(u('uBrush'), 1);
       let rect = d.rect;
       if (d.screen) gl.uniform2f(u('uOff'), 0, 0);
-      if (d.mode === MODE.paper) {
-        const band = EDGE_BAND;
-        rect = [(0 - st.l) / st.s, (H - band - st.t) / st.s, W / st.s, (band + 2) / st.s];
-        gl.uniform3fv(u('uPaper'), PAPER_RGB);
-      }
       if (d.mode === MODE.sun) {
         // a square around the sun, in frame px (sun is placed in CSS px)
         const [ox, oy] = off(0.04);
