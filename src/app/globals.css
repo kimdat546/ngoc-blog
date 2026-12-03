@@ -107,24 +107,25 @@
     background: radial-gradient(circle, var(--golden), var(--sage-green));
   }
 
+  /* Quote: a quiet passage set off by a pencil line in the margin */
   .blog-quote {
-    @apply my-8 pl-12 pr-6 py-4 rounded-lg relative;
-    background: linear-gradient(135deg, var(--cream) 0%, var(--warm-white) 100%);
-    border-left: 4px solid var(--moss-green);
+    @apply my-10 py-1 pl-7 pr-2 relative;
+    border-left: 1.5px solid rgba(98, 90, 77, 0.45);
     font-style: italic;
-    color: var(--forest-green);
-    box-shadow: 0 4px 12px var(--shadow-soft);
+    color: var(--page-ink);
   }
+  .blog-quote .text-forest { color: var(--page-ink); }
 
   .blog-quote::before {
-    content: '❝';
-    font-size: 4rem;
+    content: '“';
+    font-family: 'Cormorant Garamond', Georgia, serif;
+    font-size: 3.4rem;
     line-height: 0;
     position: absolute;
-    left: 0.25rem;
-    top: 2.5rem;
-    color: var(--sage-green);
-    opacity: 0.3;
+    left: -1.6rem;
+    top: 1.6rem;
+    color: var(--graphite);
+    opacity: 0.45;
     font-family: Georgia, serif;
   }
 
@@ -348,7 +349,7 @@ html[data-tod='night'] body::after {
   inset: 0;
   z-index: 45;
   pointer-events: none;
-  background: radial-gradient(ellipse 85% 75% at 50% 38%, rgba(255, 236, 190, 0.1) 0%, transparent 55%, rgba(74, 48, 18, 0.16) 100%);
+  background: radial-gradient(ellipse 85% 75% at 50% 38%, rgba(255, 236, 190, 0.1) 0%, transparent 55%, rgba(74, 48, 18, 0.1) 100%);
 }
 
 .text-page { color: var(--page-ink); }
@@ -680,3 +681,7 @@ html[data-quiet='1'] .quiet-hide { display: none; }
 
 /* Below-the-fold homepage sections: skip layout/paint until near */
 .defer-render { content-visibility: auto; contain-intrinsic-size: auto 1100px; }
+
+/* Category ink: AA on day paper; darkened at night so it stays AA under the lamp */
+.cat-ink { color: var(--ink); }
+html[data-tod='night'] .cat-ink { color: color-mix(in oklab, var(--ink) 68%, #1a1208); }

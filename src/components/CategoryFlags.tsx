@@ -33,7 +33,7 @@ export default function CategoryFlags({ categories, counts }: { categories: Cate
                     <span className="swatch block aspect-[16/11] w-full max-w-[11rem] transition-transform duration-[1.2s] ease-out group-hover:-rotate-2 group-hover:scale-[1.03]" style={{ backgroundImage: swatchBg(sw.paint, i + 4) }} aria-hidden="true" />
                     <span className="display mt-2 block text-[1.35rem] leading-tight group-hover:underline decoration-1 underline-offset-4">{c.name}</span>
                     <Note as="span" className="block text-[1rem]">
-                      <span style={{ color: sw.ink }}>{sw.note}</span>
+                      <span className="cat-ink" style={{ ["--ink" as string]: sw.ink }}>{sw.note}</span>
                       {n ? ` · ${n} bài` : ""}
                     </Note>
                   </Link>

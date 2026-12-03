@@ -75,8 +75,8 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
                   type="button"
                   onClick={() => selectCategory(c.slug || null)}
                   aria-pressed={active}
-                  className={`note inline-flex items-center gap-2 rounded-full px-3 py-1 text-[1.05rem] transition-colors duration-500 ${active ? "bg-[#fffaf0]/70 shadow-[inset_0_0_0_1.5px_currentColor]" : "hover:bg-[#fffaf0]/40"}`}
-                  style={{ color: sw.ink }}
+                  className={`note cat-ink inline-flex items-center gap-2 rounded-full px-3 py-1 text-[1.05rem] transition-colors duration-500 ${active ? "bg-[#fffaf0]/70 shadow-[inset_0_0_0_1.5px_currentColor]" : "hover:bg-[#fffaf0]/40"}`}
+                  style={{ ["--ink" as string]: sw.ink }}
                 >
                   <span className="swatch-dot" style={{ backgroundImage: swatchBg(sw.paint, i + 3) }} aria-hidden="true" />
                   {c.name}
@@ -105,7 +105,7 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
               seed={i * 3 + 1}
               size="sm"
               priority={i < 2}
-              className={i % 3 === 1 ? "lg:mt-16" : ""}
+              className={`${i % 3 === 1 ? "lg:mt-16" : ""} max-sm:w-[88%] ${i % 2 ? "max-sm:ml-auto" : ""}`}
             />
           ))}
         </div>

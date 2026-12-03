@@ -60,7 +60,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
           />
           <div className="relative">
             <Note className="text-lg">
-              chương · <span style={{ color: sw.ink }}>{sw.note}</span>
+              chương · <span className="cat-ink" style={{ ["--ink" as string]: sw.ink }}>{sw.note}</span>
             </Note>
             <h1 className="display mt-1 text-[2.8rem] leading-[1.05] sm:text-[4rem]">{category.name}</h1>
             <Note className="mt-3 text-lg">
@@ -74,7 +74,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                   const t = swatchFor(c.slug);
                   return (
                     <li key={c.id}>
-                      <Link href={`/category/${c.slug}`} className="note inline-flex items-center gap-2 text-xl hover:underline" style={{ color: t.ink }}>
+                      <Link href={`/category/${c.slug}`} className="note inline-flex items-center gap-2 text-xl hover:underline cat-ink" style={{ ["--ink" as string]: t.ink }}>
                         <span className="swatch-dot" style={{ backgroundImage: swatchBg(t.paint, i + 7) }} aria-hidden="true" />
                         {c.name}
                       </Link>
@@ -102,7 +102,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                 size={i === 0 ? "md" : "sm"}
                 excerpt={i === 0}
                 priority={i < 2}
-                className={i % 3 === 1 ? "lg:mt-16" : ""}
+                className={`${i % 3 === 1 ? "lg:mt-16" : ""} max-sm:w-[88%] ${i % 2 ? "max-sm:ml-auto" : ""}`}
               />
             ))}
           </div>

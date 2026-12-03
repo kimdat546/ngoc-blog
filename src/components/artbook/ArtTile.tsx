@@ -65,7 +65,7 @@ export default function ArtTile({
       {excerpt && post.excerpt && <p className="mt-2 text-[0.98rem] leading-relaxed text-page-muted line-clamp-3">{post.excerpt}</p>}
       <p className="note mt-2 flex flex-wrap items-center gap-x-2 text-[1.02rem]">
         {post.category && (
-          <Link href={post.categorySlug ? `/category/${post.categorySlug}` : "/posts"} className="inline-flex items-center gap-1.5 hover:underline" style={{ color: sw.ink }}>
+          <Link href={post.categorySlug ? `/category/${post.categorySlug}` : "/posts"} className="inline-flex items-center gap-1.5 hover:underline cat-ink" style={{ ["--ink" as string]: sw.ink }}>
             <span className="swatch-dot" style={{ backgroundImage: swatchBg(sw.paint, 3) }} aria-hidden="true" />
             {post.category}
           </Link>
