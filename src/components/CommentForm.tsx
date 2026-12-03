@@ -66,7 +66,7 @@ export default function CommentForm({ postSlug, postId, postTitle, onPosted }: P
     <form onSubmit={handleSubmit} className="space-y-4">
       <div className="hidden" aria-hidden="true">
         <label>
-          Website
+          Trang web
           <input
             type="text"
             tabIndex={-1}
