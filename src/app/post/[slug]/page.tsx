@@ -16,8 +16,13 @@ import {
   getRelatedPosts,
 } from "@/lib/blogData";
 import { contentfulImageUrl } from "@/lib/gallery";
-import { BsCalendar2Heart } from "react-icons/bs";
-import { TbClockHeart } from "react-icons/tb";
+import Companion from "@/components/notebook/Companion";
+import Signature from "@/components/notebook/Signature";
+import PostCard, { formatDateVi } from "@/components/notebook/PostCard";
+import ReadingModeToggle from "@/components/notebook/ReadingModeToggle";
+import { InkRule } from "@/components/notebook/Doodles";
+import { categoryTheme } from "@/components/notebook/categoryTheme";
+import { toPostSummary } from "@/lib/blogData";
 import { documentToReactComponents } from "@contentful/rich-text-react-renderer";
 import { BLOCKS, INLINES, Block, Inline } from "@contentful/rich-text-types";
 import type { ReactNode } from "react";
@@ -109,65 +114,54 @@ export default async function PostPage({
     publisher: { "@type": "Organization", name: "My Forest Blog" },
   };
 
+  const theme = categoryTheme(post.categorySlug);
+
   return (
-    <div className="min-h-screen bg-warm-white">
+    <div className="min-h-screen">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
       />
 
-      <article className="container mx-auto px-6 py-12 max-w-4xl pt-24">
-        <div className="mb-8">
-          <Link
-            href="/posts"
-            className="inline-flex items-center text-moss hover:text-forest mb-6"
-          >
-            <div className="text-sm mr-2">←</div>
-            Back to Posts
+      <main className="container mx-auto px-3 pb-12 pt-24 sm:px-6 sm:pt-28">
+        <div className="mx-auto max-w-3xl">
+          <Link href="/posts" className="text-page-muted inline-flex items-center gap-1 font-hand text-xl hover:opacity-80">
+            ← Quay lại sổ
           </Link>
-
-          <div className="mb-6">
-            {post.categorySlug ? (
-              <Link
-                href={`/posts?category=${post.categorySlug}`}
-                className="px-4 py-2 bg-moss hover:bg-forest text-white rounded-full text-sm font-medium transition-colors"
-              >
-                {post.category}
-              </Link>
-            ) : (
-              <span className="px-4 py-2 bg-moss text-white rounded-full text-sm font-medium">
-                {post.category}
-              </span>
-            )}
-          </div>
-
-          <h1 className="text-4xl md:text-5xl font-bold text-forest mb-6">
-            {post.title}
-          </h1>
-
-          <div className="flex items-center text-sage mb-8">
-            <div className="text-sm mr-2">
-              <BsCalendar2Heart />
-            </div>
-            <span>{new Date(post.date).toLocaleDateString()}</span>
-            <span className="mx-3">•</span>
-            <div className="text-sm mr-2">
-              <TbClockHeart />
-            </div>
-            <span>{post.readTime}</span>
-          </div>
         </div>
 
-        <div className="aspect-video bg-sage/20 rounded-2xl overflow-hidden mb-8">
-          <img
-            src={contentfulImageUrl(post.image, 1600)}
-            alt={post.title}
-            className="w-full h-full object-cover"
-          />
-        </div>
+        <article className="sheet relative mx-auto mt-5 max-w-3xl px-5 pb-12 pt-10 sm:px-12 sm:pt-12 md:px-16">
+          <span className="washi washi-top" style={{ ["--tape" as string]: theme.tape }} aria-hidden="true" />
+          <Companion name="cat" width={78} className="-right-3 -top-[3.6rem] hidden sm:block" />
 
-        <div className="prose prose-lg max-w-none">
-          <div className="text-xl text-sage leading-relaxed mb-8">
+          <header className="mx-auto max-w-[40rem]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              {post.category &&
+                (post.categorySlug ? (
+                  <Link href={`/category/${post.categorySlug}`} className="font-hand text-xl hover:underline" style={{ color: theme.ink }}>
+                    {post.category}
+                  </Link>
+                ) : (
+                  <span className="font-hand text-xl" style={{ color: theme.ink }}>{post.category}</span>
+                ))}
+              <ReadingModeToggle />
+            </div>
+            <h1 className="mt-3 text-[2rem] font-semibold leading-tight text-ink [text-wrap:balance] sm:text-5xl">{post.title}</h1>
+            <p className="mt-4 text-[#5a5562]">
+              <time dateTime={post.date}>{formatDateVi(post.date)}</time>
+              {post.readTime ? ` · ${post.readTime} phút đọc` : ""}
+            </p>
+          </header>
+
+          {post.image && (
+            <figure className="photo-frame relative mx-auto mt-8 max-w-[44rem] pb-3" style={{ transform: "rotate(-0.6deg)" }}>
+              <span className="washi washi-corner" aria-hidden="true" />
+              <img src={contentfulImageUrl(post.image, 1400)} alt="" className="aspect-video w-full object-cover" />
+            </figure>
+          )}
+
+          <div className="reading mx-auto mt-10 max-w-[40rem] text-ink">
+            <div className="text-[1.2rem] italic leading-relaxed text-[#4a4652] mb-8">
             {documentToReactComponents(post.excerptRichText, {
               renderText: renderColoredText,
               renderNode: {
@@ -212,58 +206,33 @@ export default async function PostPage({
                 },
               },
             })}
+            </div>
+
+            <PostContent document={post.contentRichText} />
+
+            <InkRule className="mx-auto mt-14 h-4 w-56 text-[#b9a5dc]" />
+            <Signature className="mt-8" />
           </div>
 
-          <PostContent document={post.contentRichText} />
+          <PostDisclaimer />
+        </article>
+
+        <div className="mx-auto mt-14 max-w-3xl">
+          <CommentSection postSlug={post.slug} postId={post.id} postTitle={post.title} />
         </div>
 
-        <PostDisclaimer />
-
-        <CommentSection
-          postSlug={post.slug}
-          postId={post.id}
-          postTitle={post.title}
-        />
-
         {relatedPosts.length > 0 && (
-          <div className="mt-16 pt-8 border-t border-sage/20">
-            <h3 className="text-2xl font-bold text-forest mb-8">
-              Related Posts
-            </h3>
-            <div className="grid md:grid-cols-3 gap-6">
-              {relatedPosts.map((relatedPost) => (
-                <Link
-                  key={relatedPost.id}
-                  href={`/post/${relatedPost.slug}`}
-                  className="floating-card overflow-hidden block"
-                >
-                  <div className="aspect-video bg-sage/20 relative overflow-hidden">
-                    <img
-                      src={contentfulImageUrl(relatedPost.image, 800)}
-                      alt={relatedPost.title}
-                      loading="lazy"
-                      className="w-full h-full object-cover"
-                    />
-                    <div className="absolute top-1 right-1">
-                      <span className="px-3 py-1 bg-moss text-white rounded-full text-xs font-medium">
-                        {relatedPost.category}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="py-4">
-                    <h4 className="font-bold text-forest mb-2">
-                      {relatedPost.title}
-                    </h4>
-                    <p className="text-sm text-sage">
-                      {relatedPost.excerpt.substring(0, 100)}...
-                    </p>
-                  </div>
-                </Link>
+          <section className="mx-auto mt-20 max-w-5xl" aria-labelledby="related-title">
+            <p className="text-page-accent font-hand text-xl">lật tiếp trang khác</p>
+            <h2 id="related-title" className="text-page text-3xl font-semibold"><span className="scribble-underline">Có thể bạn cũng thích</span></h2>
+            <div className="mt-10 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+              {relatedPosts.map((rp, i) => (
+                <PostCard key={rp.id} post={toPostSummary(rp)} index={i + 1} />
               ))}
             </div>
-          </div>
+          </section>
         )}
-      </article>
+      </main>
 
       <Footer />
     </div>

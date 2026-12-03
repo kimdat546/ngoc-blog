@@ -44,16 +44,16 @@ export default function CommentForm({ postSlug, postId, postTitle, onPosted }: P
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Không thể gửi bình luận');
+        throw new Error(data.error || 'Chưa gửi được lời nhắn, bạn thử lại nha');
       }
-      setSuccess('Cảm ơn bạn đã chia sẻ ♥️');
+      setSuccess('Cảm ơn bạn đã ghé và để lại đôi dòng ♥️');
       setName('');
       setEmail('');
       setContent('');
       onPosted?.();
       setTimeout(() => setSuccess(''), 4000);
     } catch (err: any) {
-      setError(err?.message || 'Có lỗi xảy ra, vui lòng thử lại');
+      setError(err?.message || 'Có chút trục trặc, bạn thử lại sau nha');
       setTimeout(() => setError(''), 5000);
     } finally {
       // Turnstile tokens are single-use, so get a fresh one for the next submit.
@@ -83,16 +83,18 @@ export default function CommentForm({ postSlug, postId, postTitle, onPosted }: P
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={80}
+          aria-label="Tên của bạn (không bắt buộc)"
           placeholder="Tên của bạn (không bắt buộc)"
-          className="w-full px-4 py-3 rounded-lg bg-white border border-sage/30 text-forest placeholder-sage/70 focus:outline-none focus:ring-2 focus:ring-moss/40 transition-all"
+          className="w-full border-0 border-b-2 border-dashed border-[#2b2b36]/30 bg-transparent px-1 py-2 text-ink placeholder:text-[#6b6573] focus:border-wisteria focus:outline-none transition-colors"
         />
         <input
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           maxLength={254}
+          aria-label="Email (không bắt buộc, không hiển thị đầy đủ)"
           placeholder="Email (không bắt buộc)"
-          className="w-full px-4 py-3 rounded-lg bg-white border border-sage/30 text-forest placeholder-sage/70 focus:outline-none focus:ring-2 focus:ring-moss/40 transition-all"
+          className="w-full border-0 border-b-2 border-dashed border-[#2b2b36]/30 bg-transparent px-1 py-2 text-ink placeholder:text-[#6b6573] focus:border-wisteria focus:outline-none transition-colors"
         />
       </div>
 
@@ -102,25 +104,26 @@ export default function CommentForm({ postSlug, postId, postTitle, onPosted }: P
         required
         rows={4}
         maxLength={2000}
-        placeholder="Chia sẻ cảm nhận của bạn..."
-        className="w-full px-4 py-3 rounded-lg bg-white border border-sage/30 text-forest placeholder-sage/70 focus:outline-none focus:ring-2 focus:ring-moss/40 transition-all resize-none"
+        aria-label="Lời nhắn"
+        placeholder="Viết đôi dòng cho Ngọc nè..."
+        className="w-full resize-none rounded-sm border-2 border-dashed border-[#2b2b36]/25 bg-white/40 px-3 py-2 leading-8 text-ink placeholder:text-[#6b6573] focus:border-wisteria focus:outline-none transition-colors"
       />
 
       <Turnstile ref={turnstileRef} onToken={setTurnstileToken} />
 
       <div className="flex items-center justify-between gap-4">
-        <span className="text-xs text-sage">{content.length}/2000</span>
+        <span className="text-xs text-[#5a5562]">{content.length}/2000</span>
         <button
           type="submit"
           disabled={submitting || !content.trim() || !turnstileToken}
           className="btn-forest disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {submitting ? 'Đang gửi...' : 'Gửi bình luận'}
+          {submitting ? 'Đang gửi...' : 'Gửi lời nhắn'}
         </button>
       </div>
 
-      {success && <div className="text-sm text-moss font-medium">{success}</div>}
-      {error && <div className="text-sm text-red-600 font-medium">{error}</div>}
+      {success && <div role="status" className="font-hand text-lg text-grass">{success}</div>}
+      {error && <div role="alert" className="text-sm font-medium text-peach-ink">{error}</div>}
     </form>
   );
 }

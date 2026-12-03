@@ -2,182 +2,100 @@
 
 import type { PostSummary } from "@/lib/blogData";
 import type { Category } from "@/lib/categoryData";
-import { contentfulImageUrl } from "@/lib/gallery";
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { BsCalendar2Heart } from "react-icons/bs";
-import { FaArrowRightLong } from "react-icons/fa6";
-import { IoSearch } from "react-icons/io5";
-import { TbClockHeart } from "react-icons/tb";
-import { VscDebugDisconnect } from "react-icons/vsc";
+import PostCard from "./notebook/PostCard";
+import Lungta from "./notebook/Lungta";
+import Companion from "./notebook/Companion";
+import { Cup, Feather } from "./notebook/Doodles";
 
-// Interactive part of /posts: category filter + search over server-provided posts.
+// Interactive part of /posts: a writing desk — sticky-note search + Lungta flag filters.
 export default function PostsBrowser({ posts, categories }: { posts: PostSummary[]; categories: Category[] }) {
-  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [slug, setSlug] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const selected = categories.find((c) => c.slug === slug) ?? null;
 
-  const selectedDescription = categories.find(
-    (c) => c.name === selectedCategory
-  )?.description;
-
-  // Preselect the category from ?category=<slug> (e.g. a post's category badge).
-  // Read on the client so the page itself stays static/cacheable.
+  // Preselect from ?category=<slug>. Read on the client so the page stays static.
   useEffect(() => {
-    const slug = new URLSearchParams(window.location.search).get("category");
-    const fromUrl = categories.find((c) => c.slug === slug);
-    if (fromUrl) setSelectedCategory(fromUrl.name);
+    const s = new URLSearchParams(window.location.search).get("category");
+    if (categories.some((c) => c.slug === s)) setSlug(s);
   }, [categories]);
 
-  const selectCategory = (category: Category | null) => {
-    setSelectedCategory(category ? category.name : "All");
-    // Keep the URL in sync so the filtered view can be shared or reloaded.
-    const url = category ? `/posts?category=${category.slug}` : "/posts";
-    window.history.replaceState(null, "", url);
+  const selectCategory = (next: string | null) => {
+    setSlug(next);
+    window.history.replaceState(null, "", next ? `/posts?category=${next}` : "/posts");
   };
 
-  const filteredPosts = useMemo(() => {
-    let filtered = posts;
-    if (selectedCategory !== "All") {
-      filtered = filtered.filter((post) => post.category === selectedCategory);
-    }
+  const filtered = useMemo(() => {
+    let list = posts;
+    if (selected) list = list.filter((p) => p.category === selected.name);
     if (searchTerm) {
       const q = searchTerm.toLowerCase();
-      filtered = filtered.filter((post) => post.searchText?.includes(q));
+      list = list.filter((p) => p.searchText?.includes(q));
     }
-    return filtered;
-  }, [posts, selectedCategory, searchTerm]);
+    return list;
+  }, [posts, selected, searchTerm]);
+
+  const flags = [{ name: "Tất cả", slug: "" }, ...categories.filter((c) => c.slug).map((c) => ({ name: c.name, slug: c.slug }))];
 
   return (
-    <>
-
-      <div className="pt-24">
-        <div className="container mx-auto px-6 py-12">
-          <div className="text-center mb-12">
-            <h1 className="text-5xl font-bold text-forest mb-6">
-              All Stories & Articles
-            </h1>
-            <p className="text-xl text-sage max-w-3xl mx-auto mb-8">
-              Explore all my writings about nature, adventures, and magical
-              moments
-            </p>
-
-            <div className="max-w-md mx-auto mb-8">
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Search posts..."
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  className="w-full px-4 py-3 pl-12 rounded-full border border-sage/30 focus:outline-none focus:ring-1 focus:ring-moss"
-                />
-                <div className="absolute left-4 top-1/2 transform -translate-y-1/2 text-sage">
-                  <IoSearch className="size-5" />
-                </div>
-              </div>
-            </div>
-
-            {categories.length > 0 && (
-              <div className="flex flex-wrap justify-center gap-4">
-                <button
-                  onClick={() => selectCategory(null)}
-                  className={`px-6 py-2 rounded-full font-medium transition-all duration-300 ${
-                    selectedCategory === "All"
-                      ? "bg-moss text-white shadow-lg"
-                      : "bg-white text-sage hover:bg-sage hover:text-white"
-                  }`}
-                >
-                  All
-                </button>
-                {categories.map((category) => (
-                  <button
-                    key={category.id}
-                    onClick={() => selectCategory(category)}
-                    className={`px-6 py-2 rounded-full font-medium transition-all duration-300 ${
-                      selectedCategory === category.name
-                        ? "bg-moss text-white shadow-lg"
-                        : "bg-white text-sage hover:bg-sage hover:text-white"
-                    }`}
-                  >
-                    {category.name}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {selectedDescription && (
-              <p className="mt-8 max-w-2xl mx-auto text-lg text-forest/80 leading-relaxed whitespace-pre-line">
-                {selectedDescription}
-              </p>
-            )}
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            {filteredPosts.map((post) => (
-                  <article key={post.id} className="floating-card overflow-hidden">
-                    <Link href={`/post/${post.slug}`} className="block">
-                      <div className="aspect-video bg-sage/20 relative overflow-hidden">
-                        <img
-                          src={contentfulImageUrl(post.image, 800)}
-                          alt={post.title}
-                          loading="lazy"
-                          className="w-full h-full object-cover transition-transform duration-500 hover:scale-110"
-                        />
-                        <div className="absolute top-4 left-4">
-                          <span className="px-3 py-1 bg-moss text-white rounded-full text-xs font-medium">
-                            {post.category}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="p-6">
-                        <div className="flex items-center text-sm text-sage mb-3">
-                          <div className="text-sm mr-2">
-                            <BsCalendar2Heart />
-                          </div>
-                          <span>{new Date(post.date).toLocaleDateString()}</span>
-                          <span className="mx-2">•</span>
-                          <div className="text-sm mr-2">
-                            <TbClockHeart />
-                          </div>
-                          <span>{post.readTime}</span>
-                        </div>
-
-                        <h3 className="text-xl font-bold text-forest mb-3">
-                          {post.title}
-                        </h3>
-
-                        <p className="text-sage leading-relaxed mb-4">
-                          {post.excerpt}
-                        </p>
-
-                        <div className="inline-flex items-center text-moss hover:text-forest font-medium transition-colors">
-                          Đọc nè
-                          <FaArrowRightLong className="ml-2" />
-                        </div>
-                      </div>
-                    </Link>
-                  </article>
-                ))}
-          </div>
-
-          {filteredPosts.length === 0 && (
-            <div className="text-center py-16">
-              <div className="w-16 h-16 bg-sage rounded-full flex items-center justify-center mx-auto mb-4">
-                <div className="text-2xl text-moss">
-                  <VscDebugDisconnect className="size-12" />
-                </div>
-              </div>
-              <h3 className="text-xl font-semibold text-forest mb-2">
-                No posts found
-              </h3>
-              <p className="text-sage">
-                Try adjusting your search or filter criteria
-              </p>
-            </div>
-          )}
+    <main className="container mx-auto px-5 pb-12 pt-28 sm:px-6 sm:pt-32">
+      <div className="relative mx-auto grid max-w-6xl items-start gap-10 lg:grid-cols-[1fr_20rem]">
+        <div>
+          <p className="font-hand text-xl text-page-accent">góc bàn làm việc của Ngọc</p>
+          <h1 className="text-page text-4xl font-semibold sm:text-5xl">
+            <span className="scribble-underline">Tất cả bài viết</span>
+          </h1>
+          <p className="text-page-muted mt-4 max-w-xl text-lg">
+            Sổ nhật ký, ghi chép đường đi, mấy điều nhỏ xinh. Chọn một lá cờ hoặc tìm thử một chữ nha.
+          </p>
         </div>
+
+        <div className="sheet relative p-5 pt-6" style={{ ["--tilt" as string]: "1.5deg", backgroundColor: "#f6e9b4" }}>
+          <span className="washi washi-top" style={{ ["--tape" as string]: "rgba(170,205,150,0.8)" }} aria-hidden="true" />
+          <label htmlFor="post-search" className="flex items-center gap-2 font-hand text-xl text-ink">
+            <Feather className="size-5" /> Tìm trong sổ
+          </label>
+          <input
+            id="post-search"
+            type="search"
+            placeholder="ví dụ: Đà Lạt, tử đằng…"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="mt-2 w-full border-0 border-b-2 border-dashed border-[#2b2b36]/40 bg-transparent px-1 py-2 text-lg text-ink placeholder:text-[#6b6573] focus:border-wisteria focus:outline-none"
+          />
+          <Cup className="absolute -bottom-3 -right-3 size-10 rotate-6 text-grass" />
+        </div>
+        <Companion name="spirit" width={46} motion="drift" className="-top-6 right-[22rem] hidden lg:block" />
       </div>
 
-    </>
+      {categories.length > 0 && (
+        <div className="mx-auto mt-12 max-w-6xl" role="group" aria-label="Lọc theo danh mục">
+          <Lungta items={flags} activeSlug={slug ?? ""} onSelect={selectCategory} />
+        </div>
+      )}
+
+      {selected?.description && (
+        <p className="text-page-muted mx-auto mt-8 max-w-2xl whitespace-pre-line text-center text-lg leading-relaxed">{selected.description}</p>
+      )}
+
+      <p className="text-page-muted mx-auto mt-8 max-w-6xl font-hand text-lg" aria-live="polite">
+        {filtered.length > 0 ? `${filtered.length} trang trong sổ` : ""}
+      </p>
+
+      {filtered.length > 0 ? (
+        <div className="mx-auto mt-6 grid max-w-6xl gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((post, i) => (
+            <PostCard key={post.id} post={post} index={i} attach={i % 4 === 2 ? "pin" : "tape"} priority={i < 3} />
+          ))}
+        </div>
+      ) : (
+        <div className="sheet relative mx-auto mt-10 max-w-md px-8 py-10 text-center" style={{ ["--tilt" as string]: "-1deg" }}>
+          <span className="washi washi-top" aria-hidden="true" />
+          <p className="font-hand text-2xl text-wisteria">Hông tìm thấy trang nào hết :(</p>
+          <p className="mt-2 text-ink">Bạn thử chữ khác, hoặc chọn lá cờ “Tất cả” nha.</p>
+          <Companion name="cat" width={80} className="-bottom-4 -right-6" />
+        </div>
+      )}
+    </main>
   );
 }
