@@ -38,7 +38,8 @@ vec3 grade(vec3 c, float a, vec2 css){
   float l = dot(c, vec3(.299,.587,.114));
   c = mix(vec3(l), c, uSat) * uMul + uAdd*a;
   float d = length(css - uSun.xy) / uSun.z;
-  c += uGlowCol * (uSun.w * uGlowK * exp(-d*d*1.6)) * a;
+  float k = uSun.w * uGlowK * exp(-d*d*1.6);
+  c = mix(c, uGlowCol * max(c.r, max(c.g, c.b)) * 1.1, min(.6, k*1.4)) + uGlowCol * k * .35 * a;
   return c;
 }
 `;
@@ -71,6 +72,12 @@ uniform vec3 uSkyTop, uSkyHor; uniform float uSkyMix; uniform vec2 uSkyBand;
 uniform float uShadow; uniform float uBoil; uniform float uAlpha;
 uniform vec4 uMask;     // tuft window: frame cx, cy, rx, ry (rx = 0 → off)
 uniform vec3 uSunCol; uniform float uSunR; uniform vec4 uRect; uniform vec3 uStage;
+uniform float uNight;           // 0 day … 1 night
+uniform sampler2D uNightTex; uniform float uNightMix; // painted night sky (optional)
+uniform float uMoon;            // mode 7: 0 sun, 1 moon
+uniform float uFlip;            // mirror the texture horizontally (dragon heading)
+uniform vec4 uWave;             // dragon body wave: amp (frame px), cycles along body, speed, head u
+uniform vec3 uTouchGlow;        // colour of the night trail in touched grass
 ${NOISE}
 ${WIND}
 ${GRADE}
@@ -102,21 +109,37 @@ void main(){
     float rr = r / (uSunR*wob);
     float disk = 1. - smoothstep(.78, 1., rr);
     float halo = exp(-rr*rr*.09) * .55 + exp(-rr*.55)*.35;
-    vec3 core = mix(vec3(1., .99, .93), uSunCol, smoothstep(.0, 1., rr));
-    vec3 c = core*disk + uGlowCol*halo*(1.-disk);
-    o = vec4(c, disk) * uAlpha;
+    vec3 core = mix(vec3(1., .96, .8), uSunCol * vec3(1., .93, .74), smoothstep(.0, 1., rr));
+    core *= mix(1., .9, smoothstep(.72, .96, rr)); // soft painted rim so it reads on white cloud
+    if (uMoon > .5) { // pale moon: soft maria, cool halo
+      vec2 q = d / uSunR;
+      float maria = smoothstep(.45, .75, fbm(q*1.7 + 4.2)) * .22 + smoothstep(.55, .8, vnoise(q*5. + 9.)) * .1;
+      core = vec3(.93, .94, .98) * (1. - maria) * (1. - .12*smoothstep(.3, 1., rr));
+      halo *= .75;
+    }
+    // the halo partly covers (not only adds to) the blue sky → warm/neutral, never cyan
+    float ha = halo * (1.-disk) * .5;
+    vec3 c = core*disk + uGlowCol*halo*(1.-disk)*.75;
+    o = vec4(c, disk + ha) * uAlpha;
     return;
   }
 
-  if (uMode == 4) { // grass: tips bend most, brush parts/presses
-    float hw = pow(clamp(1. - uv.y, 0., 1.), 1.3);
-    float w = wind(vFrame);
-    dpx.x += w * uWindAmp * (.2 + hw);
-    dpx.y += abs(w) * uWindAmp * .18 * hw;
+  vec4 bTouch = vec4(0);
+  if (uFlip > .5) uv.x = 1. - uv.x;
+  if (uMode == 8) { // dragon: a small wave runs from the head down to the tail
+    float fromHead = abs(uv.x - uWave.w);
+    float wgt = smoothstep(.08, .55, fromHead);
+    dpx.y += sin(fromHead * uWave.y * 6.2832 - uTime * uWave.z) * uWave.x * wgt;
+  } else if (uMode == 4) { // painted grass: only a low-frequency, clamped lean (blades carry the big motion)
+    float hw = pow(clamp(1. - uv.y, 0., 1.), 1.6);
+    float w = vnoise(vec2(vFrame.x*.0011 - uTime*.25, 3.))*2.-1. + .2;
+    for (int i = 0; i < 2; i++) { float d = (vFrame.x + (vFrame.y-1200.)*.35 - uGust[i].x)/uGust[i].y; w += uGust[i].z*.6*exp(-d*d); }
+    dpx.x += clamp(w * uWindAmp * .45 * hw, -6., 6.);
     vec4 b = brushAt(vCss);
-    dpx.x += b.x * uBrushPx.x / uStage.z * (.45 + .55*hw);
-    dpx.y += b.y * uBrushPx.y / uStage.z * (.3 + .7*hw);
+    dpx.x += clamp(b.x * uBrushPx.x / uStage.z * (.35 + .65*hw), -22., 22.);
+    dpx.y += b.y * uBrushPx.y / uStage.z * hw;
     press = b.z;
+    bTouch = b;
   } else if (uMode == 3) { // wisteria: hanging racemes sway, trunk/branch stay put
     float u = uv.x, v = uv.y;
     float crown = smoothstep(.02, .4, v) * (1. - smoothstep(.5, .6, v));
@@ -137,7 +160,7 @@ void main(){
     dpx.y += (vnoise(vec2(uTime*1.1, v*4.))-.5) * 1.2 * m;
   }
 
-  if (uMode >= 5 && uBoil > 0.) { // line boil: tiny re-drawn wobble, stepped
+  if (uMode >= 5 && uMode != 7 && uBoil > 0.) { // line boil: tiny re-drawn wobble, stepped
     float seed = floor(uTime * 10.);
     vec2 j = vec2(vnoise(uv*7. + seed*3.17), vnoise(uv*7. + seed*7.71 + 13.)) - .5;
     uv += j * uBoil * uTexel;
@@ -158,6 +181,24 @@ void main(){
     vec3 g = mix(uSkyTop, uSkyHor, t*t*(3.-2.*t));
     float l = dot(rgb, vec3(.299,.587,.114));
     rgb = mix(rgb, g * (.45 + .75*l), uSkyMix);
+    if (uNightMix > 0.) { // painted night sky, cross-faded in
+      vec4 n = textureGrad(uNightTex, uv, dFdx(uv0), dFdy(uv0));
+      rgb = mix(rgb, n.rgb / max(n.a, .001), uNightMix);
+    }
+    if (uNight > .01) { // twinkling stars, fewer over clouds and near the horizon
+      vec2 cell = floor(vCss / 11.);
+      float h = hash12(cell);
+      float star = 0.;
+      if (h > .975) {
+        vec2 sc = (cell + .5 + (vec2(hash12(cell+3.1), hash12(cell+7.7)) - .5)*.7) * 11.;
+        float sz = .8 + 1.2*hash12(cell+1.3);
+        float tw = .55 + .45*sin(uTime*(1.3 + h*40.) + h*91.);
+        star = smoothstep(sz, 0., length(vCss - sc)) * tw;
+      }
+      float above = 1. - smoothstep(.55, .95, t);
+      float cloud = smoothstep(.5, .85, l);
+      rgb += vec3(.85, .9, 1.) * star * uNight * above * (1. - cloud*.85);
+    }
   }
   if ((uMode == 2 || uMode == 4) && uShadow > 0.) { // cloud shadows drifting over the land
     float s = smoothstep(.48, .7, fbm(vFrame*vec2(.0012, .0026) + vec2(-uTime*.02, uTime*.004)));
@@ -165,6 +206,8 @@ void main(){
   }
   rgb *= 1. - press*.22;
   rgb = grade(rgb, 1., vCss);
+  // night: touched grass keeps a faint glowing trail
+  rgb += uTouchGlow * bTouch.w * uNight * .26;
   o = vec4(rgb * c.a, c.a) * uAlpha;
 }`;
 
@@ -180,7 +223,7 @@ uniform float uRim; uniform vec3 uGlowCol;
 ${MAP}
 ${NOISE}
 ${WIND}
-out vec3 vBase; out vec3 vTip; out float vT; out float vSplit; out float vSide; out vec2 vCss;
+out vec3 vBase; out vec3 vTip; out float vT; out float vSplit; out float vSide; out float vGlow; out vec2 vCss;
 void main(){
   vec2 root = aRoot.xy;
   vec2 css0 = toCss(root);
@@ -191,7 +234,10 @@ void main(){
   float th = aSeed.y + w*.5*(.6 + aSeed.x*.8) + flutter + b.x*1.7 + sign(b.x)*b.y*.6;
   th = clamp(th, -1.45, 1.45);
   float L = aRoot.z * (1. - .4*b.y);
+  vec4 cr = textureLod(uTex, clamp((root - uGrassRect.xy) / uGrassRect.zw, vec2(.01), vec2(.99)), 2.);
+  if (cr.a < .6) L = 0.; // root off the painted grass → no blade
   float t = aV.x;
+  vGlow = b.w;
   float a = th*t;
   vec2 p = abs(th) < 1e-3 ? vec2(0., -L*t) : vec2(L*(1.-cos(a))/th, -L*sin(a)/th);
   vec2 n = vec2(cos(a), sin(a));
@@ -215,15 +261,16 @@ void main(){
 
 export const BLADE_FS = /* glsl */ `#version 300 es
 precision highp float;
-in vec3 vBase; in vec3 vTip; in float vT; in float vSplit; in float vSide; in vec2 vCss;
-uniform float uTime;
+in vec3 vBase; in vec3 vTip; in float vT; in float vSplit; in float vSide; in float vGlow; in vec2 vCss;
+uniform float uTime; uniform float uNight; uniform vec3 uTouchGlow;
 ${GRADE}
 out vec4 o;
 void main(){
   // flat cel shading: lit/shade halves split along the midrib + a lighter tip band
   vec3 c = vT < vSplit ? vBase : vTip;
   c *= vSide < 0. ? .8 : 1.04;
-  o = vec4(grade(c, 1., vCss), 1.);
+  c = grade(c, 1., vCss) + uTouchGlow * vGlow * uNight * (.15 + .3*vT);
+  o = vec4(c, 1.);
 }`;
 
 /* Wisteria petals: instanced quads with a procedural petal shape. */
@@ -231,11 +278,12 @@ export const PETAL_VS = /* glsl */ `#version 300 es
 in vec2 aPos;           // −1..1
 in vec4 aP;             // frame x, y, rotation, size
 in float aA;            // alpha
+uniform float uKind;    // 0 petal, 1 firefly
 ${MAP}
 out vec2 vQ; out float vA; out vec2 vCss;
 void main(){
   float c = cos(aP.z), s = sin(aP.z);
-  vec2 l = aPos * vec2(.62, 1.) * aP.w;
+  vec2 l = aPos * vec2(uKind > .5 ? 1. : .62, 1.) * aP.w;
   l = vec2(c*l.x - s*l.y, s*l.x + c*l.y);
   vCss = toCss(aP.xy + l);
   vQ = aPos; vA = aA;
@@ -245,10 +293,18 @@ void main(){
 export const PETAL_FS = /* glsl */ `#version 300 es
 precision highp float;
 in vec2 vQ; in float vA; in vec2 vCss;
-uniform float uTime;
+uniform float uTime; uniform float uKind;
 ${GRADE}
 out vec4 o;
 void main(){
+  if (uKind > .5) { // firefly: hot core + soft additive halo (alpha 0 → adds light)
+    float d = length(vQ);
+    float core = smoothstep(.28, 0., d);
+    float halo = exp(-d*d*5.) * .6;
+    vec3 c = vec3(.85, 1., .55) * (core + halo) * vA;
+    o = vec4(c, core * vA * .6);
+    return;
+  }
   vec2 q = vQ; q.x *= 1. + .35*q.y; // teardrop
   float d = length(q);
   float a = (1. - smoothstep(.82, 1., d)) * vA;

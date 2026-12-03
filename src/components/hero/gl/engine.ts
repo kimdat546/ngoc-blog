@@ -6,9 +6,9 @@
  * hidden once the first GL frame is on screen.
  */
 import assets from '../heroAssets.json';
-import { L, Placement, aspect, widths, FRAME } from '../layout';
+import { L, Placement, aspect, FRAME } from '../layout';
 import { SpringGrid } from './spring';
-import { grade, vnHour, clampHour, DAWN, DUSK, Grade } from './daycycle';
+import { grade, vnHour, Grade, SUN, MOON } from './daycycle';
 import { noise1, wobble, rand } from './noise';
 import * as S from './shaders';
 
@@ -22,8 +22,8 @@ export interface HeroGLOptions {
 }
 
 type V3 = [number, number, number];
-type Mode = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
-const MODE = { plain: 0, sky: 1, hills: 2, tree: 3, grass: 4, girl: 5, char: 6, sun: 7 } as const;
+type Mode = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+const MODE = { plain: 0, sky: 1, hills: 2, tree: 3, grass: 4, girl: 5, char: 6, sun: 7, dragon: 8 } as const;
 const DEG = Math.PI / 180;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -42,6 +42,9 @@ interface Draw {
   xf?: [number, number, number, number];
   mask?: [number, number, number, number];
   boil?: boolean;
+  moon?: boolean;
+  flip?: boolean;
+  alpha?: number;
 }
 
 function compile(gl: WebGL2RenderingContext, vs: string, fs: string) {
@@ -135,7 +138,9 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
 
   // petals
   const NP = mobile ? 16 : 28;
+  const NF = mobile ? 18 : 30; // fireflies (night)
   const petalData = new Float32Array(NP * 5);
+  const flyData = new Float32Array(NF * 5);
   const petalVao = gl.createVertexArray();
   gl.bindVertexArray(petalVao);
   const petalGeo = gl.createBuffer();
@@ -146,7 +151,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   gl.vertexAttribPointer(pPos, 2, gl.FLOAT, false, 0, 0);
   const petalInst = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, petalInst);
-  gl.bufferData(gl.ARRAY_BUFFER, petalData.byteLength, gl.DYNAMIC_DRAW);
+  gl.bufferData(gl.ARRAY_BUFFER, Math.max(petalData.byteLength, flyData.byteLength), gl.DYNAMIC_DRAW);
   const aP = gl.getAttribLocation(petal.p, 'aP');
   const aA = gl.getAttribLocation(petal.p, 'aA');
   gl.enableVertexAttribArray(aP);
@@ -186,16 +191,19 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   const skyImg = stage.querySelector('img') as HTMLImageElement | null;
   const ext = skyImg?.currentSrc?.endsWith('.avif') ? 'avif' : 'webp';
   const texPR = Math.min(window.devicePixelRatio || 1, portrait ? 1.25 : DPR_CAP);
-  const pick = (key: keyof typeof assets.layers, cssW: number) => {
-    const ws = widths(key);
+  const pick = (key: string, cssW: number) => {
+    const ws = (assets.layers as Record<string, { widths: number[] }>)[key].widths;
     const need = cssW * texPR;
     return ws.find((w) => w >= need) ?? ws[ws.length - 1];
   };
-  const fileFor: Record<string, [keyof typeof assets.layers, number]> = {
+  type AssetKey = keyof typeof assets.layers | 'sky-night';
+  const fileFor: Record<string, [AssetKey, number]> = {
     sky: ['sky', L.sky.w], dragon: ['dragon', L.dragon.w], 'cloud-a': ['cloud-a', L.cloudA.w], hills: ['hills', L.hills.w],
     tree: ['tree', L.tree.w], 'cat-open': ['cat-open', L.cat.w], 'cat-closed': ['cat-closed', L.cat.w],
     girl: ['girl', L.girl.w], pup: ['pup', L.pup.w], grass: ['grass', L.grass.w], spirit: ['spirit', L.spirit.w],
   };
+  // Painted night sky: used once the asset generator adds it to heroAssets.json.
+  if ('sky-night' in assets.layers) fileFor['sky-night'] = ['sky-night', L.sky.w];
   const texs: Record<string, Tex> = {};
   let disposed = false;
   try {
@@ -234,17 +242,21 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   const buildBlades = () => {
     const chars = Object.values(P()).map(rectOf);
     const span = visR - visL + 80;
-    const n = Math.round(clamp(span * (mobile ? 0.75 : 0.5), 250, mobile ? 700 : 1500));
+    const n = Math.round(clamp(span * (mobile ? 1.2 : 0.85), 400, mobile ? 1200 : 2600));
     const out: number[][] = [];
     for (let i = 0; i < n; i++) {
+      // 65 % big blades along the front edge, 35 % smaller ones up the meadow
+      // (the shader drops any whose root is not on painted grass)
+      const front = Math.random() < 0.65;
       const x = visL - 40 + Math.random() * span;
-      const y = rand(1470, 1610);
-      let h = rand(70, 175) * (0.6 + 0.4 * Math.random());
-      const w = rand(10, 19);
+      const y = front ? rand(1460, 1610) : rand(1180, 1460);
+      const k = front ? 1 : 0.35 + (y - 1180) / 280 * 0.4; // smaller further back
+      let h = rand(70, 175) * (0.6 + 0.4 * Math.random()) * k;
+      const w = rand(10, 19) * (front ? 1 : 0.55 + 0.4 * k);
       for (const [cx, cy, cw, ch] of chars) {
         if (x > cx - 10 && x < cx + cw + 10 && y - h < cy + ch * 0.8) h = Math.min(h, y - (cy + ch * 0.8));
       }
-      if (h < 30) continue;
+      if (h < (front ? 30 : 14)) continue;
       const lean = rand(-0.25, 0.3);
       out.push([x, y, h, w, Math.random(), lean]);
     }
@@ -253,6 +265,13 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     gl.bindBuffer(gl.ARRAY_BUFFER, bladeInst);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out.flat()), gl.STATIC_DRAW);
   };
+
+  // ---------- fireflies (night): wander around anchors in the meadow / under the tree
+  const flies = Array.from({ length: NF }, (_, i) => ({ ax: 0, ay: 0, seed: i * 7.31 + Math.random() * 3, s: rand(9, 15) }));
+  const placeFlies = () => flies.forEach((f, i) => {
+    f.ax = rand(visL + 20, visR - 20);
+    f.ay = i % 3 === 0 ? rand(760, 1060) : rand(1080, 1420);
+  });
 
   // ---------- canvas sizing with a pixel budget + dynamic quality
   const resizeCanvas = () => {
@@ -265,14 +284,18 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     measure();
     resizeCanvas();
     buildBlades();
+    placeFlies();
   };
   onResize();
   stage.after(canvas);
 
   // ---------- time of day
-  const real = () => clampHour(vnHour());
-  let target = opts.hour != null ? clampHour(opts.hour) : real();
-  const introFrom = Math.min(6, target);
+  // Hours are kept unwrapped (may exceed 24) so the clock can run through midnight.
+  const real = () => vnHour();
+  const near = (h: number, ref: number) => h + 24 * Math.round((ref - h) / 24);
+  let target = opts.hour != null ? opts.hour : real();
+  if (target < 6) target += 24; // small hours: replay from the evening
+  const introFrom = target >= 18 ? Math.max(6, target - 12) : 6;
   let hour = introFrom;
   let introT = 0;
   const INTRO = 2.6;
@@ -295,18 +318,26 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     ptr.last = clock;
     ptr.has = true;
   };
-  const sunPos = { x: 0, y: 0, r: 30 };
+  const sunPos = { x: 0, y: 0, r: 30, vis: 1 };
+  const moonPos = { x: 0, y: 0, r: 26, vis: 0 };
+  const arcBox = { x0: 0, x1: 1, yTop: 0, yLow: 1 };
+  const overBody = (x: number, y: number) =>
+    (sunPos.vis > 0.3 && Math.hypot(x - sunPos.x, y - sunPos.y) < sunPos.r * 1.8 && 'sun') ||
+    (moonPos.vis > 0.3 && Math.hypot(x - moonPos.x, y - moonPos.y) < moonPos.r * 1.9 && 'moon') || null;
+  let dragBody: 'sun' | 'moon' = 'sun';
   const onMove = (e: PointerEvent) => {
     if (e.pointerType === 'touch') return;
     feed(e.clientX, e.clientY);
     mouse.tx = (e.clientX / window.innerWidth) * 2 - 1;
     mouse.ty = (e.clientY / window.innerHeight) * 2 - 1;
     if (dragging) setHourFromX(ptr.x);
-    else canvas.style.cursor = Math.hypot(ptr.x - sunPos.x, ptr.y - sunPos.y) < sunPos.r * 1.8 ? 'grab' : '';
+    else canvas.style.cursor = overBody(ptr.x, ptr.y) ? 'grab' : '';
   };
+  /** Dragging along the arc: sun maps x → 06–18 h, moon (rises right) x → 18:30–05:30. */
   const setHourFromX = (x: number) => {
-    const a = clamp((x / W - 0.1) / 0.8, -0.04, 1.05);
-    hour = target = clamp(6 + a * 12, DAWN, DUSK);
+    const a = clamp((x - arcBox.x0) / (arcBox.x1 - arcBox.x0), 0, 1);
+    const h = dragBody === 'sun' ? SUN[0] + a * (SUN[1] - SUN[0]) : MOON[0] + (1 - a) * (MOON[1] - MOON[0]);
+    hour = target = near(h, hour);
     introT = INTRO;
     dragged = true;
   };
@@ -314,8 +345,10 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   const onDown = (e: PointerEvent) => {
     if ((e.target as Element | null)?.closest?.('a, button, input, textarea, select, nav, header')) return;
     const [x, y] = local(e.clientX, e.clientY);
-    if (Math.hypot(x - sunPos.x, y - sunPos.y) < sunPos.r * 1.8) {
+    const body = overBody(x, y);
+    if (body) {
       e.preventDefault(); // no text selection while dragging
+      dragBody = body;
       dragging = true;
       canvas.style.cursor = 'grabbing';
       setHourFromX(x);
@@ -371,13 +404,11 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   };
   petals.forEach((p) => spawnPetal(p, true));
 
-  // ---------- dragon fly-by
-  let nextDragon = 4;
-  let dragon: { t0: number; dur: number; p: number[][] } | null = null;
-  const bez = (p: number[][], u: number) => {
-    const v = 1 - u;
-    return [0, 1].map((k) => v * v * v * p[0][k] + 3 * v * v * u * p[1][k] + 3 * v * u * u * p[2][k] + u * u * u * p[3][k]);
-  };
+  // ---------- dragon fly-by: a near-straight, gently undulating line, either direction
+  // dev: ?dragon=l|r forces an early fly-by in that direction
+  const forceDragon = new URLSearchParams(window.location.search).get('dragon');
+  let nextDragon = forceDragon ? 1 : 4;
+  let dragon: { t0: number; dur: number; x0: number; x1: number; y0: number; y1: number; dir: number; ph: number } | null = null;
 
   // ---------- cat blink
   let blinkUntil = 0, nextBlink = 2.5, doubleAt = -1;
@@ -385,8 +416,8 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   // ---------- loop state
   let raf = 0, running = false, last = 0, shown = false;
   const frameTimes: number[] = [];
-  let qualityCooldown = 0, goodFor = 0;
-  const stats = { fps: 0, ms: 0, quality: 1, pr: 0, w: 0, h: 0, blades: 0, renderer, hour: 0, sun: [0, 0], grid: 0 };
+  let qualityCooldown = 0, goodFor = 0, lastNight = -1;
+  const stats = { fps: 0, ms: 0, quality: 1, pr: 0, w: 0, h: 0, blades: 0, renderer, hour: 0, sun: [0, 0], moon: [0, 0], grid: 0, night: 0 };
   (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
   let fpsAcc = 0, fpsN = 0;
 
@@ -437,7 +468,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     stats.w = canvas.width; stats.h = canvas.height; stats.blades = bladeCount;
 
     // ---- time of day: intro fast-forward, live clock, drag
-    if (!dragged && opts.hour == null && clock > nextClock) { target = real(); nextClock = clock + 30; }
+    if (!dragged && opts.hour == null && clock > nextClock) { target = near(real(), hour); nextClock = clock + 30; }
     if (introT < INTRO && !dragging) {
       introT = Math.min(INTRO, introT + dt);
       const u = introT / INTRO;
@@ -538,16 +569,14 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       petalData[o + 4] = p.a;
     });
 
-    // ---- dragon
+    // ---- dragon: spawn off one side, cross on a near-straight line
     if (!dragon && clock >= nextDragon) {
-      const ys = portrait ? [180, 560] : [220, 600];
-      const x0 = visR + 260, x3 = visL - 420;
-      const yy = () => rand(ys[0], ys[1]);
-      dragon = {
-        t0: clock,
-        dur: clamp((x0 - x3) / 150, 10, 17),
-        p: [[x0, yy()], [lerp(x0, x3, 0.33), yy() + rand(-160, 160)], [lerp(x0, x3, 0.66), yy() + rand(-160, 160)], [x3, yy()]],
-      };
+      const dir = forceDragon === 'l' ? -1 : forceDragon === 'r' ? 1 : Math.random() < 0.5 ? -1 : 1; // −1 = right→left (art faces left)
+      const ys = portrait ? [200, 520] : [230, 560];
+      const y0 = rand(ys[0], ys[1]);
+      const a = visR + 260, b = visL - 300;
+      const [x0, x1] = dir < 0 ? [a, b] : [b, a];
+      dragon = { t0: clock, dur: clamp(Math.abs(x1 - x0) / 140, 10, 18), x0, x1, y0, y1: y0 + rand(-70, 70), dir, ph: rand(0, 10) };
       nextDragon = clock + rand(25, 35);
     }
 
@@ -559,16 +588,75 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     }
     if (doubleAt > 0 && clock > doubleAt) { blinkUntil = clock + 0.12; doubleAt = -1; }
 
-    // ---- sun position (CSS px): arc across the view, sets behind the hills
+    // ---- sun / moon arc: through open sky — below the header, right of the
+    // headline (landscape) or below it (portrait), above the hills.
     const horizon = st.t + 930 * st.s;
-    const top = Math.max(H * 0.1, 64);
-    const arc = g.arc;
-    sunPos.r = clamp(Math.min(W, H) * 0.042, 20, 46);
-    sunPos.x = W * (0.1 + 0.8 * arc);
-    sunPos.y = horizon - (horizon - top) * Math.sin(Math.PI * clamp(arc, -0.08, 1.08)) + sunPos.r * 0.3;
+    const R = clamp(Math.min(W, H) * 0.04, 20, 44);
+    sunPos.r = R;
+    moonPos.r = R * 0.85;
+    // Open-sky box in frame px (from the painting's landmarks): landscape =
+    // right of the headline text, left of the wisteria crown (x ≲ 1930),
+    // above the long branch (y ≲ 640); portrait = the band between the branch
+    // and the hill tops (y 770–905). Then mapped to CSS px.
+    const sr = scene.getBoundingClientRect();
+    const headerB = (document.querySelector('header')?.getBoundingClientRect().bottom ?? 72) - sr.top;
+    const fx = (x: number) => (x - st.l) / st.s, fy = (y: number) => (y - st.t) / st.s;
+    const cx = (x: number) => st.l + x * st.s, cy = (y: number) => st.t + y * st.s;
+    const Rf = R / st.s;
+    let bx0: number, bx1: number, byTop: number, byLow: number;
+    if (!portrait) {
+      let textR = W * 0.4;
+      const copy = scene.parentElement?.querySelector('.hero-copy');
+      if (copy) {
+        const rg = document.createRange();
+        textR = 0;
+        for (const n of Array.from(copy.querySelectorAll('h1, p'))) { rg.selectNodeContents(n); textR = Math.max(textR, rg.getBoundingClientRect().right - sr.left); }
+      }
+      bx1 = Math.min(1930 - Rf * 1.3, fx(W) - Rf * 2);
+      bx0 = Math.min(fx(textR) + Rf * 2, bx1 - Rf * 4);
+      byTop = Math.max(fy(headerB) + Rf * 2, 120);
+      byLow = 640 - Rf * 1.1;
+    } else {
+      // right of the hanging racemes under the branch (x ≳ 1545), left of the crown
+      bx1 = Math.min(1930 - Rf, fx(W) - Rf * 1.6);
+      bx0 = Math.min(Math.max(1545 + Rf, fx(0) + Rf * 1.6), bx1 - Rf * 3);
+      byTop = 790 + Rf; // below the cat's tail
+      byLow = 905 - Rf * 1.1;
+    }
+    arcBox.x0 = cx(bx0); arcBox.x1 = cx(bx1);
+    arcBox.yTop = cy(byTop); arcBox.yLow = Math.max(cy(byLow), arcBox.yTop + R * 0.5);
+    const place = (o: typeof sunPos, a: number, lift: number) => {
+      const ac = clamp(a, 0, 1);
+      o.x = lerp(arcBox.x0, arcBox.x1, ac);
+      o.y = arcBox.yLow - (arcBox.yLow - arcBox.yTop - lift) * Math.sin(Math.PI * ac);
+      const out = a < 0 ? -a : a > 1 ? a - 1 : 0; // before rise / after set: sink + fade
+      o.y += out * 30 * R;
+      o.vis = clamp(1 - out * 20, 0, 1);
+    };
+    place(sunPos, g.arc, 0);
+    place(moonPos, 1 - g.moonArc, (arcBox.yLow - arcBox.yTop) * 0.12); // rises on the right, a little lower
+    if (g.moonArc < 0 || g.moonArc > 1) moonPos.vis = 0;
+
+    // ---- fireflies
+    flies.forEach((f, i) => {
+      const t = clock * 0.18 + f.seed;
+      const x = f.ax + noise1(t) * 90 + noise1(t * 2.3 + 5) * 25;
+      const y = f.ay + noise1(t + 31) * 45 + noise1(t * 2.1 + 9) * 15;
+      const pulse = clamp((noise1(clock * 0.7 + f.seed * 3) + 0.15) * 2.2, 0, 1);
+      const o = i * 5;
+      flyData[o] = x; flyData[o + 1] = y; flyData[o + 2] = 0; flyData[o + 3] = f.s;
+      flyData[o + 4] = pulse * clamp((g.night - 0.3) / 0.5, 0, 1);
+    });
+
+    // headline contrast: a darker shade behind the copy at night (CSS var)
+    const nv = Math.round(g.night * 50) / 50;
+    if (nv !== lastNight) { lastNight = nv; scene.style.setProperty('--night', String(nv)); }
 
     stats.hour = Math.round(hour * 100) / 100;
     stats.sun = [Math.round(sunPos.x), Math.round(sunPos.y)];
+    stats.moon = [Math.round(moonPos.x), Math.round(moonPos.y)];
+    stats.night = Math.round(g.night * 100) / 100;
+    stats.hour = Math.round((((hour % 24) + 24) % 24) * 100) / 100;
     draw(g, horizon);
 
     if (!shown) {
@@ -594,7 +682,10 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     gl.uniform2f(u('uOff'), ox, oy);
     gl.uniform1f(u('uTime'), clock);
     gl.uniform4fv(u('uGust[0]'), gusts.flatMap((q) => [q.x, q.hw, q.amp, 0]));
-    gl.uniform4f(u('uSun'), sunPos.x, sunPos.y, Math.max(W, H) * 0.42, g.glowStr);
+    const lit = g.night > 0.5 && moonPos.vis > 0 ? moonPos : sunPos;
+    gl.uniform4f(u('uSun'), lit.x, lit.y, Math.max(W, H) * 0.42, g.glowStr);
+    gl.uniform1f(u('uNight'), g.night);
+    gl.uniform3f(u('uTouchGlow'), 0.35, 0.95, 0.75);
     gl.uniform3fv(u('uGlowCol'), g.glow);
   };
 
@@ -611,25 +702,27 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     const catR = rectOf(L.cat), pupR = rectOf(p.pup), spR = rectOf(p.spirit);
     const w0 = windCPU(spR[0], spR[1]);
     const pupBob = wobble(clock * 0.45, 1) * 16;
-    const draws: (Draw | 'petals' | 'blades')[] = [
+    const draws: (Draw | 'petals' | 'blades' | 'flies')[] = [
       { tex: 'sky', rect: rectOf(L.sky), depth: 0.04, mode: MODE.sky, far: 1, glowK: 1 },
-      { tex: 'sky', rect: [0, 0, 1, 1], depth: 0.04, mode: MODE.sun, far: 1, glowK: 0 },
+      { tex: 'cloud-a', rect: rectOf(L.cloudA), depth: 0.14, mode: MODE.plain, far: 0.95, glowK: 0.9, xf: [wobble(clock * 0.02, 4) * 90, 0, 0, 1] },
+      // sun / moon in front of the small cloud so they're never hidden at their arc
+      { tex: 'sky', rect: [0, 0, 1, 1], depth: 0.04, mode: MODE.sun, far: 1, glowK: 0, moon: true, alpha: moonPos.vis },
+      { tex: 'sky', rect: [0, 0, 1, 1], depth: 0.04, mode: MODE.sun, far: 1, glowK: 0, alpha: sunPos.vis },
     ];
     if (dragon) {
       const u = (clock - dragon.t0) / dragon.dur;
       if (u >= 1) dragon = null;
       else {
-        const ue = u + 0.05 * Math.sin(u * Math.PI * 2); // speed breathes
-        const [x, y] = bez(dragon.p, ue);
-        const [x2, y2] = bez(dragon.p, Math.min(1, ue + 0.01));
-        const bob = wobble(clock * 0.35, 3) * 28;
+        const x = lerp(dragon.x0, dragon.x1, u);
+        const y = lerp(dragon.y0, dragon.y1, u) + Math.sin(clock * 0.55 + dragon.ph) * 18 + wobble(clock * 0.3, 3) * 10;
+        const vy = (dragon.y1 - dragon.y0) / (dragon.x1 - dragon.x0) + Math.cos(clock * 0.55 + dragon.ph) * 0.004;
         const r = rectOf(L.dragon);
-        const rot = clamp(Math.atan((y2 - y) / (x2 - x || -1)) * 0.7, -0.35, 0.35) + wobble(clock * 0.5, 9) * 0.06;
-        draws.push({ tex: 'dragon', rect: [x - r[2] / 2, y - r[3] / 2 + bob, r[2], r[3]], depth: 0.1, mode: MODE.char, far: 0.85, glowK: 0.8, pivot: [0.5, 0.5], xf: [0, 0, rot, 1] });
+        const rot = clamp(Math.atan(vy) * 0.6, -0.12, 0.12);
+        draws.push({ tex: 'dragon', rect: [x - r[2] / 2, y - r[3] / 2, r[2], r[3]], depth: 0.1, mode: MODE.dragon, far: 0.85, glowK: 0.8,
+          pivot: [0.5, 0.5], xf: [0, 0, rot, 1], flip: dragon.dir > 0, margin: 16 });
       }
     }
     draws.push(
-      { tex: 'cloud-a', rect: rectOf(L.cloudA), depth: 0.14, mode: MODE.plain, far: 0.95, glowK: 0.9, xf: [wobble(clock * 0.02, 4) * 90 + clock * 0, 0, 0, 1] },
       { tex: 'hills', rect: rectOf(L.hills), depth: 0.3, mode: MODE.hills, far: 0.8, glowK: 0.7 },
       { tex: 'tree', rect: treeR, depth: 0.55, mode: MODE.tree, far: 0.45, glowK: 0.45, margin: 30 },
       { tex: clock < blinkUntil ? 'cat-closed' : 'cat-open', rect: catR, depth: 0.55, mode: MODE.char, far: 0.4, glowK: 0.35, boil: true,
@@ -644,18 +737,22 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       { tex: 'grass', rect: [L.grass.x, L.grass.y - 34, L.grass.w, L.grass.w * aspect('grass')], depth: 0.95, mode: MODE.grass, far: 0.25, glowK: 0.3, margin: 40,
         mask: [spR[0] + spR[2] / 2, spR[1] + spR[3] * 0.95, spR[2] * 1.1, spR[3] * 0.42] },
       'blades',
+      'flies',
     );
 
     const gy0 = clamp(st.t + 1000 * st.s + off(0.95)[1], 0, H - 40);
     for (const d of draws) {
-      if (d === 'petals') {
+      if (d === 'petals' || d === 'flies') {
+        const fly = d === 'flies';
+        if (fly && g.night < 0.3) continue;
         gl.useProgram(petal.p);
-        common(petal, g, 0.6);
+        common(petal, g, fly ? 0.8 : 0.6);
         setGrade(petal.u, g, 0.35, 0.4);
+        gl.uniform1f(petal.u('uKind'), fly ? 1 : 0);
         gl.bindBuffer(gl.ARRAY_BUFFER, petalInst);
-        gl.bufferSubData(gl.ARRAY_BUFFER, 0, petalData);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, fly ? flyData : petalData);
         gl.bindVertexArray(petalVao);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NP);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, fly ? NF : NP);
         continue;
       }
       if (d === 'blades') {
@@ -690,10 +787,15 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       if (d.mode === MODE.sun) {
         // a square around the sun, in frame px (sun is placed in CSS px)
         const [ox, oy] = off(0.04);
-        const R = sunPos.r * 9;
-        rect = [(sunPos.x - R - st.l - ox) / st.s, (sunPos.y - R - st.t - oy) / st.s, (2 * R) / st.s, (2 * R) / st.s];
-        gl.uniform3fv(u('uSunCol'), lerp3(g.glow, [1, 0.97, 0.88], 0.35));
-        gl.uniform1f(u('uSunR'), sunPos.r);
+        const body = d.moon ? moonPos : sunPos;
+        if ((d.alpha ?? 1) <= 0.001) continue;
+        const R = body.r * 9;
+        rect = [(body.x - R - st.l - ox) / st.s, (body.y - R - st.t - oy) / st.s, (2 * R) / st.s, (2 * R) / st.s];
+        gl.uniform3fv(u('uSunCol'), d.moon ? [0.9, 0.93, 1] : lerp3(g.glow, [1, 0.97, 0.88], 0.35));
+        gl.uniform1f(u('uSunR'), body.r);
+        // the sun body is drawn in its own colours; centre uSun on it so the halo is right
+        gl.uniform4f(u('uSun'), body.x, body.y, Math.max(W, H) * 0.42, g.glowStr);
+        gl.uniform3fv(u('uGlowCol'), d.moon ? [0.6, 0.7, 1] : g.glow);
       }
       gl.uniform4fv(u('uRect'), rect);
       gl.uniform4fv(u('uXf'), d.xf ?? [0, 0, 0, 1]);
@@ -703,14 +805,22 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       gl.uniform2f(u('uTexel'), 1 / tx.w, 1 / tx.h);
       gl.uniform1f(u('uWindAmp'), 14);
       gl.uniform4f(u('uBrushRect'), 0, gy0, W, H - gy0 + 4);
-      gl.uniform2f(u('uBrushPx'), mobile ? 26 : 42, 16);
+      gl.uniform2f(u('uBrushPx'), mobile ? 18 : 28, 12);
       gl.uniform3fv(u('uSkyTop'), g.skyTop);
       gl.uniform3fv(u('uSkyHor'), g.skyHor);
       gl.uniform1f(u('uSkyMix'), g.skyMix);
       gl.uniform2f(u('uSkyBand'), Math.min(0, st.t), horizon);
       gl.uniform1f(u('uShadow'), g.shadow);
       gl.uniform1f(u('uBoil'), d.boil ? 0.9 : 0);
-      gl.uniform1f(u('uAlpha'), 1);
+      gl.uniform1f(u('uAlpha'), d.alpha ?? 1);
+      gl.uniform1f(u('uMoon'), d.moon ? 1 : 0);
+      gl.uniform1f(u('uFlip'), d.flip ? 1 : 0);
+      gl.uniform4f(u('uWave'), 7, 1.5, 4.5, 0.12);
+      const nt = texs['sky-night'];
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, (nt ?? tx).t);
+      gl.uniform1i(u('uNightTex'), 2);
+      gl.uniform1f(u('uNightMix'), nt && d.mode === MODE.sky ? clamp((g.night - 0.2) / 0.6, 0, 1) : 0);
       gl.uniform4fv(u('uMask'), d.mask ?? [0, 0, 0, 0]);
       gl.bindVertexArray(layerVao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

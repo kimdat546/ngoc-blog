@@ -14,8 +14,9 @@ export class SpringGrid {
   private f: Float32Array;
   private vf: Float32Array;
   private hold: Float32Array;
+  private glow: Float32Array;
   private tmp: Float32Array;
-  /** RGBA float texels: x (−1..1), flat (0..1), press (0..1), 0 */
+  /** RGBA float texels: x (−1..1), flat (0..1), press (0..1), glow trail (0..1, slow decay) */
   readonly out: Float32Array;
   settled = true;
   private acc = 0;
@@ -30,6 +31,7 @@ export class SpringGrid {
     this.f = new Float32Array(n);
     this.vf = new Float32Array(n);
     this.hold = new Float32Array(n);
+    this.glow = new Float32Array(n);
     this.tmp = new Float32Array(n);
     this.out = new Float32Array(n * 4);
   }
@@ -47,7 +49,7 @@ export class SpringGrid {
   step(dt: number, aspect: number) {
     if (this.settled && !this.brushQ.length) return false;
     dt = Math.min(dt, 1 / 15);
-    const { nx, ny, x, vx, f, vf, hold } = this;
+    const { nx, ny, x, vx, f, vf, hold, glow } = this;
 
     // apply brush stamps (target-seeking force + velocity drag)
     for (const b of this.brushQ) {
@@ -70,6 +72,7 @@ export class SpringGrid {
           const tf = w * Math.min(1, 0.55 + b.vy);
           if (tf > f[k]) f[k] += (tf - f[k]) * 0.5;
           hold[k] = Math.max(hold[k], w);
+          glow[k] = Math.max(glow[k], w);
         }
       }
     }
@@ -92,7 +95,8 @@ export class SpringGrid {
         x[k] += vx[k] * h;
         f[k] = Math.max(0, f[k] + vf[k] * h);
         hold[k] = Math.max(0, hold[k] - h / 0.55);
-        energy += Math.abs(x[k]) + Math.abs(vx[k]) + f[k] + hold[k];
+        glow[k] *= 1 - h / 1.8;
+        energy += Math.abs(x[k]) + Math.abs(vx[k]) + f[k] + hold[k] + glow[k] * 0.2;
       }
       // diffuse to neighbours (soft spreading wave)
       this.diffuse(x, 0.12);
@@ -102,11 +106,12 @@ export class SpringGrid {
       this.out[o] = x[k];
       this.out[o + 1] = f[k];
       this.out[o + 2] = Math.min(1, Math.abs(x[k]) * 0.6 + f[k] * 0.7);
+      this.out[o + 3] = glow[k];
     }
     if (energy >= 0 && energy < 2e-4 * x.length) {
       this.settled = true;
       this.out.fill(0);
-      x.fill(0); vx.fill(0); f.fill(0); vf.fill(0); hold.fill(0);
+      x.fill(0); vx.fill(0); f.fill(0); vf.fill(0); hold.fill(0); glow.fill(0);
     }
     return true;
   }
