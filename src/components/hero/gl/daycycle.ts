@@ -39,10 +39,10 @@ const DAY: Key[] = [
     skyTop: [0.33, 0.3, 0.55], skyHor: [1, 0.5, 0.3], skyMix: 0.5, glow: [1, 0.5, 0.26], glowStr: 0.72, shadow: 0.05, rim: 1, night: 0 },
   { h: 18.6, farMul: [0.42, 0.45, 0.68], farAdd: [0.03, 0.02, 0.08], nearMul: [0.55, 0.55, 0.72], nearAdd: [0.01, 0.01, 0.03], farSat: 0.7, nearSat: 0.8,
     skyTop: [0.12, 0.15, 0.36], skyHor: [0.85, 0.45, 0.45], skyMix: 0.6, glow: [0.9, 0.45, 0.42], glowStr: 0.25, shadow: 0, rim: 0.15, night: 0.4 },
-  { h: 19.6, farMul: [0.2, 0.23, 0.42], farAdd: [0.01, 0.015, 0.05], nearMul: [0.33, 0.35, 0.54], nearAdd: [0.01, 0.01, 0.03], farSat: 0.6, nearSat: 0.72,
-    skyTop: [0.03, 0.05, 0.15], skyHor: [0.13, 0.17, 0.34], skyMix: 0.78, glow: [0.55, 0.66, 0.95], glowStr: 0.16, shadow: 0, rim: 0.2, night: 1 },
-  { h: 28.8, farMul: [0.2, 0.23, 0.42], farAdd: [0.01, 0.015, 0.05], nearMul: [0.33, 0.35, 0.54], nearAdd: [0.01, 0.01, 0.03], farSat: 0.6, nearSat: 0.72,
-    skyTop: [0.03, 0.05, 0.15], skyHor: [0.13, 0.17, 0.34], skyMix: 0.78, glow: [0.55, 0.66, 0.95], glowStr: 0.16, shadow: 0, rim: 0.2, night: 1 },
+  { h: 19.6, farMul: [0.26, 0.29, 0.5], farAdd: [0.015, 0.02, 0.06], nearMul: [0.56, 0.6, 0.8], nearAdd: [0.02, 0.025, 0.05], farSat: 0.62, nearSat: 0.8,
+    skyTop: [0.03, 0.05, 0.15], skyHor: [0.13, 0.17, 0.34], skyMix: 0.78, glow: [0.6, 0.72, 1], glowStr: 0.26, shadow: 0, rim: 0.35, night: 1 },
+  { h: 28.8, farMul: [0.26, 0.29, 0.5], farAdd: [0.015, 0.02, 0.06], nearMul: [0.56, 0.6, 0.8], nearAdd: [0.02, 0.025, 0.05], farSat: 0.62, nearSat: 0.8,
+    skyTop: [0.03, 0.05, 0.15], skyHor: [0.13, 0.17, 0.34], skyMix: 0.78, glow: [0.6, 0.72, 1], glowStr: 0.26, shadow: 0, rim: 0.35, night: 1 },
 ];
 
 const K: Key[] = [...DAY, { ...DAY[0], h: DAWN + 24 }];

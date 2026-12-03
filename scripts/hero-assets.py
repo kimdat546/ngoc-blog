@@ -9,7 +9,7 @@ Run (rembg needs its own venv):
   VIRTUAL_ENV=.local/venv uv pip install "rembg[cpu]" pillow numpy scipy opencv-python-headless
   .local/venv/bin/python scripts/hero-assets.py            # all
   .local/venv/bin/python scripts/hero-assets.py --preview  # also write .local/tmp/cut-*.png
-  .local/venv/bin/python scripts/hero-assets.py --only dragon  # just one layer
+  .local/venv/bin/python scripts/hero-assets.py --only dragon  # just one layer (dragon | sky-night)
 """
 import json
 import sys
@@ -219,6 +219,12 @@ def export(key, rgb, a=None, widths=(), box=None, quality=78, alpha_quality=80, 
     return im
 
 
+def build_sky_night():
+    """Night version of L1 (same framing): stars + moonlit clouds. Opaque."""
+    night = inpaint_wm(load("sky-night"))
+    export("sky-night", night, None, (640, 960, 1280, 1920, 2560), quality=72, avif_quality=40)
+
+
 def build_dragon():
     """Straight, horizontal dragon on flat grey; head faces RIGHT (snout x≈2630).
     Drop the small smoke puffs under the paws (separate components) and the
@@ -238,11 +244,12 @@ ONLY = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    if ONLY == "dragon":  # rebuild just the dragon, keep the rest of the manifest
+    builders = {"dragon": build_dragon, "sky-night": build_sky_night}
+    if ONLY in builders:  # rebuild one layer, keep the rest of the manifest
         manifest["layers"] = json.loads(MANIFEST.read_text())["layers"]
-        for f in [*OUT.glob("dragon-*.webp"), *OUT.glob("dragon-*.avif")]:
+        for f in [*OUT.glob(f"{ONLY}-*.webp"), *OUT.glob(f"{ONLY}-*.avif")]:
             f.unlink()
-        build_dragon()
+        builders[ONLY]()
         MANIFEST.write_text(json.dumps(manifest, indent=2))
         print("manifest ->", MANIFEST.relative_to(ROOT))
         return
@@ -252,6 +259,7 @@ def main():
     # L1 sky + far mountains (opaque)
     sky = inpaint_wm(load("L1-sky-mountains"))
     export("sky", sky, None, (640, 960, 1280, 1920, 2560), quality=72, avif_quality=40)
+    build_sky_night()
 
     # Loose cloud puffs cut from the sky, drawn in front of the dragon.
     for key, (x0, y0, x1, y1) in {"cloud-a": (0, 300, 1250, 900)}.items():

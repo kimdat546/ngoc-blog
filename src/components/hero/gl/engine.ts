@@ -572,12 +572,17 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     // ---- dragon: spawn off one side, cross on a near-straight line
     if (!dragon && clock >= nextDragon) {
       const dir = forceDragon === 'l' ? -1 : forceDragon === 'r' ? 1 : Math.random() < 0.5 ? -1 : 1; // −1 = right→left (art faces right → flipped)
-      const ys = portrait ? [180, 440] : [170, 430]; // blue band above the cloud banks
+      // Clearly below the header (its bottom + the dragon's half height + a gap),
+      // in the band above the cloud banks; contrast comes from its contour.
+      const hb = (document.querySelector('header')?.getBoundingClientRect().bottom ?? 72) - scene.getBoundingClientRect().top;
+      const dh = L.dragon.w * aspect('dragon');
+      const yMin = (Math.max(hb, 0) + 28 - st.t) / st.s + dh * 0.6;
+      const ys = portrait ? [yMin, yMin + 160] : [Math.max(yMin, 250), Math.max(yMin, 250) + 200];
       const y0 = rand(ys[0], ys[1]);
       const half = L.dragon.w / 2 + 80;
       const a = visR + half, b = visL - half;
       const [x0, x1] = dir < 0 ? [a, b] : [b, a];
-      dragon = { t0: clock, dur: clamp(Math.abs(x1 - x0) / 140, 10, 18), x0, x1, y0, y1: y0 + rand(-70, 70), dir, ph: rand(0, 10) };
+      dragon = { t0: clock, dur: clamp(Math.abs(x1 - x0) / 140, 10, 18), x0, x1, y0, y1: clamp(y0 + rand(-60, 60), ys[0], ys[1] + 40), dir, ph: rand(0, 10) };
       nextDragon = clock + rand(25, 35);
     }
 
@@ -690,6 +695,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     gl.uniform3fv(u('uGlowCol'), g.glow);
   };
 
+  const nightMix = (g: Grade) => (texs['sky-night'] ? clamp((g.night - 0.2) / 0.6, 0, 1) : 0);
   const draw = (g: Grade, horizon: number) => {
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0.18, 0.37, 0.56, 1);
@@ -705,7 +711,8 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     const pupBob = wobble(clock * 0.45, 1) * 16;
     const draws: (Draw | 'petals' | 'blades' | 'flies')[] = [
       { tex: 'sky', rect: rectOf(L.sky), depth: 0.04, mode: MODE.sky, far: 1, glowK: 1 },
-      { tex: 'cloud-a', rect: rectOf(L.cloudA), depth: 0.14, mode: MODE.plain, far: 0.95, glowK: 0.9, xf: [wobble(clock * 0.02, 4) * 90, 0, 0, 1] },
+      // the loose cloud is cut from the day sky → fade it out once the painted night sky takes over
+      { tex: 'cloud-a', rect: rectOf(L.cloudA), depth: 0.14, mode: MODE.plain, far: 0.95, glowK: 0.9, xf: [wobble(clock * 0.02, 4) * 90, 0, 0, 1], alpha: 1 - nightMix(g) },
       // sun / moon in front of the small cloud so they're never hidden at their arc
       { tex: 'sky', rect: [0, 0, 1, 1], depth: 0.04, mode: MODE.sun, far: 1, glowK: 0, moon: true, alpha: moonPos.vis },
       { tex: 'sky', rect: [0, 0, 1, 1], depth: 0.04, mode: MODE.sun, far: 1, glowK: 0, alpha: sunPos.vis },
@@ -715,7 +722,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       if (u >= 1) dragon = null;
       else {
         const x = lerp(dragon.x0, dragon.x1, u);
-        const y = lerp(dragon.y0, dragon.y1, u) + Math.sin(clock * 0.55 + dragon.ph) * 18 + wobble(clock * 0.3, 3) * 10;
+        const y = lerp(dragon.y0, dragon.y1, u) + 28 + Math.sin(clock * 0.55 + dragon.ph) * 18 + wobble(clock * 0.3, 3) * 10;
         const vy = (dragon.y1 - dragon.y0) / (dragon.x1 - dragon.x0) + Math.cos(clock * 0.55 + dragon.ph) * 0.004;
         const r = rectOf(L.dragon);
         const rot = clamp(Math.atan(vy) * 0.6, -0.12, 0.12);
@@ -821,7 +828,15 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, (nt ?? tx).t);
       gl.uniform1i(u('uNightTex'), 2);
-      gl.uniform1f(u('uNightMix'), nt && d.mode === MODE.sky ? clamp((g.night - 0.2) / 0.6, 0, 1) : 0);
+      gl.uniform1f(u('uNightMix'), d.mode === MODE.sky ? nightMix(g) : 0);
+      // moonlight rim: direction from this layer toward the moon, in texture space
+      {
+        const mx = moonPos.x - (st.l + (d.rect[0] + d.rect[2] / 2) * st.s), my = moonPos.y - (st.t + (d.rect[1] + d.rect[3] / 2) * st.s);
+        const ml = Math.hypot(mx, my) || 1;
+        const k = g.night * Math.max(moonPos.vis, 0.5);
+        gl.uniform3f(u('uMoonRim'), (mx / ml) * (d.flip ? -1 : 1), my / ml, k);
+      }
+      gl.uniform1f(u('uOutline'), d.mode === MODE.dragon ? 0.55 : 0);
       gl.uniform4fv(u('uMask'), d.mask ?? [0, 0, 0, 0]);
       gl.bindVertexArray(layerVao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

@@ -78,6 +78,8 @@ uniform float uMoon;            // mode 7: 0 sun, 1 moon
 uniform float uFlip;            // mirror the texture horizontally (dragon heading)
 uniform vec4 uWave;             // dragon body wave: amp (frame px), cycles along body, speed, head u (texture space)
 uniform vec3 uTouchGlow;        // colour of the night trail in touched grass
+uniform vec3 uMoonRim;          // xy: screen direction toward the moon, z: rim strength (night × moon up)
+uniform float uOutline;         // dragon: soft dark contour so it reads over white clouds
 ${NOISE}
 ${WIND}
 ${GRADE}
@@ -169,6 +171,21 @@ void main(){
   vec2 uv0 = vUv;
   uv -= dpx / uRect.zw;
   vec4 c = tex(uv, uv0);
+  if (uMode == 8 && uOutline > 0.) { // contour: max alpha of a small ring, behind the art
+    float an = 0.;
+    for (int i = 0; i < 8; i++) {
+      float ang = float(i) * .7854;
+      an = max(an, tex(uv + vec2(cos(ang), sin(ang)) * uTexel * 2.5, uv0).a);
+    }
+    float ol = an * (1. - c.a) * uOutline;
+    c += vec4(vec3(.12, .2, .26) * ol, ol);
+  }
+  // moonlight rim: lit where the silhouette edge faces the moon
+  float rim = 0.;
+  if (uMoonRim.z > 0. && (uMode == 3 || uMode == 4 || uMode == 5 || uMode == 6 || uMode == 8)) {
+    float ahead = tex(uv + uMoonRim.xy * uTexel * 3.5, uv0).a;
+    rim = clamp(c.a - ahead, 0., 1.) * uMoonRim.z * (uMode == 4 ? .35 : 1.);
+  }
   if (uMask.z > 0.) {
     vec2 q = (vFrame - uMask.xy) / uMask.zw;
     c *= 1. - smoothstep(.45, 1., length(q));
@@ -176,28 +193,27 @@ void main(){
   if (c.a <= .002) discard;
 
   vec3 rgb = c.rgb / c.a;
+  vec3 starAdd = vec3(0);
   if (uMode == 1) { // sky: blend toward a painted gradient, keep cloud values
     float t = clamp((vCss.y - uSkyBand.x) / (uSkyBand.y - uSkyBand.x), 0., 1.);
     vec3 g = mix(uSkyTop, uSkyHor, t*t*(3.-2.*t));
     float l = dot(rgb, vec3(.299,.587,.114));
     rgb = mix(rgb, g * (.45 + .75*l), uSkyMix);
-    if (uNightMix > 0.) { // painted night sky, cross-faded in
-      vec4 n = textureGrad(uNightTex, uv, dFdx(uv0), dFdy(uv0));
-      rgb = mix(rgb, n.rgb / max(n.a, .001), uNightMix);
-    }
     if (uNight > .01) { // twinkling stars, fewer over clouds and near the horizon
-      vec2 cell = floor(vCss / 11.);
+      vec2 cell = floor(vCss / 8.);
       float h = hash12(cell);
       float star = 0.;
-      if (h > .975) {
-        vec2 sc = (cell + .5 + (vec2(hash12(cell+3.1), hash12(cell+7.7)) - .5)*.7) * 11.;
-        float sz = .8 + 1.2*hash12(cell+1.3);
-        float tw = .55 + .45*sin(uTime*(1.3 + h*40.) + h*91.);
-        star = smoothstep(sz, 0., length(vCss - sc)) * tw;
+      if (h > .95) {
+        vec2 sc = (cell + .5 + (vec2(hash12(cell+3.1), hash12(cell+7.7)) - .5)*.7) * 8.;
+        float big = step(.992, h);
+        float sz = .9 + 1.1*hash12(cell+1.3) + big*1.2;
+        float tw = .6 + .4*sin(uTime*(1.1 + fract(h*37.)*3.) + h*91.);
+        float d = length(vCss - sc);
+        star = (smoothstep(sz, 0., d) + big * .35 * exp(-d*d/(sz*sz*6.))) * tw * (1.2 + big);
       }
-      float above = 1. - smoothstep(.55, .95, t);
+      float above = 1. - smoothstep(.6, .97, t);
       float cloud = smoothstep(.5, .85, l);
-      rgb += vec3(.85, .9, 1.) * star * uNight * above * (1. - cloud*.85);
+      starAdd = vec3(.85, .9, 1.) * star * uNight * above * (1. - cloud*.8);
     }
   }
   if ((uMode == 2 || uMode == 4) && uShadow > 0.) { // cloud shadows drifting over the land
@@ -206,6 +222,12 @@ void main(){
   }
   rgb *= 1. - press*.22;
   rgb = grade(rgb, 1., vCss);
+  if (uMode == 1 && uNightMix > 0.) { // painted night sky replaces the tinted day sky (not double-darkened)
+    vec4 n = textureGrad(uNightTex, uv, dFdx(uv0), dFdy(uv0));
+    rgb = mix(rgb, n.rgb / max(n.a, .001) * 1.05, uNightMix);
+  }
+  rgb += starAdd;
+  rgb += vec3(.55, .72, 1.) * rim * .55; // cool moonlit edge
   // night: touched grass keeps a faint glowing trail
   rgb += uTouchGlow * bTouch.w * uNight * .26;
   o = vec4(rgb * c.a, c.a) * uAlpha;
