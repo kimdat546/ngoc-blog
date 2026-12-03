@@ -746,3 +746,22 @@ html[data-tod='night'] .fr-panel .sig-name { color: #3f6a2c; }
   transition: opacity 1.2s;
 }
 html[data-tod='night'] .hero-night-scrim { opacity: 1; }
+
+/* Hero hello: written on glyph by glyph, left to right, once (~2.3 s) */
+.hero-hello { text-shadow: 0 0 18px rgba(0, 0, 0, 0.45), 0 0 6px rgba(0, 0, 0, 0.35); white-space: nowrap; }
+.hw-glyph { display: inline-block; }
+@media (prefers-reduced-motion: no-preference) {
+  .hw-glyph {
+    clip-path: inset(-20% 100% -20% 0);
+    animation: hw-write 0.26s cubic-bezier(0.5, 0, 0.4, 1) both;
+    animation-delay: calc(0.5s + var(--i) * 0.085s);
+  }
+  .hero-cue svg { animation: hw-nudge 2.6s ease-in-out 3s 3; }
+}
+@keyframes hw-write {
+  0% { clip-path: inset(-20% 100% -20% 0); transform: translateY(1px); }
+  100% { clip-path: inset(-20% -10% -20% 0); transform: none; }
+}
+@keyframes hw-nudge { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+.hero-cue { opacity: 0.9; transition: opacity 0.5s; }
+.hero-cue:hover { opacity: 1; }

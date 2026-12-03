@@ -24,7 +24,11 @@ export interface HeroGLOptions {
 type V3 = [number, number, number];
 type Mode = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 const MODE = { plain: 0, sky: 1, hills: 2, tree: 3, grass: 4, girl: 5, char: 6, sun: 7, dragon: 8} as const;
-import { spiritPose, SPIRIT_SPAN_LANDSCAPE, SPIRIT_SPAN_PORTRAIT, type SpiritPose } from './walker';
+import { spiritPose, spiritFrame, SPIRIT_SPAN_LANDSCAPE, SPIRIT_SPAN_PORTRAIT, type SpiritPose } from './walker';
+import spiritFramesJson from './spiritFrames.json';
+
+// optional walk-cycle sprite for the spirit (empty lists → single sprite)
+const SF = spiritFramesJson as { width: number; height: number; walk: string[]; idle: string[]; look: string[] };
 
 const DEG = Math.PI / 180;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -88,6 +92,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   canvas.setAttribute('aria-hidden', 'true');
   const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
   if (!gl) return null;
+  const glc: WebGL2RenderingContext = gl;
   const dbg = gl.getExtension('WEBGL_debug_renderer_info');
   const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
   if (!opts.force && /swiftshader|llvmpipe|software|basic render/i.test(renderer)) return null;
@@ -218,6 +223,32 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     if (disposed) return null;
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     for (const [name, img] of imgs) {
+      upload(name, img);
+      // yield between big uploads so no single long task blocks input
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  } catch (e) {
+    console.warn('[hero-gl] textures', e);
+    return null;
+  }
+  // spirit walk-cycle frames: small, loaded after the scene is up; until then (or if
+  // missing) the single spirit sprite is used
+  let spiritFramesReady = false;
+  if (SF.walk.length) {
+    const names = [...new Set([...SF.walk, ...SF.idle, ...SF.look])];
+    Promise.all(names.map(async (n) => [n, await loadImage(`${BASE}/spirit-walk/${n}.webp`)] as const))
+      .then((list) => {
+        if (disposed) return;
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+        for (const [n, img] of list) upload(`spirit:${n}`, img);
+        spiritFramesReady = true;
+      })
+      .catch((e) => console.warn('[hero-gl] spirit frames', e));
+  }
+
+  function upload(name: string, img: HTMLImageElement) {
+    const gl = glc; // hoisted function: re-bind the (non-null) context
+    {
       const t = gl.createTexture()!;
       gl.bindTexture(gl.TEXTURE_2D, t);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
@@ -227,12 +258,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
       texs[name] = { t, w: img.naturalWidth, h: img.naturalHeight };
-      // yield between big uploads so no single long task blocks input
-      await new Promise((r) => setTimeout(r, 0));
     }
-  } catch (e) {
-    console.warn('[hero-gl] textures', e);
-    return null;
   }
 
   // ---------- placements that depend on orientation
@@ -532,7 +558,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     }
 
     // ---- the spirit's stroll (walker.ts): pose for this frame + grass parting at its feet
-    spirit = spiritPose(clock, portrait ? SPIRIT_SPAN_PORTRAIT : SPIRIT_SPAN_LANDSCAPE);
+    spirit = spiritPose(clock, portrait ? SPIRIT_SPAN_PORTRAIT : SPIRIT_SPAN_LANDSCAPE, spiritFramesReady);
     {
       const sp = portrait ? L.spiritPortrait : L.spirit;
       const sw = sp.w * spirit.scale;
@@ -771,8 +797,11 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     const lookY = (cy: number) => (ptr.has ? clamp((ptr.y - (st.t + cy * st.s)) / (H * 0.5), -1, 1) : 0);
     const catR = rectOf(L.cat), pupR = rectOf(p.pup);
     const sp0 = rectOf(p.spirit);
+    const frame = spiritFramesReady ? spiritFrame(spirit, SF) : null;
+    // drawn frames keep the sprite's width and baseline; height follows their own aspect
+    const spH = frame && SF.width ? (sp0[2] * SF.height) / SF.width : sp0[3];
     const spR: [number, number, number, number] = [
-      sp0[0] + spirit.dx + (sp0[2] * (1 - spirit.scale)) / 2, sp0[1] + spirit.dy + sp0[3] * (1 - spirit.scale), sp0[2] * spirit.scale, sp0[3] * spirit.scale];
+      sp0[0] + spirit.dx + (sp0[2] * (1 - spirit.scale)) / 2, sp0[1] + sp0[3] - spH * spirit.scale + spirit.dy, sp0[2] * spirit.scale, spH * spirit.scale];
     const w0 = windCPU(spR[0], spR[1]);
     const pupBob = wobble(clock * 0.45, 1) * 16;
     const draws: (Draw | 'petals' | 'blades' | 'flies')[] = [
@@ -806,7 +835,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
         xf: [0, pupBob, (wobble(clock * 0.3, 2) * 3 + look(pupR[0] + pupR[2] / 2) * 6) * DEG, 1] },
       { tex: 'girl', rect: rectOf(p.girl), depth: 0.7, mode: MODE.girl, far: 0.3, glowK: 0.3, boil: true, margin: 8 },
       { tex: 'grass', rect: rectOf(L.grass), depth: 0.95, mode: MODE.grass, far: 0.25, glowK: 0.3, margin: 40 },
-      { tex: 'spirit', rect: spR, depth: 0.95, mode: MODE.char, far: 0.3, glowK: 0.3, boil: true, pivot: [0.5, 1],
+      { tex: frame ? `spirit:${frame}` : 'spirit', rect: spR, depth: 0.95, mode: MODE.char, far: 0.3, glowK: 0.3, boil: true, pivot: [0.5, 1],
         xf: [0, 0, (spirit.rot + (spirit.moving ? 0 : look(spR[0] + spR[2] / 2) * 8) - w0 * 2 + wobble(clock * 0.4, 7) * 1.5) * DEG, 1], flip: spirit.flip },
       { tex: 'grass', rect: [L.grass.x, L.grass.y - 34, L.grass.w, L.grass.w * aspect('grass')], depth: 0.95, mode: MODE.grass, far: 0.25, glowK: 0.3, margin: 40,
         mask: [spR[0] + spR[2] / 2, spR[1] + spR[3] * 0.95, spR[2] * 1.1, spR[3] * 0.42] },

@@ -7,14 +7,11 @@ import { edgeMaskSvg, floatLines, EDGE_SPAN, EDGE_BAND } from './hero/paperEdge'
 const EDGE_MASK = edgeMaskSvg();
 const LINES = floatLines();
 
-export default function Hero() {
-  const scrollToSection = (sectionId: string) => {
-    const element = document.getElementById(sectionId);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
+const HELLO = 'Chào bạn, mình là Ngọc ^^';
+// one span per grapheme (NFC keeps Vietnamese letters with their marks)
+const GLYPHS = Array.from(HELLO.normalize('NFC'));
 
+export default function Hero() {
   return (
     <section
       id="hero"
@@ -32,25 +29,30 @@ export default function Hero() {
         </svg>
       </div>
 
-      {/* Copy: small and low on the left so the sky, moon and dragon have room */}
-      <div className="hero-copy absolute inset-x-0 bottom-[19svh] z-20 pointer-events-none [&>*]:pointer-events-auto px-5 sm:px-[7vw] text-left portrait:bottom-auto portrait:top-[max(5.5rem,12svh)] landscape:max-md:bottom-[16svh]">
+      {/* Copy: only Ngọc's handwritten hello, written on in the open sky (upper left).
+          The page h1 stays for SEO / screen readers but is visually hidden. */}
+      <div className="hero-copy absolute left-0 top-[max(6rem,16svh)] z-20 px-5 sm:px-[7vw] pointer-events-none portrait:top-[max(5.5rem,11svh)]">
         <span aria-hidden="true" className="hero-night-scrim" />
-        <p className="relative font-hand text-xl sm:text-2xl text-cream mb-1 [text-shadow:0_0_14px_rgba(0,0,0,0.6)]">Chào bạn, mình là Ngọc ^^</p>
-        <h1 className="relative max-w-[22ch] sm:max-w-none text-[1.55rem] sm:text-4xl lg:text-[2.6rem] font-bold text-white leading-tight mb-4 sm:mb-6 [text-wrap:balance] [text-shadow:0_0_24px_rgba(0,0,0,0.55),0_0_12px_rgba(0,0,0,0.45)]">
-          Khu rừng nhỏ <span className="text-cream">của những điều dịu dàng</span>
-        </h1>
-        <button
-          onClick={() => scrollToSection("blog")}
-          className="relative btn-forest text-base sm:text-lg px-5 sm:px-7 py-2.5 sm:py-3"
-        >
-          Đọc chuyện của mình <span aria-hidden="true">→</span>
-        </button>
+        <h1 className="sr-only">My Forest Blog – Khu rừng nhỏ của những điều dịu dàng</h1>
+        <p className="hero-hello relative font-hand text-cream text-[2.4rem] leading-tight sm:text-6xl lg:text-7xl">
+          <span className="sr-only">{HELLO}</span>
+          <span aria-hidden="true">
+            {GLYPHS.map((g, i) => (
+              <span key={i} className="hw-glyph" style={{ ['--i' as string]: i }}>
+                {g === ' ' ? '\u00a0' : g}
+              </span>
+            ))}
+          </span>
+        </p>
       </div>
 
-      {/* Decorative Elements */}
-      <div className="absolute z-20 pointer-events-none bottom-6 left-1/2 transform -translate-x-1/2 animate-bounce motion-reduce:animate-none">
-        <span className="sr-only">Cuộn xuống</span><div className="icon-chevron-down text-2xl text-sage" aria-hidden="true"></div>
-      </div>
+      {/* scroll cue: a small handwritten note + arrow, the way into the forest */}
+      <a href="#blog" className="hero-cue absolute bottom-7 left-1/2 z-20 -translate-x-1/2 flex flex-col items-center font-hand text-lg text-cream [text-shadow:0_1px_8px_rgba(0,0,0,0.6)]">
+        cuộn xuống nha
+        <svg aria-hidden="true" viewBox="0 0 24 30" width="20" height="26" fill="none" className="mt-0.5">
+          <path d="M12 2 C 10 10, 14 16, 12 26 M5 19 C 8 22, 10 24, 12 27 C 14 23, 16 21, 19 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </a>
     </section>
   );
 }

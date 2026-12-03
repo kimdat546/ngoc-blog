@@ -20,6 +20,12 @@ export interface SpiritPose {
   dir: number; // −1 / 0 / 1
   /** foot position offset for the grass brush (frame px, relative to the rect's bottom centre) */
   stepLift: number;
+  /** what the body is doing (picks the sprite frames) */
+  state: 'walk' | 'idle' | 'look';
+  /** seconds in the current state */
+  stateT: number;
+  /** frame px walked in the current walk (drives the walk-cycle frame) */
+  dist: number;
 }
 
 type Seg = { kind: 'walk'; from: number; to: number; dur: number } | { kind: 'pause'; at: number; dur: number; look: number };
@@ -50,7 +56,9 @@ const ease = (t: number) => {
  * @param clock  seconds since start
  * @param span   [run, rise] frame px from home to the top of the route (rise < 0 = up)
  */
-export function spiritPose(clock: number, span: [number, number]): SpiritPose {
+export function spiritPose(clock: number, span: [number, number], drawnCycle = false): SpiritPose {
+  // with a drawn walk cycle the art carries the step; keep only a hint of the procedural bob/sway
+  const art = drawnCycle ? 0.3 : 1;
   let t = ((clock + 2) % CYCLE + CYCLE) % CYCLE;
   let seg = ROUTE[0];
   for (const s of ROUTE) {
@@ -71,13 +79,16 @@ export function spiritPose(clock: number, span: [number, number]): SpiritPose {
     const pace = Math.min(1, Math.min(t, seg.dur - t) / 1.2);
     return {
       dx: run * k,
-      dy: rise * k - bob * 7 * pace,
+      dy: rise * k - bob * 7 * pace * art,
       scale: 1 - 0.08 * k,
-      rot: (dir * 3 + Math.sin(ph) * 4) * pace,
+      rot: (dir * 3 + Math.sin(ph) * 4 * art) * pace,
       flip: dir < 0,
       moving: true,
       dir,
       stepLift: bob * pace,
+      state: 'walk',
+      stateT: t,
+      dist,
     };
   }
   // pause: stand, then look around (turn the other way for a moment, small tilts)
@@ -86,11 +97,35 @@ export function spiritPose(clock: number, span: [number, number]): SpiritPose {
   const p = t / seg.dur;
   let flip = lastDir < 0;
   let rot = Math.sin(t * 1.7) * 2.5 * smooth(Math.min(1, p * 4));
-  if (seg.look >= 2 && p > 0.35 && p < 0.7) flip = !flip; // glance back
+  const glance = seg.look >= 2 && p > 0.35 && p < 0.7;
+  if (glance) flip = !flip; // glance back
   if (seg.look >= 3) rot += Math.sin(t * 0.9) * 4;
-  return { dx: run * k, dy: rise * k, scale: 1 - 0.08 * k, rot, flip, moving: false, dir: 0, stepLift: 0 };
+  return {
+    dx: run * k, dy: rise * k, scale: 1 - 0.08 * k, rot, flip, moving: false, dir: 0, stepLift: 0,
+    state: glance || seg.look >= 3 ? 'look' : 'idle', stateT: t, dist: 0,
+  };
 }
 
 /** Route span per framing: landscape walks up the long slope; portrait only shows a narrow strip. */
 export const SPIRIT_SPAN_LANDSCAPE: [number, number] = [900, -110];
 export const SPIRIT_SPAN_PORTRAIT: [number, number] = [-95, -6];
+
+/* ---------- walk-cycle sprite (optional) ---------- */
+// Frames come from spiritFrames.json (written by scripts/spirit-frames.py). The
+// walk cycle covers one stride (two steps) and advances with distance walked, so
+// feet never slide; idle/look loop on time. Returns null → use the single sprite.
+export const STRIDE = 52; // frame px per walk cycle (= 2 steps of walker's stepLen)
+
+export interface SpiritFrameSet { walk: string[]; idle: string[]; look: string[] }
+
+export function spiritFrame(pose: SpiritPose, f: SpiritFrameSet): string | null {
+  if (!f.walk.length) return null;
+  if (pose.state === 'walk') {
+    const n = f.walk.length;
+    return f.walk[Math.floor(((pose.dist % STRIDE) / STRIDE) * n) % n];
+  }
+  const seq = (pose.state === 'look' && f.look.length ? f.look : f.idle.length ? f.idle : [f.walk[0]]);
+  // idle breathes slowly, look-around plays a little faster and holds the last frame
+  if (pose.state === 'look' && f.look.length) return seq[Math.min(seq.length - 1, Math.floor(pose.stateT * 5))];
+  return seq[Math.floor(pose.stateT * 3) % seq.length];
+}

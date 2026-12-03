@@ -301,9 +301,9 @@ export default function HeroScene() {
         </Plane>
       </div>
       {/* soft shade behind the headline so it reads over white clouds */}
-      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_42%_30%_at_20%_72%,rgba(14,38,30,0.34),transparent_70%)] portrait:bg-[radial-gradient(ellipse_90%_22%_at_35%_22%,rgba(14,38,62,0.32),transparent_70%)]" />
+      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_40%_24%_at_22%_24%,rgba(14,38,62,0.3),transparent_70%)] portrait:bg-[radial-gradient(ellipse_90%_22%_at_35%_22%,rgba(14,38,62,0.32),transparent_70%)]" />
       {/* extra shade at night (--night is set by the WebGL engine) */}
-      <div className="absolute inset-0 pointer-events-none opacity-[var(--night,0)] bg-[radial-gradient(ellipse_46%_32%_at_20%_72%,rgba(6,16,14,0.45),transparent_72%)] portrait:bg-[radial-gradient(ellipse_100%_24%_at_35%_22%,rgba(6,16,14,0.4),transparent_72%)]" />
+      <div className="absolute inset-0 pointer-events-none opacity-[var(--night,0)] bg-[radial-gradient(ellipse_44%_28%_at_22%_24%,rgba(6,16,14,0.45),transparent_72%)] portrait:bg-[radial-gradient(ellipse_100%_24%_at_35%_22%,rgba(6,16,14,0.4),transparent_72%)]" />
       <div className="hero-grain" />
     </div>
   );
