@@ -6,7 +6,7 @@ import { SHOW_ABOUT_PAGE } from "@/lib/siteConfig";
 // About — version A: short, inside the homepage. (Version B is the /about page.)
 export default function About() {
   return (
-    <section id="about" className="relative scroll-mt-20 py-16 sm:py-20" aria-labelledby="about-title">
+    <section id="about" className="defer-render relative scroll-mt-20 py-16 sm:py-20" aria-labelledby="about-title">
       <div className="container mx-auto px-5 sm:px-6">
         <div className="mx-auto grid max-w-5xl items-center gap-10 md:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
           <figure className="sheet mx-auto w-full max-w-xs p-4 pb-3" style={{ ["--tilt" as string]: "-2deg" }}>

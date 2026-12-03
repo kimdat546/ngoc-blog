@@ -110,7 +110,7 @@ Apart from that, Contentful rich text has no inline colour/font marks; per-passa
 
 ### Sketchbook design (everything below the hero)
 
-Concept "cuốn sổ tranh trong rừng": body is `.paper` (cream grain, dusky blue at night), content sits on `.sheet`s (cream paper, `--tilt`) with `.washi` tape / `.pin`, `.sheet-ruled` notebook lines, `font-hand` (Patrick Hand via `--font-patrick`). Shared pieces in `src/components/notebook/` (doodle SVGs, `PostCard`, `Lungta`, `Companion` = small hero characters, `Signature`, `categoryTheme` = per-category colours/doodle by slug hash, `ReadingModeToggle`). An inline script in `layout.tsx` sets `html[data-tod=day|night]` from Asia/Ho_Chi_Minh time (`?t=HH:MM` overrides) and `data-quiet` (reading mode: stops `.breathe/.sway/.drift/.twinkle`, hides companions). Text directly on the page paper uses `text-page*` (switches at night); text on sheets uses `text-ink`. All UI copy is Vietnamese.
+Concept "cuốn sổ tranh trong rừng": body is `.paper` (cream grain, dusky blue at night), content sits on `.sheet`s (cream paper, `--tilt`) with `.washi` tape / `.pin`, `.sheet-ruled` notebook lines, `font-hand` (Patrick Hand, same Google Fonts stylesheet as Source Serif). Shared pieces in `src/components/notebook/` (doodle SVGs, `PostCard`, `Lungta`, `Companion` = small hero characters, `Signature`, `categoryTheme` = per-category colours/doodle by slug hash, `ReadingModeToggle`). An inline script in `layout.tsx` sets `html[data-tod=day|night]` from Asia/Ho_Chi_Minh time (`?t=HH:MM` overrides) and `data-quiet` (reading mode: stops `.breathe/.sway/.drift/.twinkle`, hides companions). Text directly on the page paper uses `text-page*` (switches at night); text on sheets uses `text-ink`. All UI copy is Vietnamese.
 
 ### Styling
 

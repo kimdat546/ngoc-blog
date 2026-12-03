@@ -20,7 +20,7 @@
   --color-peach-ink: #94462f;
   --color-night: #1f2b47;
   --color-sheet: #fbf7ee;
-  --font-hand: var(--font-patrick), 'Patrick Hand', cursive;
+  --font-hand: 'Patrick Hand', 'Comic Sans MS', cursive;
 }
 
 @layer theme {
@@ -477,3 +477,6 @@ html[data-quiet='1'] .companion { display: none; }
   backdrop-filter: blur(6px);
 }
 html[data-tod='night'] .nb-header { background-color: rgba(31, 43, 71, 0.9); }
+
+/* Below-the-fold homepage sections: skip layout/paint (and lazy image loads) until near */
+.defer-render { content-visibility: auto; contain-intrinsic-size: auto 1100px; }

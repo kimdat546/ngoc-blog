@@ -40,6 +40,7 @@ export default function PostCard({
               src={contentfulImageUrl(post.image, 640)}
               alt=""
               loading={priority ? "eager" : "lazy"}
+              fetchPriority={priority ? "auto" : "low"}
               decoding="async"
               className="h-full w-full object-cover transition-transform duration-[1.4s] ease-out group-hover:scale-[1.03]"
             />

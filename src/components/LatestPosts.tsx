@@ -9,7 +9,7 @@ import { ScribbleArrow } from "./notebook/Doodles";
 export default function LatestPosts({ posts }: { posts: PostSummary[] }) {
   const latest = posts.slice(0, 6);
   return (
-    <section id="blog" className="relative scroll-mt-20 py-16 sm:py-20">
+    <section id="blog" className="defer-render relative scroll-mt-20 py-16 sm:py-20">
       <div className="container mx-auto px-5 sm:px-6">
         <div className="relative mb-12 flex flex-wrap items-end justify-between gap-4">
           <SectionTitle kicker="trang mới nhất trong sổ">Bài mới</SectionTitle>

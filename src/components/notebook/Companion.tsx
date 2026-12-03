@@ -47,6 +47,7 @@ export default function Companion({
           height={Math.round((width * a.h) / a.w)}
           alt={alt}
           loading="lazy"
+          fetchPriority="low"
           decoding="async"
           className="block h-auto"
           style={{ width, transform: flip ? "scaleX(-1)" : undefined }}

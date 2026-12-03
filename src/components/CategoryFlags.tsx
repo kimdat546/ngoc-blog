@@ -10,7 +10,7 @@ export default function CategoryFlags({ categories }: { categories: Category[] }
   );
   if (list.length === 0) return null;
   return (
-    <section className="py-12 sm:py-16" aria-labelledby="flags-title">
+    <section className="defer-render py-12 sm:py-16" aria-labelledby="flags-title">
       <div className="container mx-auto px-5 sm:px-6 text-center">
         <SectionTitle kicker="gửi lời theo gió">
           <span id="flags-title">Những ngăn trong sổ</span>

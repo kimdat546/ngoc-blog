@@ -3,7 +3,6 @@ import { SITE_URL } from "@/lib/site";
 import "./globals.css";
 import Header from "@/components/Header";
 import { getMenuCategories } from "@/lib/categoryData";
-import { patrickHand } from "@/components/blocks/fonts";
 
 // Runs before paint: day/night tone from real Asia/Ho_Chi_Minh time (?t=HH:MM to
 // preview, same as the hero) + remembered reading mode. Client-side, so pages stay static.
@@ -28,12 +27,12 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="vi" className={patrickHand.variable} suppressHydrationWarning>
+    <html lang="vi" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: TONE_SCRIPT }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Source+Serif+4:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
         <link href="https://resource.trickle.so/vendor_lib/unpkg/lucide-static@0.516.0/font/lucide.css" rel="stylesheet" />
       </head>
       <body className="paper antialiased">
