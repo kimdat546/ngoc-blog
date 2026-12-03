@@ -9,6 +9,7 @@ Run (rembg needs its own venv):
   VIRTUAL_ENV=.local/venv uv pip install "rembg[cpu]" pillow numpy scipy opencv-python-headless
   .local/venv/bin/python scripts/hero-assets.py            # all
   .local/venv/bin/python scripts/hero-assets.py --preview  # also write .local/tmp/cut-*.png
+  .local/venv/bin/python scripts/hero-assets.py --only dragon  # just one layer
 """
 import json
 import sys
@@ -218,8 +219,33 @@ def export(key, rgb, a=None, widths=(), box=None, quality=78, alpha_quality=80, 
     return im
 
 
+def build_dragon():
+    """Straight, horizontal dragon on flat grey; head faces RIGHT (snout x≈2630).
+    Drop the small smoke puffs under the paws (separate components) and the
+    Gemini watermark (masked in cutout())."""
+    rgb, a = cutout("dragon-straight")
+    # puffs are near-white, low-saturation blobs below the belly
+    hsv = cv2.cvtColor(rgb.astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
+    puff = (hsv[..., 1] < 22) & (hsv[..., 2] > 200) & (np.arange(H)[:, None] > 880)
+    puff = ndi.binary_dilation(puff, iterations=3)
+    a = np.where(puff, 0.0, a)
+    a = keep_components(a, dilate=6, keep="largest")
+    export("dragon", defringe_grey(rgb, a), a, (320, 480, 720), quality=80)
+
+
+ONLY = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
+    if ONLY == "dragon":  # rebuild just the dragon, keep the rest of the manifest
+        manifest["layers"] = json.loads(MANIFEST.read_text())["layers"]
+        for f in [*OUT.glob("dragon-*.webp"), *OUT.glob("dragon-*.avif")]:
+            f.unlink()
+        build_dragon()
+        MANIFEST.write_text(json.dumps(manifest, indent=2))
+        print("manifest ->", MANIFEST.relative_to(ROOT))
+        return
     for f in [*OUT.glob("*.webp"), *OUT.glob("*.avif")]:
         f.unlink()
 
@@ -317,22 +343,7 @@ def main():
         rgb, a = cutout(name)
         export(key, defringe_grey(rgb, a), a, widths, quality=80)
 
-    # Dragon: the source is in a landscape; cut it and fade the lower body
-    # (it's meant to drift between clouds anyway).
-    rgb, a = cutout("dragon-in-scene", "isnet-general-use")
-    yy = np.arange(H)[:, None] / H
-    # Fill belly holes rembg left, but not real background (grey) gaps.
-    m = a > 0.5
-    holes, n = ndi.label(ndi.binary_fill_holes(m) & ~m)
-    hsv = cv2.cvtColor(rgb.astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
-    for i in range(1, n + 1):
-        h_ = holes == i
-        if hsv[..., 1][h_].mean() > 25:  # coloured (cream belly), not grey bg
-            a = np.where(h_, 1.0, a)
-    fade = np.clip((0.64 - yy) / 0.14, 0, 1)  # fade lower body into cloud
-    a = a * fade
-    a = keep_components(a, dilate=10, keep="largest")
-    export("dragon", rgb, a, (320, 480), quality=80)
+    build_dragon()
 
     # Cat: two frames, same crop.
     rgb_o, a_o = cutout("cat-eyes-open")

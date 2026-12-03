@@ -66,7 +66,8 @@ const SPIRIT_W = (GIRL_H * 0.3 * 600) / 1091;
 
 export const L = {
   sky: { key: 'sky', x: 0, y: 0, w: 2752 } as Placement,
-  dragon: { key: 'dragon', x: 0, y: 300, w: 280 } as Placement,
+  // Straight dragon, head on the RIGHT (crop 2590×674); ~same body size as before.
+  dragon: { key: 'dragon', x: 0, y: 360, w: 540 } as Placement,
   cloudA: { key: 'cloud-a', x: 380, y: 500, w: 900 } as Placement,
   hills: { key: 'hills', x: 0, y: 860, w: 2752 } as Placement,
   tree: TREE,

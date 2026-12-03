@@ -105,12 +105,12 @@ export default function HeroScene() {
       // ---- clouds drift very slowly
       anims.push(animate(q('.hero-cloud-a'), { x: ['-4%', '6%'], duration: 70000, ease: 'inOutSine', loop: true, alternate: true }));
 
-      // ---- dragon: right → left across the sky on a wavy path
+      // ---- dragon: left → right (the art faces right) on a gently wavy line
       if (!mobile) {
         const dragon = q('.hero-dragon');
-        anims.push(animate(dragon, { x: ['930%', '-120%'], duration: 70000, ease: 'linear', loop: true }));
+        anims.push(animate(dragon, { x: ['-110%', '520%'], duration: 70000, ease: 'linear', loop: true }));
         anims.push(animate(q('.hero-dragon-bob'), {
-          y: ['-22%', '26%'], rotate: [-4, 5], duration: 6800, ease: 'inOutSine', loop: true, alternate: true,
+          y: ['-30%', '30%'], rotate: [-1.5, 1.5], duration: 6800, ease: 'inOutSine', loop: true, alternate: true,
         }));
       }
 

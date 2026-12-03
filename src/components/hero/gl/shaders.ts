@@ -76,7 +76,7 @@ uniform float uNight;           // 0 day … 1 night
 uniform sampler2D uNightTex; uniform float uNightMix; // painted night sky (optional)
 uniform float uMoon;            // mode 7: 0 sun, 1 moon
 uniform float uFlip;            // mirror the texture horizontally (dragon heading)
-uniform vec4 uWave;             // dragon body wave: amp (frame px), cycles along body, speed, head u
+uniform vec4 uWave;             // dragon body wave: amp (frame px), cycles along body, speed, head u (texture space)
 uniform vec3 uTouchGlow;        // colour of the night trail in touched grass
 ${NOISE}
 ${WIND}
@@ -128,7 +128,7 @@ void main(){
   if (uFlip > .5) uv.x = 1. - uv.x;
   if (uMode == 8) { // dragon: a small wave runs from the head down to the tail
     float fromHead = abs(uv.x - uWave.w);
-    float wgt = smoothstep(.08, .55, fromHead);
+    float wgt = smoothstep(.06, .7, fromHead); // head ~rigid, grows toward the tail
     dpx.y += sin(fromHead * uWave.y * 6.2832 - uTime * uWave.z) * uWave.x * wgt;
   } else if (uMode == 4) { // painted grass: only a low-frequency, clamped lean (blades carry the big motion)
     float hw = pow(clamp(1. - uv.y, 0., 1.), 1.6);

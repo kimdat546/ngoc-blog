@@ -571,10 +571,11 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
 
     // ---- dragon: spawn off one side, cross on a near-straight line
     if (!dragon && clock >= nextDragon) {
-      const dir = forceDragon === 'l' ? -1 : forceDragon === 'r' ? 1 : Math.random() < 0.5 ? -1 : 1; // −1 = right→left (art faces left)
-      const ys = portrait ? [200, 520] : [230, 560];
+      const dir = forceDragon === 'l' ? -1 : forceDragon === 'r' ? 1 : Math.random() < 0.5 ? -1 : 1; // −1 = right→left (art faces right → flipped)
+      const ys = portrait ? [180, 440] : [170, 430]; // blue band above the cloud banks
       const y0 = rand(ys[0], ys[1]);
-      const a = visR + 260, b = visL - 300;
+      const half = L.dragon.w / 2 + 80;
+      const a = visR + half, b = visL - half;
       const [x0, x1] = dir < 0 ? [a, b] : [b, a];
       dragon = { t0: clock, dur: clamp(Math.abs(x1 - x0) / 140, 10, 18), x0, x1, y0, y1: y0 + rand(-70, 70), dir, ph: rand(0, 10) };
       nextDragon = clock + rand(25, 35);
@@ -718,8 +719,8 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
         const vy = (dragon.y1 - dragon.y0) / (dragon.x1 - dragon.x0) + Math.cos(clock * 0.55 + dragon.ph) * 0.004;
         const r = rectOf(L.dragon);
         const rot = clamp(Math.atan(vy) * 0.6, -0.12, 0.12);
-        draws.push({ tex: 'dragon', rect: [x - r[2] / 2, y - r[3] / 2, r[2], r[3]], depth: 0.1, mode: MODE.dragon, far: 0.85, glowK: 0.8,
-          pivot: [0.5, 0.5], xf: [0, 0, rot, 1], flip: dragon.dir > 0, margin: 16 });
+        draws.push({ tex: 'dragon', rect: [x - r[2] / 2, y - r[3] / 2, r[2], r[3]], depth: 0.1, mode: MODE.dragon, far: 0.55, glowK: 0.6,
+          pivot: [0.5, 0.5], xf: [0, 0, rot, 1], flip: dragon.dir < 0, margin: 20 });
       }
     }
     draws.push(
@@ -815,7 +816,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       gl.uniform1f(u('uAlpha'), d.alpha ?? 1);
       gl.uniform1f(u('uMoon'), d.moon ? 1 : 0);
       gl.uniform1f(u('uFlip'), d.flip ? 1 : 0);
-      gl.uniform4f(u('uWave'), 7, 1.5, 4.5, 0.12);
+      gl.uniform4f(u('uWave'), 9, 1.4, 4.2, 0.96); // head at the right end of the art
       const nt = texs['sky-night'];
       gl.activeTexture(gl.TEXTURE2);
       gl.bindTexture(gl.TEXTURE_2D, (nt ?? tx).t);
