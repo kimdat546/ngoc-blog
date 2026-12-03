@@ -11,7 +11,7 @@ import { SpringGrid } from './spring';
 import { grade, vnHour, Grade, SUN, MOON } from './daycycle';
 import { noise1, wobble, rand } from './noise';
 import * as S from './shaders';
-import { PAPER_RGB, depthN, edgeD } from '../paperEdge';
+import { PAPER_RGB, depthPx, EDGE_BAND } from '../paperEdge';
 
 export interface HeroGLHandle { dispose(): void }
 export interface HeroGLOptions {
@@ -299,12 +299,10 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     canvas.height = Math.round(H * pr);
   };
   const buildHang = () => {
-    const D = edgeD(window.innerWidth);
-    const n = mobile ? 26 : 64;
+    const n = mobile ? 12 : 30;
     const out: number[] = [];
     for (let i = 0; i < n; i++) {
-      const u = Math.random();
-      const x = u * W, y = H - D * depthN(u) - rand(2, 7); // root just inside the gouache
+      const x = Math.random() * W, y = H - depthPx(x) - rand(2, 6); // root just inside the gouache
       const side = Math.random() < 0.5 ? -1 : 1;
       const flower = Math.random() < 0.22;
       out.push((x - st.l) / st.s, (y - st.t) / st.s, rand(12, 28) / st.s, rand(3, 5.5) / st.s,
@@ -838,11 +836,9 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       let rect = d.rect;
       if (d.screen) gl.uniform2f(u('uOff'), 0, 0);
       if (d.mode === MODE.paper) {
-        const D = edgeD(window.innerWidth);
-        const band = D * 1.7 + 4;
+        const band = EDGE_BAND;
         rect = [(0 - st.l) / st.s, (H - band - st.t) / st.s, W / st.s, (band + 2) / st.s];
         gl.uniform3fv(u('uPaper'), PAPER_RGB);
-        gl.uniform1f(u('uEdgeD'), D);
       }
       if (d.mode === MODE.sun) {
         // a square around the sun, in frame px (sun is placed in CSS px)

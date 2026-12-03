@@ -81,7 +81,7 @@ uniform float uFlip;            // mirror the texture horizontally (dragon headi
 uniform vec4 uWave;             // dragon body wave: amp (frame px), cycles along body, speed, head u (texture space)
 uniform vec3 uTouchGlow;        // colour of the night trail in touched grass
 uniform vec3 uMoonRim;          // xy: screen direction toward the moon, z: rim strength (night × moon up)
-uniform vec3 uPaper; uniform float uEdgeD; uniform vec2 uRes; // paper colour, edge depth unit, canvas size (css px)
+uniform vec3 uPaper; uniform vec2 uRes; // paper colour, canvas size (css px)
 uniform float uStarTop;         // css y of the header bottom (stars fade in below it)
 uniform float uOutline;         // dragon: soft dark contour so it reads over white clouds
 ${NOISE}
@@ -108,28 +108,27 @@ void main(){
   vec2 dpx = vec2(0); // displacement in frame px (content moves by +dpx)
   float press = 0.;
 
-  if (uMode == 9) { // cream paper below a wavy gouache edge (screen space, not time-graded)
-    float u = vCss.x / uRes.x;
+  if (uMode == 9) { // cream paper below a big soft gouache wave (screen space, paper never graded)
     float yUp = uRes.y - vCss.y; // css px above the hero bottom
-    float dn = depthN(u);
-    float fuzz = (vnoise(vec2(vCss.x*.35, 1.)) - .5)*1.1 + (vnoise(vec2(vCss.x*.07, 5.)) - .5)*1.6;
-    float edge = uEdgeD * dn + fuzz;
-    float a = 1. - smoothstep(edge - .75, edge + .75, yUp);
-    // dry-brush streaks: paper showing through just above the edge
-    for (int k = 0; k < 3; k++) {
-      float fk = float(k);
-      float lift = fk == 0. ? .09 : fk == 1. ? .16 : .24;
-      float th = fk == 0. ? .9 : fk == 1. ? .65 : .5;
-      float ly = uEdgeD * (dn + lift + .02*sin(u*47. + fk*3.)) + (vnoise(vec2(vCss.x*.2, fk*9.)) - .5)*.8;
-      float line = 1. - smoothstep(th, th + .8, abs(yUp - ly));
-      float broken = smoothstep(.42, .6, vnoise(vec2(vCss.x*.011 + fk*17., fk*3.)));
-      a = max(a, line * broken * (.85 - fk*.15));
-    }
+    float edge = depthPx(vCss.x) + (vnoise(vec2(vCss.x*.012, 1.)) - .5)*3.;
+    float a = 1. - smoothstep(edge - .6, edge + .6, yUp);
     if (a < .003) discard;
     float g = hash12(floor(vCss * 1.5)) - .5;
     float fib = vnoise(vCss * vec2(.06, .2)) - .5;
-    vec3 paper = uPaper * (1. + g*.035 + fib*.03);
-    o = vec4(paper * a, a);
+    vec3 col = uPaper * (1. + g*.035 + fib*.03);
+    // dry-brush strokes in grass colour lying on the paper just under the edge
+    vec3 ink = grade(vec3(.42,.56,.27), 1., vCss);
+    for (int k = 0; k < 3; k++) {
+      float fk = float(k);
+      float drop = fk == 0. ? 4. : fk == 1. ? 7.5 : 10.;
+      float th = fk == 0. ? .8 : fk == 1. ? .55 : .4;
+      float ly = edge - drop - .8*sin(vCss.x/37. + fk*3.);
+      float line = 1. - smoothstep(th, th + .7, abs(yUp - ly));
+      float broken = smoothstep(.55, .68, vnoise(vec2(vCss.x*.006 + fk*17., fk*3.)));
+      float dry = .55 + .45*smoothstep(.3, .7, vnoise(vec2(vCss.x*.4, fk*5. + yUp*.6)));
+      col = mix(col, ink, line * broken * dry * (.6 - fk*.12));
+    }
+    o = vec4(col * a, a);
     return;
   }
 

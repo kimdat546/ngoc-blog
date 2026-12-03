@@ -1,58 +1,58 @@
 /**
  * Bottom edge of the hero: gouache stopping on cream paper. One shared shape
- * so the WebGL pass and the DOM/SVG fallback draw the same wavy line.
+ * so the WebGL pass and the DOM/SVG fallback draw the same line.
  *
- *   depth(u) = D · depthN(u)   (u = x / width, depth measured up from the hero bottom)
- *   D = clamp(22px, 3vw, 40px), the SVG box is EDGE_BOX × D tall.
+ * Big soft waves in CSS px (wavelengths ~265–640 px, ±~18 px, never regular):
+ *   depth(x) = depthPx(x) px measured up from the hero bottom.
  */
 export const PAPER = '#ECE8DE';
 export const PAPER_RGB: [number, number, number] = [0xec / 255, 0xe8 / 255, 0xde / 255];
-export const EDGE_BOX = 1.35;
-/** [amplitude, cycles across the width, phase] — not multiples, so it never looks regular. */
+/** Height of the band that holds the edge (css px). */
+export const EDGE_BAND = 56;
+/** SVG viewBox width (css px); wider screens just scale up. */
+export const EDGE_SPAN = 3000;
+/** [amplitude px, wavelength px, phase] */
 export const EDGE_TERMS: [number, number, number][] = [
-  [0.22, 1.3, 0.7],
-  [0.12, 3.7, 2.1],
-  [0.05, 11.3, 0.3],
-  [0.025, 37.1, 1.9],
+  [8, 390, 0.7],
+  [5, 265, 2.1],
+  [5, 640, 0.3],
 ];
-export const EDGE_BASE = 0.62;
+export const EDGE_BASE = 26;
 
-export function depthN(u: number) {
+export function depthPx(x: number) {
   let d = EDGE_BASE;
-  for (const [a, f, p] of EDGE_TERMS) d += a * Math.sin(2 * Math.PI * f * u + p);
+  for (const [a, l, p] of EDGE_TERMS) d += a * Math.sin((2 * Math.PI * x) / l + p);
   return d;
 }
-export const edgeD = (width: number) => Math.min(40, Math.max(22, width * 0.03));
 
-/** SVG path (viewBox 0 0 1000 100, preserveAspectRatio none) for the paper below the edge. */
-export function paperPath(samples = 240) {
+/** SVG path (viewBox 0 0 EDGE_SPAN EDGE_BAND) for the paper below the edge. */
+export function paperPath() {
   const pts: string[] = [];
-  for (let i = 0; i <= samples; i++) {
-    const u = i / samples;
-    pts.push(`${(u * 1000).toFixed(1)},${((1 - depthN(u) / EDGE_BOX) * 100).toFixed(2)}`);
-  }
-  return `M0,100 L${pts.join(' L')} L1000,100 Z`;
+  for (let x = 0; x <= EDGE_SPAN; x += 10) pts.push(`${x},${(EDGE_BAND - depthPx(x)).toFixed(2)}`);
+  return `M0,${EDGE_BAND} L${pts.join(' L')} L${EDGE_SPAN},${EDGE_BAND} Z`;
 }
 
-/** Thin broken dry-brush streaks just above the edge (paper showing through). */
+/** Thin broken dry-brush strokes in grass colour, lying on the paper just under the edge. */
+export const STREAKS = [
+  { drop: 4, w: 1.6, dash: '70 140 30 220', off: 0 },
+  { drop: 7.5, w: 1.1, dash: '40 260 90 180', off: 120 },
+  { drop: 10, w: 0.8, dash: '25 330 55 240', off: 260 },
+];
 export function streakPaths() {
-  const out: { d: string; dash: string; w: number }[] = [];
-  [0.09, 0.16, 0.24].forEach((lift, k) => {
+  return STREAKS.map((s, k) => {
     const pts: string[] = [];
-    for (let i = 0; i <= 120; i++) {
-      const u = i / 120;
-      const y = (1 - (depthN(u) + lift + 0.02 * Math.sin(u * 47 + k * 3)) / EDGE_BOX) * 100;
-      pts.push(`${(u * 1000).toFixed(1)},${y.toFixed(2)}`);
+    for (let x = 0; x <= EDGE_SPAN; x += 10) {
+      const y = EDGE_BAND - depthPx(x) + s.drop + 0.8 * Math.sin(x / 37 + k * 3);
+      pts.push(`${x},${y.toFixed(2)}`);
     }
-    out.push({ d: `M${pts.join(' L')}`, dash: ['60 35 20 50', '30 70 45 25', '18 60 30 90'][k], w: [1.4, 1, 0.8][k] });
+    return { d: `M${pts.join(' L')}`, dash: s.dash, w: s.w, off: s.off };
   });
-  return out;
 }
 
-/** GLSL for the same depthN(u). */
+/** GLSL for the same depthPx(x). */
 export const EDGE_GLSL = `
-float depthN(float u){
+float depthPx(float x){
   float d = ${EDGE_BASE.toFixed(4)};
-${EDGE_TERMS.map(([a, f, p]) => `  d += ${a.toFixed(4)} * sin(6.28318 * ${f.toFixed(4)} * u + ${p.toFixed(4)});`).join('\n')}
+${EDGE_TERMS.map(([a, l, p]) => `  d += ${a.toFixed(4)} * sin(6.28318 * x / ${l.toFixed(4)} + ${p.toFixed(4)});`).join('\n')}
   return d;
 }`;

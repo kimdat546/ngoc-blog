@@ -1,7 +1,7 @@
 'use client';
 
 import HeroScene from './hero/HeroScene';
-import { paperPath, streakPaths } from './hero/paperEdge';
+import { paperPath, streakPaths, EDGE_SPAN, EDGE_BAND } from './hero/paperEdge';
 
 // Static, computed once at module load (same shape as the WebGL edge).
 const PAPER_D = paperPath();
@@ -23,12 +23,12 @@ export default function Hero() {
       <HeroScene />
 
       {/* Paper edge (DOM fallback; hidden once the WebGL canvas draws its own) */}
-      <svg className="hero-paper-edge" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-        {STREAKS.map((st, i) => (
-          <path key={i} d={st.d} fill="none" stroke="#ECE8DE" strokeWidth={st.w} strokeDasharray={st.dash}
-            vectorEffect="non-scaling-stroke" strokeLinecap="round" opacity={0.85 - i * 0.15} />
-        ))}
+      <svg className="hero-paper-edge" viewBox={`0 0 ${EDGE_SPAN} ${EDGE_BAND}`} preserveAspectRatio="xMinYMax slice" aria-hidden="true">
         <path d={PAPER_D} fill="#ECE8DE" />
+        {STREAKS.map((st, i) => (
+          <path key={i} d={st.d} fill="none" stroke="#6b8f45" strokeWidth={st.w} strokeDasharray={st.dash}
+            strokeDashoffset={st.off} strokeLinecap="round" opacity={0.6 - i * 0.12} />
+        ))}
       </svg>
 
       {/* Main Content */}
