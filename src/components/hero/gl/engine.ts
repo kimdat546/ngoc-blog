@@ -24,6 +24,8 @@ export interface HeroGLOptions {
 type V3 = [number, number, number];
 type Mode = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 const MODE = { plain: 0, sky: 1, hills: 2, tree: 3, grass: 4, girl: 5, char: 6, sun: 7, dragon: 8} as const;
+import { spiritPose, SPIRIT_SPAN_LANDSCAPE, SPIRIT_SPAN_PORTRAIT, type SpiritPose } from './walker';
+
 const DEG = Math.PI / 180;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -426,6 +428,8 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   // ---------- loop state
   let raf = 0, running = false, last = 0, shown = false;
   let due = 0, cap = 60, slowFor = 0, lowPower = false, idle = false;
+  let spirit: SpiritPose = spiritPose(0, SPIRIT_SPAN_LANDSCAPE);
+  const spiritFoot = [0, 0, 0];
   const IDLE_MS = 8000;
   const frameTimes: number[] = [];
   let qualityCooldown = 0, goodFor = 0, lastNight = -1;
@@ -453,7 +457,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     raf = requestAnimationFrame(step);
     // ---- frame cap on an accumulated schedule (144 Hz → 60 averages out, no drift);
     // motion still uses the real dt so speed is unchanged.
-    idle = !dragging && !dragon && grid.settled && introT >= INTRO && now - lastInput > IDLE_MS;
+    idle = !dragging && !dragon && (grid.settled || now - lastInput > IDLE_MS + 2000) && introT >= INTRO && now - lastInput > IDLE_MS;
     const want = lowPower || idle ? 30 : 60;
     if (want !== cap) { cap = want; frameTimes.length = 0; if (cap === 60) due = now; }
     const interval = 1000 / cap;
@@ -527,6 +531,16 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       }
     }
 
+    // ---- the spirit's stroll (walker.ts): pose for this frame + grass parting at its feet
+    spirit = spiritPose(clock, portrait ? SPIRIT_SPAN_PORTRAIT : SPIRIT_SPAN_LANDSCAPE);
+    {
+      const sp = portrait ? L.spiritPortrait : L.spirit;
+      const sw = sp.w * spirit.scale;
+      spiritFoot[0] = st.l + (sp.x + sp.w / 2 + spirit.dx) * st.s;
+      spiritFoot[1] = st.t + (sp.y + sp.w * aspect('spirit') + spirit.dy + spirit.stepLift * 7) * st.s;
+      spiritFoot[2] = sw * st.s;
+    }
+
     // ---- brush grid
     const gy0 = clamp(st.t + 1000 * st.s + off(0.95)[1], 0, H - 40);
     const gRect = [0, gy0, W, H - gy0 + 4];
@@ -551,6 +565,10 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     } else {
       ptr.px = ptr.py = -1e4;
       ptr.vx *= 0.8; ptr.vy *= 0.8;
+    }
+    if (spirit.moving && spiritFoot[1] > gy0) {
+      // small soft stamp under its feet, a little sweep in the walking direction
+      grid.brush(spiritFoot[0] / cellW, (spiritFoot[1] - gy0) / cellH, spirit.dir * 0.35, 0.06, Math.max(1.2, (spiritFoot[2] * 0.9) / cellW));
     }
     if (grid.step(dt, cellH / cellW)) {
       let mx = 0;
@@ -684,6 +702,16 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       flyData[o] = x; flyData[o + 1] = y; flyData[o + 2] = 0; flyData[o + 3] = f.s;
       flyData[o + 4] = pulse * clamp((g.night - 0.3) / 0.5, 0, 1);
     });
+    // the spirit carries a faint light at night: the last firefly sits at its chest, larger and steady
+    {
+      const o = (NF - 1) * 5;
+      const sp = portrait ? L.spiritPortrait : L.spirit; // frame px, like the fireflies
+      const h = sp.w * aspect('spirit') * spirit.scale;
+      flyData[o] = sp.x + sp.w / 2 + spirit.dx;
+      flyData[o + 1] = sp.y + sp.w * aspect('spirit') + spirit.dy - h * 0.55;
+      flyData[o + 3] = 26 + Math.sin(clock * 0.8) * 2;
+      flyData[o + 4] = 0.7 * clamp((g.night - 0.3) / 0.5, 0, 1);
+    }
 
     // headline contrast: a darker shade behind the copy at night (CSS var)
     const nv = Math.round(g.night * 50) / 50;
@@ -741,7 +769,10 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     const p = P();
     const look = (cx: number) => (ptr.has ? clamp((ptr.x - (st.l + cx * st.s)) / (W * 0.5), -1, 1) : 0);
     const lookY = (cy: number) => (ptr.has ? clamp((ptr.y - (st.t + cy * st.s)) / (H * 0.5), -1, 1) : 0);
-    const catR = rectOf(L.cat), pupR = rectOf(p.pup), spR = rectOf(p.spirit);
+    const catR = rectOf(L.cat), pupR = rectOf(p.pup);
+    const sp0 = rectOf(p.spirit);
+    const spR: [number, number, number, number] = [
+      sp0[0] + spirit.dx + (sp0[2] * (1 - spirit.scale)) / 2, sp0[1] + spirit.dy + sp0[3] * (1 - spirit.scale), sp0[2] * spirit.scale, sp0[3] * spirit.scale];
     const w0 = windCPU(spR[0], spR[1]);
     const pupBob = wobble(clock * 0.45, 1) * 16;
     const draws: (Draw | 'petals' | 'blades' | 'flies')[] = [
@@ -776,7 +807,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       { tex: 'girl', rect: rectOf(p.girl), depth: 0.7, mode: MODE.girl, far: 0.3, glowK: 0.3, boil: true, margin: 8 },
       { tex: 'grass', rect: rectOf(L.grass), depth: 0.95, mode: MODE.grass, far: 0.25, glowK: 0.3, margin: 40 },
       { tex: 'spirit', rect: spR, depth: 0.95, mode: MODE.char, far: 0.3, glowK: 0.3, boil: true, pivot: [0.5, 1],
-        xf: [0, 0, (look(spR[0] + spR[2] / 2) * 8 - w0 * 2 + wobble(clock * 0.4, 7) * 1.5) * DEG, 1] },
+        xf: [0, 0, (spirit.rot + (spirit.moving ? 0 : look(spR[0] + spR[2] / 2) * 8) - w0 * 2 + wobble(clock * 0.4, 7) * 1.5) * DEG, 1], flip: spirit.flip },
       { tex: 'grass', rect: [L.grass.x, L.grass.y - 34, L.grass.w, L.grass.w * aspect('grass')], depth: 0.95, mode: MODE.grass, far: 0.25, glowK: 0.3, margin: 40,
         mask: [spR[0] + spR[2] / 2, spR[1] + spR[3] * 0.95, spR[2] * 1.1, spR[3] * 0.42] },
       'blades',
