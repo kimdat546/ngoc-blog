@@ -66,7 +66,7 @@ export default function ArtTile({
       <p className="note mt-2 flex flex-wrap items-center gap-x-2 text-[1.02rem]">
         {post.category && (
           <Link href={post.categorySlug ? `/category/${post.categorySlug}` : "/posts"} className="inline-flex items-center gap-1.5 hover:underline cat-ink" style={{ ["--ink" as string]: sw.ink }}>
-            <span className="swatch-dot" style={{ backgroundImage: swatchBg(sw.paint, 3) }} aria-hidden="true" />
+            <span className="swatch-dot" style={swatchBg(sw.paint, 3)} aria-hidden="true" />
             {post.category}
           </Link>
         )}

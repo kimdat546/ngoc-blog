@@ -10,7 +10,7 @@ export default function NotFound() {
     <div className="min-h-screen">
       <main className="container mx-auto px-5 pb-10 pt-32 sm:px-8 sm:pt-40">
         <div className="relative mx-auto max-w-xl text-center">
-          <span className="swatch pointer-events-none absolute left-1/2 top-[-1.5rem] h-40 w-72 -translate-x-1/2 opacity-50" style={{ backgroundImage: swatchBg("#a98ad8", 17) }} aria-hidden="true" />
+          <span className="swatch pointer-events-none absolute left-1/2 top-[-1.5rem] h-40 w-72 -translate-x-1/2 opacity-50" style={swatchBg("#a98ad8", 17)} aria-hidden="true" />
           <p className="display relative text-[5.5rem] leading-none text-page-accent">404</p>
           <h1 className="display relative mt-6 text-[2.3rem] leading-tight">Trang này đi lạc trong rừng rồi :(</h1>
           <p className="mt-4 text-lg leading-relaxed text-page">

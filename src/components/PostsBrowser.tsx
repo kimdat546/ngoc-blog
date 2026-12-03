@@ -78,7 +78,7 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
                   className={`note cat-ink inline-flex items-center gap-2 rounded-full px-3 py-1 text-[1.05rem] transition-colors duration-500 ${active ? "bg-[#fffaf0]/70 shadow-[inset_0_0_0_1.5px_currentColor]" : "hover:bg-[#fffaf0]/40"}`}
                   style={{ ["--ink" as string]: sw.ink }}
                 >
-                  <span className="swatch-dot" style={{ backgroundImage: swatchBg(sw.paint, i + 3) }} aria-hidden="true" />
+                  <span className="swatch-dot" style={swatchBg(sw.paint, i + 3)} aria-hidden="true" />
                   {c.name}
                 </button>
               </li>

@@ -55,7 +55,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         <header className="relative mt-10 pb-4">
           <span
             className="swatch pointer-events-none absolute -left-6 -top-8 h-44 w-[min(30rem,92vw)] opacity-60 sm:-left-10 sm:h-52"
-            style={{ backgroundImage: swatchBg(sw.paint, 31) }}
+            style={swatchBg(sw.paint, 31)}
             aria-hidden="true"
           />
           <div className="relative">
@@ -75,7 +75,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
                   return (
                     <li key={c.id}>
                       <Link href={`/category/${c.slug}`} className="note inline-flex items-center gap-2 text-xl hover:underline cat-ink" style={{ ["--ink" as string]: t.ink }}>
-                        <span className="swatch-dot" style={{ backgroundImage: swatchBg(t.paint, i + 7) }} aria-hidden="true" />
+                        <span className="swatch-dot" style={swatchBg(t.paint, i + 7)} aria-hidden="true" />
                         {c.name}
                       </Link>
                     </li>

@@ -41,7 +41,7 @@ export default function LatestPosts({ posts, categories }: { posts: PostSummary[
                 return (
                   <li key={c.id}>
                     <Link href={`/category/${c.slug}`} className="group block">
-                      <span className="swatch block h-10 w-20 transition-transform duration-700 group-hover:-rotate-3" style={{ backgroundImage: swatchBg(sw.paint, i + 2) }} aria-hidden="true" />
+                      <span className="swatch block h-10 w-20 transition-transform duration-700 group-hover:-rotate-3" style={swatchBg(sw.paint, i + 2)} aria-hidden="true" />
                       <span className="note mt-1 block text-[1.02rem] cat-ink" style={{ ["--ink" as string]: sw.ink }}>{c.name}</span>
                     </Link>
                   </li>
@@ -67,7 +67,6 @@ export default function LatestPosts({ posts, categories }: { posts: PostSummary[
                     size={s.size}
                     excerpt={s.ex}
                     seed={i * 3 + 1}
-                    priority={i === 0}
                     className={`${s.cls} max-md:w-[88%] ${i % 2 ? "max-md:ml-auto" : ""}`}
                   />
                 );

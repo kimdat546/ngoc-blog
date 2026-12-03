@@ -381,8 +381,9 @@ html[data-tod='night'] body::after {
   stroke-linejoin: round;
 }
 .signature {
-  font-family: 'Dancing Script', var(--font-hand);
-  font-size: 1.6rem;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: 1.7rem;
   font-weight: 500;
   color: var(--sign-ink);
   line-height: 1.2;
@@ -465,6 +466,16 @@ html[data-tod='night'] body::after {
   overflow: hidden;
   background: #b9c6bd;
   isolation: isolate;
+}
+.strip[data-near] {
+  mask-image: var(--strip-mask);
+  mask-size: var(--strip-mask-size);
+  mask-position: var(--strip-mask-pos);
+  mask-repeat: var(--strip-mask-rep);
+  -webkit-mask-image: var(--strip-mask);
+  -webkit-mask-size: var(--strip-mask-size);
+  -webkit-mask-position: var(--strip-mask-pos);
+  -webkit-mask-repeat: var(--strip-mask-rep);
 }
 .strip-sky-band { height: clamp(190px, 22vw, 320px); }
 .strip-layer {

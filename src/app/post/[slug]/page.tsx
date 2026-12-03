@@ -135,7 +135,7 @@ export default async function PostPage({
           <header className="mt-10">
             {post.category && (
               <Link href={post.categorySlug ? `/category/${post.categorySlug}` : "/posts"} className="note inline-flex items-center gap-2 text-lg hover:underline cat-ink" style={{ ["--ink" as string]: sw.ink }}>
-                <span className="swatch-dot" style={{ backgroundImage: swatchBg(sw.paint, 5) }} aria-hidden="true" />
+                <span className="swatch-dot" style={swatchBg(sw.paint, 5)} aria-hidden="true" />
                 {post.category}
               </Link>
             )}

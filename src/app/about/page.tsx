@@ -97,7 +97,7 @@ export default function AboutPage() {
             <ul className="mt-12 grid gap-x-12 gap-y-10 sm:grid-cols-2 lg:grid-cols-3">
               {LOVES.map((l, i) => (
                 <li key={l.title} className="grid grid-cols-[4.5rem_1fr] items-start gap-4">
-                  <span className="swatch mt-1 block h-12 w-[4.5rem]" style={{ backgroundImage: swatchBg(l.paint, 40 + i) }} aria-hidden="true" />
+                  <span className="swatch mt-1 block h-12 w-[4.5rem]" style={swatchBg(l.paint, 40 + i)} aria-hidden="true" />
                   <div>
                     <h3 className="display text-[1.45rem] leading-tight">{l.title}</h3>
                     <p className="mt-1 leading-relaxed text-page-muted">{l.text}</p>

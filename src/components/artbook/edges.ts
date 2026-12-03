@@ -9,7 +9,12 @@ import type { CSSProperties } from "react";
  *  - washRim(): the darker pooled pigment along that edge (overlay, same shape).
  */
 
-const enc = (svg: string) => `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+// The SVGs are served as static files from /art/<name>.svg (src/app/art/[file]/route.ts,
+// prerendered at build) so they're cached once instead of inlined into every page.
+const art = (name: string) => `url("/art/${name}.svg")`;
+export const WASH_SEEDS = 8;
+export const SWATCH_SEEDS = 8;
+export const EDGE_SEEDS = [5, 9, 13];
 
 /* ---------- strip edges ---------- */
 export const STRIP_SPAN = 2400;
@@ -32,12 +37,12 @@ function waves(seed: number) {
 }
 
 /** One edge band; white = paint. The paint lies below the ragged line (top edge). */
-function edgeBand(seed: number, flip: boolean) {
+export function edgeBandSvg(seed: number, flip: boolean) {
   const H = STRIP_BAND;
   const depth = waves(seed);
   const line = (lift: number) => {
     const pts: string[] = [];
-    for (let x = 0; x <= STRIP_SPAN; x += 4) pts.push(`${x},${(H - depth(x) - lift).toFixed(1)}`);
+    for (let x = 0; x <= STRIP_SPAN; x += 10) pts.push(`${x},${Math.round(H - depth(x) - lift)}`);
     return `M0,${H} L${pts.join(" L")} L${STRIP_SPAN},${H} Z`;
   };
   // dry brush: paint thinning out above the edge, broken by streaky noise
@@ -55,7 +60,7 @@ function edgeBand(seed: number, flip: boolean) {
     `<feComponentTransfer in='m'><feFuncA type='linear' slope='3' intercept='-1'/></feComponentTransfer></filter>` +
     `<g ${flip ? `transform='translate(0 ${H}) scale(1 -1)'` : ""}>` +
     `<g filter='url(#d)'>${feather}</g><path d='${line(0)}' fill='white' filter='url(#r)'/></g>`;
-  return enc(`<svg xmlns='http://www.w3.org/2000/svg' width='${STRIP_SPAN}' height='${H}'>${body}</svg>`);
+  return `<svg xmlns='http://www.w3.org/2000/svg' width='${STRIP_SPAN}' height='${H}'>${body}</svg>`;
 }
 
 const stripCache = new Map<number, CSSProperties>();
@@ -63,23 +68,21 @@ const stripCache = new Map<number, CSSProperties>();
 export function stripMaskStyle(seed = 3): CSSProperties {
   const hit = stripCache.get(seed);
   if (hit) return hit;
-  const top = edgeBand(seed, false);
-  const bottom = edgeBand(seed + 11, true);
+  const top = art(`edge-${seed}-top`);
+  const bottom = art(`edge-${seed}-bottom`);
   const B = STRIP_BAND;
   const image = `${top}, linear-gradient(#000 0 0), ${bottom}`;
   const size = `${STRIP_SPAN}px ${B}px, 100% calc(100% - ${2 * B - 2}px), ${STRIP_SPAN}px ${B}px`;
   const pos = `${(seed * 137) % STRIP_SPAN}px 0, 0 ${B - 1}px, ${(seed * 71) % STRIP_SPAN}px 100%`;
   const rep = "repeat-x, no-repeat, repeat-x";
-  const s: CSSProperties = {
-    maskImage: image,
-    maskSize: size,
-    maskPosition: pos,
-    maskRepeat: rep,
-    WebkitMaskImage: image,
-    WebkitMaskSize: size,
-    WebkitMaskPosition: pos,
-    WebkitMaskRepeat: rep,
-  };
+  // applied by CSS only once the strip is near the viewport ([data-near]), so these
+  // masks don't compete with the hero on first load
+  const s = {
+    ["--strip-mask" as string]: image,
+    ["--strip-mask-size" as string]: size,
+    ["--strip-mask-pos" as string]: pos,
+    ["--strip-mask-rep" as string]: rep,
+  } as CSSProperties;
   stripCache.set(seed, s);
   return s;
 }
@@ -104,36 +107,36 @@ function washShape(shape: Shape, seed: number, inner: string, blur: number) {
   );
 }
 
-const washCache = new Map<string, string>();
-function cached(key: string, make: () => string) {
-  let v = washCache.get(key);
-  if (!v) washCache.set(key, (v = make()));
-  return v;
-}
+export type { Shape };
+export const SHAPES: Shape[] = ["wide", "tall", "square"];
+const wseed = (seed: number) => (((seed - 1) % WASH_SEEDS) + WASH_SEEDS) % WASH_SEEDS + 1;
 
-export function washMask(shape: Shape, seed: number) {
-  return cached(`m${shape}${seed}`, () => enc(washShape(shape, seed, "fill='white'", 1.6)));
+export function washMaskSvg(shape: Shape, seed: number) {
+  return washShape(shape, seed, "fill='white'", 1.6);
 }
+export function washRimSvg(shape: Shape, seed: number) {
+  return washShape(shape, seed, "fill='none' stroke='#7a5a3a' stroke-opacity='0.16' stroke-width='5'", 2.2);
+}
+export const washMask = (shape: Shape, seed: number) => art(`wash-${shape}-${wseed(seed)}`);
+export const washRim = (shape: Shape, seed: number) => art(`rim-${shape}-${wseed(seed)}`);
 
-export function washRim(shape: Shape, seed: number) {
-  return cached(`r${shape}${seed}`, () =>
-    enc(washShape(shape, seed, "fill='none' stroke='#7a5a3a' stroke-opacity='0.16' stroke-width='5'", 2.2))
+/** Shape of a painted colour swatch (white = paint, grainy alpha) for the mask. */
+export function swatchSvg(seed: number) {
+  return (
+    `<svg xmlns='http://www.w3.org/2000/svg' width='160' height='110' viewBox='0 0 160 110'>` +
+    `<filter id='s' x='-10%' y='-10%' width='120%' height='120%'>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.03' numOctaves='3' seed='${seed}' result='n'/>` +
+    `<feDisplacementMap in='SourceGraphic' in2='n' scale='22' xChannelSelector='R' yChannelSelector='G' result='d'/>` +
+    `<feTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='2' seed='${seed + 9}' result='g'/>` +
+    `<feColorMatrix in='g' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.45 1.02' result='ga'/>` +
+    `<feComposite in='d' in2='ga' operator='in'/></filter>` +
+    `<g filter='url(#s)'><path d='M18 30 C 40 14, 110 10, 142 24 C 150 50, 146 78, 132 90 C 96 100, 44 98, 20 86 C 12 66, 12 46, 18 30 Z' fill='white' fill-opacity='0.9'/>` +
+    `<path d='M24 82 C 60 92, 110 94, 134 84' fill='none' stroke='white' stroke-width='5' stroke-opacity='0.55'/></g></svg>`
   );
 }
 
-/** A small painted colour swatch (category chip / palette), as a background image. */
-export function swatchBg(color: string, seed = 1) {
-  return cached(`s${color}${seed}`, () =>
-    enc(
-      `<svg xmlns='http://www.w3.org/2000/svg' width='160' height='110' viewBox='0 0 160 110'>` +
-        `<filter id='s' x='-10%' y='-10%' width='120%' height='120%'>` +
-        `<feTurbulence type='fractalNoise' baseFrequency='0.03' numOctaves='3' seed='${seed}' result='n'/>` +
-        `<feDisplacementMap in='SourceGraphic' in2='n' scale='22' xChannelSelector='R' yChannelSelector='G' result='d'/>` +
-        `<feTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='2' seed='${seed + 9}' result='g'/>` +
-        `<feColorMatrix in='g' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.45 1.02' result='ga'/>` +
-        `<feComposite in='d' in2='ga' operator='in'/></filter>` +
-        `<g filter='url(#s)'><path d='M18 30 C 40 14, 110 10, 142 24 C 150 50, 146 78, 132 90 C 96 100, 44 98, 20 86 C 12 66, 12 46, 18 30 Z' fill='${color}' fill-opacity='0.9'/>` +
-        `<path d='M24 82 C 60 92, 110 94, 134 84' fill='none' stroke='${color}' stroke-width='5' stroke-opacity='0.55'/></g></svg>`
-    )
-  );
+/** A small painted colour swatch: the colour, masked by one of the swatch shapes. */
+export function swatchBg(color: string, seed = 1): CSSProperties {
+  const m = art(`swatch-${(((seed - 1) % SWATCH_SEEDS) + SWATCH_SEEDS) % SWATCH_SEEDS + 1}`);
+  return { backgroundColor: color, maskImage: m, WebkitMaskImage: m, maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" };
 }

@@ -66,7 +66,7 @@ export default function CharacterSheet({ big = false }: { big?: boolean }) {
         <ul className="mx-auto mt-2 grid max-w-md grid-cols-3 justify-items-center gap-y-3 sm:grid-cols-6">
           {SCENE_COLOURS.map((c, i) => (
             <li key={c.name} className="w-[4.6rem] text-center">
-              <span className="swatch mx-auto block h-9 w-14" style={{ backgroundImage: swatchBg(c.paint, 20 + i) }} aria-hidden="true" />
+              <span className="swatch mx-auto block h-9 w-14" style={swatchBg(c.paint, 20 + i)} aria-hidden="true" />
               <span className="note block text-[0.88rem] leading-tight">{c.name}</span>
             </li>
           ))}
