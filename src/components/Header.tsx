@@ -50,7 +50,7 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
 
         <div className="hidden items-center gap-5 lg:flex xl:gap-7">
           <Link href="/" className={linkCls('/')}>Trang chủ</Link>
-          <Link href="/posts" className={linkCls('/posts')}>Blog</Link>
+          <Link href="/posts" className={linkCls('/posts')}>Bài viết</Link>
           {menuCategories.map((cat) =>
             cat.children.length === 0 ? (
               <Link key={cat.id} href={`/category/${cat.slug}`} className={linkCls(`/category/${cat.slug}`)}>
@@ -102,7 +102,7 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
             <p className="pl-6 font-hand text-xl text-wisteria">Mục lục</p>
             <ul className="mt-2 space-y-1 pl-6 text-lg text-ink">
               <li><Link href="/" className="block py-1">Trang chủ</Link></li>
-              <li><Link href="/posts" className="block py-1">Blog — tất cả bài viết</Link></li>
+              <li><Link href="/posts" className="block py-1">Tất cả bài viết</Link></li>
               {menuCategories.map((cat) => (
                 <li key={cat.id}>
                   <Link href={`/category/${cat.slug}`} className="block py-1">{cat.name}</Link>

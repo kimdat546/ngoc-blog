@@ -19,7 +19,7 @@ const LOVES: { doodle: DoodleName; title: string; text: string; tilt: number; ta
   { doodle: "moon", title: "Trăng & sao", text: "Mình mê ánh trăng, thích ngồi đếm sao. Bầu trời đêm là nơi mình thấy lòng nhẹ nhất.", tilt: -1.5, tape: "rgba(150,180,225,0.75)" },
   { doodle: "wisteria", title: "Hoa tử đằng", text: "Loài hoa của tình yêu bền bỉ. Mình tập vẽ nó mãi, rồi một ngày cũng vẽ được ^^", tilt: 1, tape: "rgba(201,184,230,0.8)" },
   { doodle: "flag", title: "Cờ Lungta", text: "Những lá cờ năm màu gửi lời nguyện cầu theo gió. Mình hay nghĩ về chúng mỗi khi gió thổi.", tilt: -0.6, tape: "rgba(238,179,156,0.8)" },
-  { doodle: "cup", title: "Matcha latte", text: "Một ly matcha (hoặc Thiết Quan Âm latte) cho buổi chiều tự hẹn hò với chính mình.", tilt: 1.4, tape: "rgba(170,205,150,0.75)" },
+  { doodle: "cup", title: "Ly matcha", text: "Một ly matcha (hoặc Thiết Quan Âm latte) cho buổi chiều tự hẹn hò với chính mình.", tilt: 1.4, tape: "rgba(170,205,150,0.75)" },
   { doodle: "leaf", title: "Đà Lạt", text: "Thông, sương, gió lạnh. Ước mơ nhỏ: một căn nhà ở đó, trồng tử đằng leo từ từ.", tilt: -1, tape: "rgba(240,210,120,0.75)" },
 ];
 
