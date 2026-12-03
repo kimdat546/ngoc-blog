@@ -320,6 +320,10 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     ptr.last = clock;
     ptr.has = true;
   };
+  // ---------- frame cap: ≤60 fps always; ~30 fps when idle (no input ~8 s, grass
+  // settled, no dragon) or on slow / Low Power machines (frames >20 ms for a while).
+  let lastInput = performance.now();
+  function poke() { lastInput = performance.now(); }
   const sunPos = { x: 0, y: 0, r: 30, vis: 1 };
   const moonPos = { x: 0, y: 0, r: 26, vis: 0 };
   const arcBox = { x0: 0, x1: 1, yTop: 0, yLow: 1 };
@@ -328,6 +332,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     (moonPos.vis > 0.3 && Math.hypot(x - moonPos.x, y - moonPos.y) < moonPos.r * 1.9 && 'moon') || null;
   let dragBody: 'sun' | 'moon' = 'sun';
   const onMove = (e: PointerEvent) => {
+    poke();
     if (e.pointerType === 'touch') return;
     feed(e.clientX, e.clientY);
     mouse.tx = (e.clientX / window.innerWidth) * 2 - 1;
@@ -345,6 +350,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   };
   // Listen on window so the sun can be grabbed even behind the headline.
   const onDown = (e: PointerEvent) => {
+    poke();
     if ((e.target as Element | null)?.closest?.('a, button, input, textarea, select, nav, header')) return;
     const [x, y] = local(e.clientX, e.clientY);
     const body = overBody(x, y);
@@ -365,15 +371,17 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     canvas.style.cursor = 'grab';
   };
   const onTouch = (e: TouchEvent) => {
+    poke();
     const t = e.touches[0];
     if (!t) return;
     if (e.type === 'touchstart') { ptr.px = ptr.py = -1e4; }
     ptr.down = true;
     feed(t.clientX, t.clientY);
   };
-  const onTouchEnd = () => { ptr.down = false; };
+  const onTouchEnd = () => { ptr.down = false; poke(); };
   const hero = scene.parentElement ?? scene;
   window.addEventListener('pointermove', onMove, { passive: true });
+  window.addEventListener('scroll', poke, { passive: true });
   window.addEventListener('pointerdown', onDown);
   window.addEventListener('pointermove', onDragMove, { passive: true });
   window.addEventListener('pointerup', onUp);
@@ -417,9 +425,11 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
 
   // ---------- loop state
   let raf = 0, running = false, last = 0, shown = false;
+  let due = 0, cap = 60, slowFor = 0, lowPower = false, idle = false;
+  const IDLE_MS = 8000;
   const frameTimes: number[] = [];
   let qualityCooldown = 0, goodFor = 0, lastNight = -1;
-  const stats = { fps: 0, ms: 0, quality: 1, pr: 0, w: 0, h: 0, blades: 0, renderer, hour: 0, sun: [0, 0], moon: [0, 0], grid: 0, night: 0 };
+  const stats = { cap: 60, idle: false, dragon: false, settled: true, inputAgo: 0, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, pr: 0, w: 0, h: 0, blades: 0, renderer, hour: 0, sun: [0, 0], moon: [0, 0], grid: 0, night: 0 };
   (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
   let fpsAcc = 0, fpsN = 0;
 
@@ -441,13 +451,23 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
 
   const step = (now: number) => {
     raf = requestAnimationFrame(step);
+    // ---- frame cap on an accumulated schedule (144 Hz → 60 averages out, no drift);
+    // motion still uses the real dt so speed is unchanged.
+    idle = !dragging && !dragon && grid.settled && introT >= INTRO && now - lastInput > IDLE_MS;
+    const want = lowPower || idle ? 30 : 60;
+    if (want !== cap) { cap = want; frameTimes.length = 0; if (cap === 60) due = now; }
+    const interval = 1000 / cap;
+    if (due && now < due - 2) return;
+    due = now - due > interval ? now + interval : due + interval;
     const dtMs = last ? now - last : 16.7;
     last = now;
     const dt = Math.min(0.1, dtMs / 1000);
     clock += dt;
+    stats.cap = cap; stats.idle = idle; stats.lowPower = lowPower;
+    stats.dragon = !!dragon; stats.settled = grid.settled; stats.inputAgo = Math.round((now - lastInput) / 1000);
 
-    // ---- stats + dynamic resolution (median of recent frame times)
-    frameTimes.push(dtMs);
+    // ---- stats + dynamic resolution (median of recent frame times; only at the 60 cap)
+    if (cap === 60) frameTimes.push(dtMs);
     if (frameTimes.length > 30) frameTimes.shift();
     fpsAcc += dtMs; fpsN++;
     if (fpsAcc > 1000) { stats.fps = Math.round((fpsN * 1000) / fpsAcc); fpsAcc = 0; fpsN = 0; }
@@ -455,6 +475,9 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     if (frameTimes.length === 30 && qualityCooldown <= 0) {
       const med = [...frameTimes].sort((a, b) => a - b)[15];
       stats.ms = Math.round(med * 10) / 10;
+      // can't hold 60 even at minimum resolution → stay at 30 (Low Power / weak GPU)
+      slowFor = med > 20 && quality <= 0.5 ? slowFor + dt : 0;
+      if (slowFor > 3 && !lowPower) { lowPower = true; frameTimes.length = 0; }
       if (med > 20 && quality > 0.5) {
         quality = Math.max(0.5, quality * 0.85);
         resizeCanvas();
@@ -855,7 +878,8 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   const setRunning = (on: boolean) => {
     if (on === running || disposed) return;
     running = on;
-    if (on) { last = 0; raf = requestAnimationFrame(step); } else cancelAnimationFrame(raf);
+    stats.paused = !on;
+    if (on) { last = 0; due = 0; raf = requestAnimationFrame(step); } else cancelAnimationFrame(raf);
   };
   let visible = true;
   const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; setRunning(visible && !document.hidden); });
@@ -876,6 +900,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     ro.disconnect();
     document.removeEventListener('visibilitychange', onVis);
     window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('scroll', poke);
     window.removeEventListener('pointerdown', onDown);
     window.removeEventListener('pointermove', onDragMove);
     window.removeEventListener('pointerup', onUp);
