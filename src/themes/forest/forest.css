@@ -731,3 +731,18 @@ html[data-tod='night'] .strip { background: #1d3833; }
 body.forest .hero-paper-edge .paper { background-color: #d3d3bc; }
 html[data-tod='night'] body.forest .hero-paper-edge .paper { background-color: #162b25; }
 html[data-tod='night'] .fr-panel .sig-name { color: #3f6a2c; }
+
+/* Hero copy: a soft dark scrim behind the text, night only */
+.hero-night-scrim {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  bottom: -2.5rem;
+  width: min(44rem, 100%);
+  height: calc(100% + 5rem);
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(closest-side, rgba(8, 22, 19, 0.62), rgba(8, 22, 19, 0.36) 60%, transparent);
+  transition: opacity 1.2s;
+}
+html[data-tod='night'] .hero-night-scrim { opacity: 1; }

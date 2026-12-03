@@ -641,10 +641,16 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       if (copy) {
         const rg = document.createRange();
         textR = 0;
-        for (const n of Array.from(copy.querySelectorAll('h1, p'))) { rg.selectNodeContents(n); textR = Math.max(textR, rg.getBoundingClientRect().right - sr.left); }
+        // only text that sits in the open sky (above the branch line) pushes the arc right
+        const skyLow = cy(640);
+        for (const n of Array.from(copy.querySelectorAll('h1, p'))) {
+          rg.selectNodeContents(n);
+          const r = rg.getBoundingClientRect();
+          if (r.top - sr.top < skyLow) textR = Math.max(textR, r.right - sr.left);
+        }
       }
       bx1 = Math.min(1930 - Rf * 1.3, fx(W) - Rf * 2);
-      bx0 = Math.min(fx(textR) + Rf * 2, bx1 - Rf * 4);
+      bx0 = textR > 0 ? Math.min(fx(textR) + Rf * 2, bx1 - Rf * 4) : Math.min(Math.max(fx(0) + Rf * 3, 260), bx1 - Rf * 4);
       byTop = Math.max(fy(headerB) + Rf * 2, 120);
       byLow = 640 - Rf * 1.1;
     } else {

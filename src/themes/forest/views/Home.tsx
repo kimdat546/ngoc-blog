@@ -115,7 +115,10 @@ export function AboutScene() {
             Chào bạn, mình là Ngọc
           </h2>
           <span className="vine-rule mt-2 block w-56" aria-hidden="true" />
-          <p className="text-page mt-6 text-[1.08rem] leading-8">
+          <p className="font-hand mt-6 text-[1.3rem] leading-snug text-page-accent">
+            Nơi mình ghi lại gió, trăng, hoa tử đằng, những chuyến đi và những ngày học cách thương lấy chính mình. Cứ từ từ thôi, rồi sẽ tới mà.
+          </p>
+          <p className="text-page mt-4 text-[1.08rem] leading-8">
             Một cô gái chậm rãi, hơi ngố và hay cười. Mình thích ngắm trăng sao, mê hoa tử đằng, nhớ những lá cờ Lungta bay trong gió, và hay tự
             thưởng cho mình một ly matcha latte. Khu rừng nhỏ này là nơi mình ngồi tâm tình với chính mình, và với bạn nữa.
           </p>
