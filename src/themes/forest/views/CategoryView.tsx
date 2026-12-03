@@ -30,6 +30,7 @@ export default function CategoryView({
             ngăn chuyện · màu {sw.note}
           </p>
           <h1 className="text-page mt-1 text-[2.6rem] font-medium leading-[1.05] tracking-tight sm:text-[3.6rem]">{category.name}</h1>
+          <span className="vine-rule mt-2 block w-60" aria-hidden="true" />
           <p className="text-page-muted mt-3">
             {posts.length} trang tranh
             {children.length > 0 && <> · gồm {children.length} ngăn nhỏ</>}

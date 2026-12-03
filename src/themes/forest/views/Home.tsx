@@ -58,6 +58,7 @@ export function CategoriesScene({ categories, counts }: { categories: Category[]
           <h2 id="cats-title" className="text-page text-[2.3rem] font-medium leading-[1.05] tracking-tight sm:text-5xl">
             Những ngăn chuyện
           </h2>
+          <span className="vine-rule mt-2 block w-56" aria-hidden="true" />
           <p className="text-page-muted mt-5 text-[1.05rem] leading-relaxed">
             Mỗi ngăn chuyện mình pha một màu, nhặt từ chính bức tranh khu rừng: xanh matcha, tím trăng, hồng đào… Như những lá cờ gửi lời theo gió,
             chọn một màu rồi đi chậm thôi nha.
@@ -113,6 +114,7 @@ export function AboutScene() {
           <h2 id="about-title" className="text-page text-[2.3rem] font-medium leading-[1.05] tracking-tight sm:text-5xl">
             Chào bạn, mình là Ngọc
           </h2>
+          <span className="vine-rule mt-2 block w-56" aria-hidden="true" />
           <p className="text-page mt-6 text-[1.08rem] leading-8">
             Một cô gái chậm rãi, hơi ngố và hay cười. Mình thích ngắm trăng sao, mê hoa tử đằng, nhớ những lá cờ Lungta bay trong gió, và hay tự
             thưởng cho mình một ly matcha latte. Khu rừng nhỏ này là nơi mình ngồi tâm tình với chính mình, và với bạn nữa.

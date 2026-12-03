@@ -49,10 +49,7 @@ export default function PostView({ post, related, excerpt }: { post: BlogPost; r
           <div className="fr-reading mx-auto max-w-[40rem] text-ink">
             <div className="mb-8 text-[1.2rem] italic leading-relaxed text-[#4a4652]">{excerpt}</div>
             <PostContent document={post.contentRichText} />
-            <svg className="mx-auto mt-14 block h-4 w-56 text-[#b9a5dc]" viewBox="0 0 220 16" fill="none" aria-hidden="true">
-              <path d="M2 9 C 40 3, 70 14, 108 8 S 180 4, 218 9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              <path d="M104 4 c 3 3, 3 6, 0 9 M110 4 c -3 3, -3 6, 0 9" stroke="#8fae6b" strokeWidth="1.6" strokeLinecap="round" />
-            </svg>
+            <span className="fr-ornament mx-auto mt-14 block" aria-hidden="true" />
             <Signature className="mt-8" />
           </div>
 

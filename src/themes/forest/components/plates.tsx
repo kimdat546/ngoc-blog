@@ -128,6 +128,8 @@ export function Wash({
   return (
     <div className={`pl-plate ${className}`} style={{ ["--c" as string]: color }} data-side={seed % 2 ? "r" : "l"}>
       <span className="pl-paint" aria-hidden="true" style={{ maskImage: m, WebkitMaskImage: m }} />
+      {/* hung among the branches: a wisteria/leaf sprig over the mount's top edge */}
+      <span className="pl-hang" aria-hidden="true" data-k={seed % 3} />
       <div className="pl-shadow">
         <div className="pl-mount" style={{ clipPath: deckle(seed % 5) }}>
           <div className="pl-wash" style={{ aspectRatio: ratio }} data-fit={art ? "contain" : undefined}>
@@ -324,9 +326,7 @@ export function SpreadHead({ kicker, title, id, aside, as: Tag = "h2" }: { kicke
           {title}
         </Tag>
       </div>
-      <svg className="pencil-rule mb-3 hidden min-w-16 flex-1 sm:block" viewBox="0 0 400 6" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 3.4 C 80 2.2, 160 4.4, 240 3 S 360 2.6, 400 3.6" stroke="currentColor" strokeWidth="1" fill="none" vectorEffect="non-scaling-stroke" />
-      </svg>
+      <span className="vine-rule mb-2 hidden min-w-16 flex-1 sm:block" aria-hidden="true" />
       {aside}
     </div>
   );
