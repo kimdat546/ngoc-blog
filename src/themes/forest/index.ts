@@ -7,6 +7,6 @@ export { default as Footer } from "./views/Footer";
 export { LatestPosts, CategoriesScene, AboutScene } from "./views/Home";
 export { default as PostsBrowser } from "./views/PostsBrowser";
 export { default as CategoryView } from "./views/CategoryView";
-export { default as PostView } from "./views/PostView";
 export { default as AboutPage } from "./views/AboutPage";
 export { default as NotFoundView } from "./views/NotFoundView";
+// PostView is imported from "@/themes/forest/views/PostView" directly, so the post body (galleries, lightbox CSS) stays out of other pages.

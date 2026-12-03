@@ -64,7 +64,7 @@ export default function CategoryView({
       ) : (
         <div className="mt-14 grid gap-7 sm:grid-cols-2 lg:grid-cols-3">
           {posts.map((post, i) => (
-            <PostCard key={post.id} post={post} priority={i < 2} />
+            <PostCard key={post.id} post={post} priority={i < 2} headingLevel={2} />
           ))}
         </div>
       )}

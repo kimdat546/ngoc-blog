@@ -42,8 +42,11 @@ export function LatestPosts({ posts }: { posts: PostSummary[] }) {
               <TitleCat width={92} className="-top-[66px] left-10 z-10 sm:left-[22%]" />
               <PostCard post={first} featured />
             </div>
-            {rest.map((p) => (
-              <PostCard key={p.id} post={p} />
+            {rest.map((p, i) => (
+              // two columns on tablets: drop the third so no card sits alone
+              <div key={p.id} className={i === 2 ? "sm:max-lg:hidden" : ""}>
+                <PostCard post={p} />
+              </div>
             ))}
           </div>
         )}
@@ -76,7 +79,7 @@ export function CategoriesScene({ categories, counts }: { categories: Category[]
                 <li key={c.id}>
                   <Link href={`/category/${c.slug}`} className="fr-pill text-[1.08rem]" style={{ ["--c" as string]: sw.paint, ["--ink" as string]: sw.ink }}>
                     {c.name}
-                    {n ? <span className="text-[0.9rem] opacity-80">· {n}</span> : null}
+                    {n ? <span className="text-[0.9rem]">· {n}</span> : null}
                   </Link>
                 </li>
               );

@@ -54,7 +54,8 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
       </div>
 
       {chips.length > 1 && (
-        <ul className="mx-auto mt-10 flex max-w-6xl flex-wrap gap-x-2 gap-y-2.5" role="group" aria-label="Lọc theo danh mục">
+        <div role="group" aria-label="Lọc theo danh mục" className="mx-auto mt-10 max-w-6xl">
+        <ul className="flex flex-wrap gap-x-2 gap-y-2.5">
           {chips.map((c) => {
             const sw = c.slug ? swatchFor(c.slug) : { paint: "#b8b0a0", ink: "#2b2b36" };
             return (
@@ -66,6 +67,7 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
             );
           })}
         </ul>
+        </div>
       )}
 
       {selected?.description && <p className="text-page-muted mx-auto mt-8 max-w-2xl whitespace-pre-line text-center text-lg leading-relaxed">{selected.description}</p>}
@@ -77,7 +79,7 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
       {filtered.length > 0 ? (
         <div className="mx-auto mt-5 grid max-w-6xl gap-7 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((post, i) => (
-            <PostCard key={post.id} post={post} priority={i < 2} />
+            <PostCard key={post.id} post={post} priority={i < 2} headingLevel={2} />
           ))}
         </div>
       ) : (

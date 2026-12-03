@@ -158,7 +158,8 @@ export function Framed({
 /* ---------- post card ---------- */
 type Post = Pick<PostSummary, "slug" | "title" | "excerpt" | "category" | "categorySlug" | "date" | "readTime" | "image">;
 
-export function PostCard({ post, featured = false, priority = false }: { post: Post; featured?: boolean; priority?: boolean }) {
+export function PostCard({ post, featured = false, priority = false, headingLevel = 3 }: { post: Post; featured?: boolean; priority?: boolean; headingLevel?: 2 | 3 }) {
+  const H = headingLevel === 2 ? "h2" : "h3";
   return (
     <article className={`fr-card group relative ${featured ? "fr-featured" : ""}`}>
       <Link href={`/post/${post.slug}`} className="block" tabIndex={-1} aria-hidden="true">
@@ -166,11 +167,11 @@ export function PostCard({ post, featured = false, priority = false }: { post: P
       </Link>
       <div className={`flex flex-1 flex-col px-2 ${featured ? "pt-5 lg:pt-0 lg:pr-4" : "pt-4"}`}>
         {post.category && <CategoryPill slug={post.categorySlug} name={post.category} className="self-start" />}
-        <h3 className={`mt-3 font-semibold leading-snug text-ink ${featured ? "text-2xl sm:text-3xl" : "text-lg sm:text-xl"}`}>
+        <H className={`mt-3 font-semibold leading-snug text-ink ${featured ? "text-2xl sm:text-3xl" : "text-lg sm:text-xl"}`}>
           <Link href={`/post/${post.slug}`} className="after:absolute after:inset-0 after:content-[''] hover:text-wisteria transition-colors duration-500">
             {post.title}
           </Link>
-        </h3>
+        </H>
         {post.excerpt && <p className={`mt-2 leading-relaxed text-[#4a4652] ${featured ? "line-clamp-4 text-[1.02rem]" : "line-clamp-3 text-[0.95rem]"}`}>{post.excerpt}</p>}
         <p className="mt-auto pt-4 text-sm text-[#5a5562]">
           {formatDateVi(post.date)}
