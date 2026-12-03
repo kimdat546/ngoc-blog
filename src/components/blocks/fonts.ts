@@ -2,7 +2,8 @@ import { Be_Vietnam_Pro, Dancing_Script, Patrick_Hand, Playfair_Display } from "
 
 // Fonts authors can pick for a "Styled Text" block. All support Vietnamese.
 const dancingScript = Dancing_Script({ subsets: ["vietnamese"], display: "swap" });
-const patrickHand = Patrick_Hand({ subsets: ["vietnamese"], weight: "400", display: "swap" });
+// Also the site's "handwriting in the sketchbook" font (labels, signature) via --font-patrick.
+export const patrickHand = Patrick_Hand({ subsets: ["vietnamese"], weight: "400", display: "swap", variable: "--font-patrick" });
 const playfair = Playfair_Display({ subsets: ["vietnamese"], style: ["normal", "italic"], display: "swap" });
 const beVietnam = Be_Vietnam_Pro({ subsets: ["vietnamese"], weight: ["400", "600"], display: "swap" });
 
