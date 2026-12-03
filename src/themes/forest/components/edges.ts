@@ -5,16 +5,12 @@ import type { CSSProperties } from "react";
  *
  *  - stripEdgeMasks(): CSS mask layers for a full-width painted band whose top and
  *    bottom are gouache running dry on the paper (same idea as hero/paperEdge.ts).
- *  - washMask(): a watercolour tile — soft, bleeding, irregular edge, no square frame.
- *  - washRim(): the darker pooled pigment along that edge (overlay, same shape).
  */
 
 // The SVGs are served as static files from /art/<name>.svg (src/app/art/[file]/route.ts,
 // prerendered at build) so they're cached once instead of inlined into every page.
 const art = (name: string) => `url("/art/${name}.svg")`;
-export const WASH_SEEDS = 8;
-export const SWATCH_SEEDS = 8;
-export const EDGE_SEEDS = [5, 9, 13];
+export const EDGE_SEEDS = [5, 9, 13, 17];
 
 /* ---------- strip edges ---------- */
 export const STRIP_SPAN = 2400;
@@ -87,56 +83,3 @@ export function stripMaskStyle(seed = 3): CSSProperties {
   return s;
 }
 
-/* ---------- watercolour tiles ---------- */
-type Shape = "wide" | "tall" | "square";
-const BOX: Record<Shape, [number, number]> = { wide: [400, 300], tall: [300, 380], square: [340, 340] };
-
-function washShape(shape: Shape, seed: number, inner: string, blur: number) {
-  const [w, h] = BOX[shape];
-  const m = Math.round(Math.min(w, h) * 0.06);
-  // low-frequency wobble only (a wet edge, not torn paper), then a soft bleed
-  return (
-    `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}' preserveAspectRatio='none'>` +
-    `<filter id='w' x='-8%' y='-8%' width='116%' height='116%'>` +
-    `<feTurbulence type='fractalNoise' baseFrequency='0.012' numOctaves='2' seed='${seed}' result='n'/>` +
-    `<feDisplacementMap in='SourceGraphic' in2='n' scale='${Math.round(m * 1.5)}' xChannelSelector='R' yChannelSelector='G' result='a'/>` +
-    `<feTurbulence type='fractalNoise' baseFrequency='0.06' numOctaves='2' seed='${seed + 2}' result='f'/>` +
-    `<feDisplacementMap in='a' in2='f' scale='5' xChannelSelector='R' yChannelSelector='G' result='b'/>` +
-    `<feGaussianBlur in='b' stdDeviation='${blur}'/></filter>` +
-    `<rect x='${m}' y='${m}' width='${w - 2 * m}' height='${h - 2 * m}' rx='${m * 1.5}' ${inner} filter='url(#w)'/></svg>`
-  );
-}
-
-export type { Shape };
-export const SHAPES: Shape[] = ["wide", "tall", "square"];
-const wseed = (seed: number) => (((seed - 1) % WASH_SEEDS) + WASH_SEEDS) % WASH_SEEDS + 1;
-
-export function washMaskSvg(shape: Shape, seed: number) {
-  return washShape(shape, seed, "fill='white'", 1.6);
-}
-export function washRimSvg(shape: Shape, seed: number) {
-  return washShape(shape, seed, "fill='none' stroke='#7a5a3a' stroke-opacity='0.16' stroke-width='5'", 2.2);
-}
-export const washMask = (shape: Shape, seed: number) => art(`wash-${shape}-${wseed(seed)}`);
-export const washRim = (shape: Shape, seed: number) => art(`rim-${shape}-${wseed(seed)}`);
-
-/** Shape of a painted colour swatch (white = paint, grainy alpha) for the mask. */
-export function swatchSvg(seed: number) {
-  return (
-    `<svg xmlns='http://www.w3.org/2000/svg' width='160' height='110' viewBox='0 0 160 110'>` +
-    `<filter id='s' x='-10%' y='-10%' width='120%' height='120%'>` +
-    `<feTurbulence type='fractalNoise' baseFrequency='0.03' numOctaves='3' seed='${seed}' result='n'/>` +
-    `<feDisplacementMap in='SourceGraphic' in2='n' scale='22' xChannelSelector='R' yChannelSelector='G' result='d'/>` +
-    `<feTurbulence type='fractalNoise' baseFrequency='0.7' numOctaves='2' seed='${seed + 9}' result='g'/>` +
-    `<feColorMatrix in='g' values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -0.45 1.02' result='ga'/>` +
-    `<feComposite in='d' in2='ga' operator='in'/></filter>` +
-    `<g filter='url(#s)'><path d='M18 30 C 40 14, 110 10, 142 24 C 150 50, 146 78, 132 90 C 96 100, 44 98, 20 86 C 12 66, 12 46, 18 30 Z' fill='white' fill-opacity='0.9'/>` +
-    `<path d='M24 82 C 60 92, 110 94, 134 84' fill='none' stroke='white' stroke-width='5' stroke-opacity='0.55'/></g></svg>`
-  );
-}
-
-/** A small painted colour swatch: the colour, masked by one of the swatch shapes. */
-export function swatchBg(color: string, seed = 1): CSSProperties {
-  const m = art(`swatch-${(((seed - 1) % SWATCH_SEEDS) + SWATCH_SEEDS) % SWATCH_SEEDS + 1}`);
-  return { backgroundColor: color, maskImage: m, WebkitMaskImage: m, maskSize: "100% 100%", WebkitMaskSize: "100% 100%", maskRepeat: "no-repeat", WebkitMaskRepeat: "no-repeat" };
-}

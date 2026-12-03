@@ -16,15 +16,21 @@ function Strip({
   label,
   className = "",
   children,
+  content,
 }: {
   seed: number;
   label: string;
   className?: string;
   children: ReactNode;
+  /** real content painted on the scene (e.g. footer text) */
+  content?: ReactNode;
 }) {
   return (
-    <div role="img" aria-label={label} className={`strip ${className}`} style={stripMaskStyle(seed)} data-motion data-parallax data-lazy>
-      {children}
+    <div className={`strip ${className}`} style={stripMaskStyle(seed)} data-motion data-parallax data-lazy>
+      <div role="img" aria-label={label} className="absolute inset-0">
+        {children}
+      </div>
+      {content}
     </div>
   );
 }
@@ -86,10 +92,13 @@ function Lungta({ ropes }: { ropes: [number, number, number, number, number, num
 }
 
 /** Đồi lộng gió: hills, meadow and strings of Lungta flags in the wind. */
-export function WindyHillStrip() {
+export function WindyHillScene({ children }: { children?: ReactNode }) {
   return (
-    <Strip seed={5} label="Tranh: đồi cỏ lộng gió với những dây cờ Lungta bay phấp phới" className="strip-hill">
+    <Strip seed={5} label="Tranh: đồi cỏ lộng gió với những dây cờ Lungta bay phấp phới" className="strip-hill" content={children}>
       <div className="strip-layer strip-sky" style={d(-18)} />
+      <div className="strip-layer" style={d(-12)}>
+        <span className="strip-dragon" />
+      </div>
       <div className="strip-layer strip-hills" style={d(-4)} />
       <Lungta
         ropes={[
@@ -98,28 +107,28 @@ export function WindyHillStrip() {
         ]}
       />
       <div className="strip-layer strip-grass" style={d(10)} />
-      <picture className="strip-char" style={{ left: "70%", bottom: "13%", width: "clamp(54px, 7vw, 96px)", ...d(10) }}>
-        <source type="image/avif" srcSet="/images/hero/girl-180.avif 180w, /images/hero/girl-300.avif 300w" sizes="96px" />
-        <img src="/images/hero/girl-180.webp" srcSet="/images/hero/girl-180.webp 180w, /images/hero/girl-300.webp 300w" sizes="96px" alt="" width={96} height={112} loading="lazy" decoding="async" />
-      </picture>
-      <picture className="strip-char" style={{ left: "calc(70% + clamp(48px, 6.4vw, 88px))", bottom: "12%", width: "clamp(34px, 4.4vw, 62px)", ...d(10) }}>
-        <source type="image/avif" srcSet="/images/hero/pup-120.avif 120w" sizes="62px" />
-        <img src="/images/hero/pup-120.webp" alt="" width={62} height={53} loading="lazy" decoding="async" />
-      </picture>
     </Strip>
   );
 }
 
-/** Bầu trời: a slow cloud and the dragon gliding across the sky. */
-export function SkyStrip() {
+/** Dưới gốc tử đằng: the wisteria tree on a meadow, Ngọc and the pup in its shade. */
+export function WisteriaScene() {
   return (
-    <Strip seed={9} label="Tranh: bầu trời mây trắng, chú rồng nhỏ lượn chậm qua" className="strip-sky-band">
-      <div className="strip-layer strip-sky" style={d(-22)} />
-      <div className="strip-layer strip-cloud" style={d(-8)} />
-      <div className="strip-layer" style={d(6)}>
-        <span className="strip-dragon" />
+    <Strip seed={17} label="Tranh: cây tử đằng nở tím trên đồng cỏ, Ngọc và bé cún ngồi dưới gốc" className="strip-grove">
+      <div className="strip-layer strip-sky" style={d(-16)} />
+      <div className="strip-layer strip-hills strip-hills-far" style={d(-6)} />
+      <div className="strip-layer strip-grass" style={d(6)} />
+      <div className="strip-layer" style={d(4)}>
+        <span className="strip-tree" />
       </div>
-      <div className="strip-layer strip-hills strip-hills-far" style={d(2)} />
+      <picture className="strip-char" style={{ left: "72%", bottom: "12%", width: "clamp(64px, 8vw, 120px)", ...d(8) }}>
+        <source type="image/avif" srcSet="/images/hero/girl-180.avif 180w, /images/hero/girl-300.avif 300w" sizes="130px" />
+        <img src="/images/hero/girl-180.webp" srcSet="/images/hero/girl-180.webp 180w, /images/hero/girl-300.webp 300w" sizes="130px" alt="" width={130} height={152} loading="lazy" decoding="async" />
+      </picture>
+      <picture className="strip-char" style={{ left: "calc(72% - clamp(40px, 5vw, 72px))", bottom: "11%", width: "clamp(36px, 4.5vw, 66px)", ...d(8) }}>
+        <source type="image/avif" srcSet="/images/hero/pup-120.avif 120w" sizes="72px" />
+        <img src="/images/hero/pup-120.webp" alt="" width={72} height={62} loading="lazy" decoding="async" style={{ transform: "scaleX(-1)" }} />
+      </picture>
     </Strip>
   );
 }
@@ -132,9 +141,9 @@ const FIREFLIES = Array.from({ length: 14 }, (_, i) => ({
 }));
 
 /** Đồng cỏ đêm: moon, fireflies and the forest spirit, closing every page. */
-export function NightMeadowStrip() {
+export function NightMeadowScene({ children }: { children?: ReactNode }) {
   return (
-    <Strip seed={13} label="Tranh: đồng cỏ dưới trăng, đom đóm bay và linh hồn nhỏ của khu rừng" className="strip-night">
+    <Strip seed={13} label="Tranh: đồng cỏ dưới trăng, đom đóm bay và linh hồn nhỏ của khu rừng" className="strip-night" content={children}>
       <div className="strip-layer strip-sky-night" style={d(-16)} />
       <div className="strip-layer" style={d(-10)}>
         <span className="strip-moon" />

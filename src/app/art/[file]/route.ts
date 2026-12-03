@@ -1,6 +1,6 @@
-import { EDGE_SEEDS, SHAPES, SWATCH_SEEDS, WASH_SEEDS, edgeBandSvg, swatchSvg, washMaskSvg, washRimSvg } from "@/components/artbook/edges";
+import { EDGE_SEEDS, edgeBandSvg } from "@/themes/forest/components/edges";
 
-// Static painted-edge / watercolour / swatch masks for the artbook, prerendered at build.
+// Static painted-edge masks for the forest theme's scenes, prerendered at build.
 export const dynamic = "force-static";
 
 function all(): Record<string, string> {
@@ -9,12 +9,6 @@ function all(): Record<string, string> {
     out[`edge-${s}-top`] = edgeBandSvg(s, false);
     out[`edge-${s}-bottom`] = edgeBandSvg(s + 11, true);
   }
-  for (const sh of SHAPES)
-    for (let i = 1; i <= WASH_SEEDS; i++) {
-      out[`wash-${sh}-${i}`] = washMaskSvg(sh, i);
-      out[`rim-${sh}-${i}`] = washRimSvg(sh, i);
-    }
-  for (let i = 1; i <= SWATCH_SEEDS; i++) out[`swatch-${i}`] = swatchSvg(i);
   return out;
 }
 

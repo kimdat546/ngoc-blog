@@ -44,9 +44,11 @@ export default function CommentSection({ postSlug, postId, postTitle }: Props) {
 
   return (
     <section aria-labelledby="comments-title">
-      <p className="note text-lg">để lại đôi dòng bên lề</p>
-      <h2 id="comments-title" className="display text-[2.2rem]">Lời nhắn</h2>
-      <p className="text-page-muted mt-2 mb-8" aria-live="polite">
+      <p className="text-page-accent font-hand text-xl">để lại đôi dòng</p>
+      <h2 id="comments-title" className="text-page text-3xl font-semibold">
+        <span className="scribble-underline">Lời nhắn</span>
+      </h2>
+      <p className="text-page-muted mt-3 mb-8" aria-live="polite">
         {loading
           ? 'Đang mở sổ lưu bút...'
           : comments.length === 0
@@ -54,23 +56,30 @@ export default function CommentSection({ postSlug, postId, postTitle }: Props) {
             : `${comments.length} lời nhắn trong sổ`}
       </p>
 
-      <div className="mb-12 border-y gutter-rule py-8">
-        <CommentForm postSlug={postSlug} postId={postId} postTitle={postTitle} onPosted={load} />
+      <div className="sheet sheet-ruled relative mb-12 px-6 pb-6 pt-8 sm:px-10" style={{ ['--tilt' as string]: '-0.3deg' }}>
+        <span className="washi washi-top" aria-hidden="true" />
+        <div className="pl-6">
+          <CommentForm postSlug={postSlug} postId={postId} postTitle={postTitle} onPosted={load} />
+        </div>
       </div>
 
       {comments.length > 0 && (
-        <ul className="space-y-9">
+        <ul className="space-y-8">
           {comments.map((c, i) => {
             const isAnon = !c.name && !c.email;
             const date = formatDateVN(c.created_at);
             const who = isAnon ? 'Một người bạn giấu tên' : [c.name, c.email ? maskEmail(c.email) : null].filter(Boolean).join(' · ');
             return (
-              <li key={c.id} className="border-l-2 pl-5" style={{ borderColor: ['#a98ad8', '#93ae5c', '#eab19b'][i % 3] }}>
+              <li
+                key={c.id}
+                className="sheet px-5 pb-5 pt-5 sm:px-7"
+                style={{ ['--tilt' as string]: `${i % 2 ? 0.5 : -0.5}deg`, backgroundColor: i % 3 === 1 ? '#f3ecf9' : i % 3 === 2 ? '#eef4e6' : undefined }}
+              >
                 <p className="flex flex-wrap items-baseline justify-between gap-2">
-                  <span className="note text-xl text-page-accent">{who}</span>
-                  <span className="note text-[0.95rem]">{date}</span>
+                  <span className="font-hand text-xl text-wisteria">{who}</span>
+                  <span className="text-sm text-[#5a5562]">{date}</span>
                 </p>
-                <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-page">{c.content}</p>
+                <p className="mt-2 whitespace-pre-wrap leading-relaxed text-ink">{c.content}</p>
               </li>
             );
           })}

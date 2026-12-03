@@ -85,7 +85,7 @@ export default function CommentForm({ postSlug, postId, postTitle, onPosted }: P
           maxLength={80}
           aria-label="Tên của bạn (không bắt buộc)"
           placeholder="Tên của bạn (không bắt buộc)"
-          className="pencil-field"
+          className="w-full border-0 border-b-2 border-dashed border-[#2b2b36]/30 bg-transparent px-1 py-2 text-ink placeholder:text-[#6b6573] focus:border-wisteria focus:outline-none transition-colors"
         />
         <input
           type="email"
@@ -94,7 +94,7 @@ export default function CommentForm({ postSlug, postId, postTitle, onPosted }: P
           maxLength={254}
           aria-label="Email (không bắt buộc, không hiển thị đầy đủ)"
           placeholder="Email (không bắt buộc)"
-          className="pencil-field"
+          className="w-full border-0 border-b-2 border-dashed border-[#2b2b36]/30 bg-transparent px-1 py-2 text-ink placeholder:text-[#6b6573] focus:border-wisteria focus:outline-none transition-colors"
         />
       </div>
 
@@ -106,13 +106,13 @@ export default function CommentForm({ postSlug, postId, postTitle, onPosted }: P
         maxLength={2000}
         aria-label="Lời nhắn"
         placeholder="Viết đôi dòng cho Ngọc nè..."
-        className="pencil-field resize-none leading-8"
+        className="w-full resize-none rounded-sm border-2 border-dashed border-[#2b2b36]/25 bg-white/40 px-3 py-2 leading-8 text-ink placeholder:text-[#6b6573] focus:border-wisteria focus:outline-none transition-colors"
       />
 
       <Turnstile ref={turnstileRef} onToken={setTurnstileToken} />
 
       <div className="flex items-center justify-between gap-4">
-        <span className="note text-sm">{content.length}/2000</span>
+        <span className="text-xs text-[#5a5562]">{content.length}/2000</span>
         <button
           type="submit"
           disabled={submitting || !content.trim() || !turnstileToken}
@@ -122,7 +122,7 @@ export default function CommentForm({ postSlug, postId, postTitle, onPosted }: P
         </button>
       </div>
 
-      {success && <div role="status" className="note text-lg text-[#3e5a1f]">{success}</div>}
+      {success && <div role="status" className="font-hand text-lg text-grass">{success}</div>}
       {error && <div role="alert" className="text-sm font-medium text-peach-ink">{error}</div>}
     </form>
   );

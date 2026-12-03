@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import Footer from "@/components/Footer";
-import PostsBrowser from "@/components/PostsBrowser";
+import { Footer, PostsBrowser } from "@/themes/forest";
 import { getBlogPosts, toPostSummary } from "@/lib/blogData";
 import { getCategories } from "@/lib/categoryData";
 
