@@ -239,6 +239,22 @@
   pointer-events: none;
 }
 .hero-cat-closed { transition: none; }
+/* Paper edge at the hero bottom (DOM fallback; same shape as the WebGL pass) */
+.hero-paper-edge {
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 100%;
+  height: calc(clamp(22px, 3vw, 40px) * 1.35 + 1px);
+  z-index: 10;
+  pointer-events: none;
+}
+.hero-scene[data-gl='true'] ~ .hero-paper-edge { display: none; }
+/* Cream drawing paper with a faint grain (one small static tile) */
+.paper {
+  background-color: #ece8de;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.4 0 0 0 0 0.32 0 0 0 0.09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+}
 /* WebGL compositor canvas (replaces the DOM stage once its first frame is drawn) */
 .hero-gl {
   position: absolute;

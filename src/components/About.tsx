@@ -1,6 +1,6 @@
 export default function About() {
   return (
-    <section id="about" className="py-12 sm:py-16 md:py-20 bg-warm-white">
+    <section id="about" className="py-12 sm:py-16 md:py-20 paper">
       <div className="container mx-auto px-4 sm:px-6">
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-8 sm:mb-12 md:mb-16">
@@ -13,14 +13,14 @@ export default function About() {
                 Nature Writer & Storyteller
               </h3>
 
-              <p className="text-base sm:text-lg text-sage leading-relaxed">
+              <p className="text-base sm:text-lg text-forest/85 leading-relaxed">
                 Hello! I'm a passionate writer who finds inspiration in the quiet whispers of
                 the forest and the gentle magic that surrounds us in nature. My blog is where
                 I share stories, articles, and adventures that celebrate the connection between
                 our inner world and the natural environment.
               </p>
 
-              <p className="text-base sm:text-lg text-sage leading-relaxed">
+              <p className="text-base sm:text-lg text-forest/85 leading-relaxed">
                 Influenced by the enchanting worlds of Studio Ghibli and the wisdom found in
                 ancient forests, I write about personal experiences, nature observations, and
                 the small magical moments that make life extraordinary.

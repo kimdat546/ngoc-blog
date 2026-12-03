@@ -21,13 +21,13 @@ export default function BlogPosts({ posts, categories }: { posts: PostSummary[];
   );
 
   return (
-    <section id="blog" className="py-12 sm:py-16 md:py-20 bg-cream">
+    <section id="blog" className="py-12 sm:py-16 md:py-20 paper">
       <div className="container mx-auto px-4 sm:px-6">
         <div className="text-center mb-8 sm:mb-12 md:mb-16">
           <h2 className="text-3xl sm:text-4xl md:text-5xl font-bold text-forest mb-4 sm:mb-6">
             Latest Stories & Articles
           </h2>
-          <p className="text-base sm:text-lg md:text-xl text-sage max-w-3xl mx-auto mb-6 sm:mb-8 px-4">
+          <p className="text-base sm:text-lg md:text-xl text-forest/85 max-w-3xl mx-auto mb-6 sm:mb-8 px-4">
             Explore my recent writings about nature, adventures, and the magical
             moments that make life extraordinary.
           </p>

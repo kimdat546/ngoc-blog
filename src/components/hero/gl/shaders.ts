@@ -1,3 +1,5 @@
+import { EDGE_GLSL } from '../paperEdge';
+
 /* GLSL for the hero compositor. All positions are "frame px" of the 2752×1536
    painting; uStage maps them to CSS px (left, top, scale), uOff adds parallax. */
 
@@ -79,11 +81,13 @@ uniform float uFlip;            // mirror the texture horizontally (dragon headi
 uniform vec4 uWave;             // dragon body wave: amp (frame px), cycles along body, speed, head u (texture space)
 uniform vec3 uTouchGlow;        // colour of the night trail in touched grass
 uniform vec3 uMoonRim;          // xy: screen direction toward the moon, z: rim strength (night × moon up)
+uniform vec3 uPaper; uniform float uEdgeD; uniform vec2 uRes; // paper colour, edge depth unit, canvas size (css px)
 uniform float uStarTop;         // css y of the header bottom (stars fade in below it)
 uniform float uOutline;         // dragon: soft dark contour so it reads over white clouds
 ${NOISE}
 ${WIND}
 ${GRADE}
+${EDGE_GLSL}
 out vec4 o;
 
 // Sample unconditionally (uniform control flow keeps mip derivatives valid at
@@ -103,6 +107,31 @@ void main(){
   vec2 uv = vUv;
   vec2 dpx = vec2(0); // displacement in frame px (content moves by +dpx)
   float press = 0.;
+
+  if (uMode == 9) { // cream paper below a wavy gouache edge (screen space, not time-graded)
+    float u = vCss.x / uRes.x;
+    float yUp = uRes.y - vCss.y; // css px above the hero bottom
+    float dn = depthN(u);
+    float fuzz = (vnoise(vec2(vCss.x*.35, 1.)) - .5)*1.1 + (vnoise(vec2(vCss.x*.07, 5.)) - .5)*1.6;
+    float edge = uEdgeD * dn + fuzz;
+    float a = 1. - smoothstep(edge - .75, edge + .75, yUp);
+    // dry-brush streaks: paper showing through just above the edge
+    for (int k = 0; k < 3; k++) {
+      float fk = float(k);
+      float lift = fk == 0. ? .09 : fk == 1. ? .16 : .24;
+      float th = fk == 0. ? .9 : fk == 1. ? .65 : .5;
+      float ly = uEdgeD * (dn + lift + .02*sin(u*47. + fk*3.)) + (vnoise(vec2(vCss.x*.2, fk*9.)) - .5)*.8;
+      float line = 1. - smoothstep(th, th + .8, abs(yUp - ly));
+      float broken = smoothstep(.42, .6, vnoise(vec2(vCss.x*.011 + fk*17., fk*3.)));
+      a = max(a, line * broken * (.85 - fk*.15));
+    }
+    if (a < .003) discard;
+    float g = hash12(floor(vCss * 1.5)) - .5;
+    float fib = vnoise(vCss * vec2(.06, .2)) - .5;
+    vec3 paper = uPaper * (1. + g*.035 + fib*.03);
+    o = vec4(paper * a, a);
+    return;
+  }
 
   if (uMode == 7) { // painterly soft sun
     vec2 d = vCss - uSun.xy;
@@ -243,6 +272,7 @@ in vec2 aSeed;     // random 0..1, rest lean (rad)
 uniform sampler2D uTex; uniform sampler2D uBrush;
 uniform vec4 uGrassRect; uniform vec4 uBrushRect;
 uniform float uRim; uniform vec3 uGlowCol;
+uniform float uDroop; // overhang pass: blades point down-sideways over the paper edge
 ${MAP}
 ${NOISE}
 ${WIND}
@@ -253,8 +283,10 @@ void main(){
   vec2 g = (css0 - uBrushRect.xy) / uBrushRect.zw;
   vec4 b = (g.x >= 0. && g.y >= 0. && g.x <= 1. && g.y <= 1.) ? textureLod(uBrush, g, 0.) : vec4(0);
   float w = wind(root);
-  float flutter = sin(uTime*(2.1 + aSeed.x*1.7) + aSeed.x*40.) * .06;
-  float th = aSeed.y + w*.5*(.6 + aSeed.x*.8) + flutter + b.x*1.7 + sign(b.x)*b.y*.6;
+  float flutter = sin(uTime*(2.1 + fract(aSeed.x)*1.7) + aSeed.x*40.) * .06;
+  float sx = fract(aSeed.x);           // seeds ≥ 2 mark flower tips (overhang pass)
+  float flower = step(1.5, aSeed.x);
+  float th = (uDroop > 0. ? 0. : aSeed.y) + w*.5*(.6 + sx*.8) + flutter + b.x*1.7 + sign(b.x)*b.y*.6;
   th = clamp(th, -1.45, 1.45);
   float L = aRoot.z * (1. - .4*b.y);
   vec4 cr = textureLod(uTex, clamp((root - uGrassRect.xy) / uGrassRect.zw, vec2(.01), vec2(.99)), 2.);
@@ -265,7 +297,12 @@ void main(){
   vec2 p = abs(th) < 1e-3 ? vec2(0., -L*t) : vec2(L*(1.-cos(a))/th, -L*sin(a)/th);
   vec2 n = vec2(cos(a), sin(a));
   float wd = aRoot.w * .5 * pow(1. - t, .85);
-  vec2 fp = root + p + n * wd * aV.y;
+  vec2 q = p + n * wd * aV.y;
+  if (uDroop > 0.) { // rotate the whole blade so it leans out and down over the edge
+    float r = aSeed.y; float cr = cos(r), sr = sin(r);
+    q = vec2(cr*q.x - sr*q.y, sr*q.x + cr*q.y);
+  }
+  vec2 fp = root + q;
   vCss = toCss(fp);
   gl_Position = toClip(vCss);
 
@@ -274,12 +311,14 @@ void main(){
   vec2 uv = (root - vec2(0., aRoot.z*.5) - uGrassRect.xy) / uGrassRect.zw;
   vec4 c = textureLod(uTex, clamp(uv, vec2(.01), vec2(.99)), 4.);
   vec3 col = c.a > .05 ? c.rgb / c.a : vec3(.36,.5,.27);
-  vec3 pal = aSeed.x < .35 ? vec3(.2,.34,.2) : aSeed.x < .75 ? vec3(.34,.5,.27) : vec3(.52,.62,.36);
+  vec3 pal = sx < .35 ? vec3(.2,.34,.2) : sx < .75 ? vec3(.34,.5,.27) : vec3(.52,.62,.36);
   col = mix(col, pal, .45);
   float press = b.z;
   vBase = col * (1. - press*.18);
   vTip = col * 1.16 + vec3(.05,.05,0.) + uGlowCol * uRim * .16;
-  vT = t; vSplit = .55 + aSeed.x*.2; vSide = aV.y;
+  vec3 fc = sx < .5 ? vec3(.62,.5,.85) : vec3(.95,.8,.35); // wisteria / buttercup
+  vTip = mix(vTip, fc, flower);
+  vT = t; vSplit = flower > 0. ? .78 : .55 + sx*.2; vSide = aV.y;
 }`;
 
 export const BLADE_FS = /* glsl */ `#version 300 es
