@@ -10,6 +10,8 @@ import { ABOUT_HREF } from '@/lib/siteConfig';
 
 // Menu categories are fetched on the server (root layout) so they're in the HTML.
 // Full menu from lg (1024px) up; below that a sketchbook drawer (no overflow at 768px).
+const HERO_FULL_BLEED = false;
+
 export default function Header({ menuCategories }: { menuCategories: MenuCategory[] }) {
   const [isScrolled, setIsScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -25,7 +27,9 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
   useEffect(() => setOpen(false), [pathname]);
 
   const isHome = pathname === '/';
-  const overHero = isHome && !isScrolled && !open;
+  // The Ladakh hero sits on the notebook paper, so the header keeps its paper look
+  // there too (the light-on-dark variant was for the full-bleed forest painting).
+  const overHero = HERO_FULL_BLEED && isHome && !isScrolled && !open;
   const text = overHero ? 'text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.7)]' : 'text-page';
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
   const linkCls = (href: string) =>

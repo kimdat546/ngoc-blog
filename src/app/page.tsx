@@ -1,4 +1,4 @@
-import Hero from '@/components/Hero';
+import HeroLadakh from '@/components/HeroLadakh';
 import About from '@/components/About';
 import LatestPosts from '@/components/LatestPosts';
 import CategoryFlags from '@/components/CategoryFlags';
@@ -15,7 +15,7 @@ export default async function Home() {
 
   return (
     <main>
-      <Hero />
+      <HeroLadakh />
       <LatestPosts posts={posts.slice(0, 6).map((p) => toPostSummary(p))} />
       <CategoryFlags categories={categories} />
       {SHOW_ABOUT_INLINE && <About />}

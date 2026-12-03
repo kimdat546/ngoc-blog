@@ -11,6 +11,7 @@ import { SpringGrid } from './spring';
 import { grade, vnHour, Grade, SUN, MOON } from './daycycle';
 import { noise1, wobble, rand } from './noise';
 import * as S from './shaders';
+import { compile, loadImage, createContext, uploadTexture, frameLoop, LoopStats } from './core';
 
 export interface HeroGLHandle { dispose(): void }
 export interface HeroGLOptions {
@@ -49,46 +50,15 @@ interface Draw {
   screen?: boolean;
 }
 
-function compile(gl: WebGL2RenderingContext, vs: string, fs: string) {
-  const p = gl.createProgram()!;
-  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
-    const s = gl.createShader(type)!;
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`shader: ${gl.getShaderInfoLog(s)}`);
-    gl.attachShader(p, s);
-  }
-  gl.linkProgram(p);
-  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`link: ${gl.getProgramInfoLog(p)}`);
-  const cache = new Map<string, WebGLUniformLocation | null>();
-  const u = (n: string) => {
-    if (!cache.has(n)) cache.set(n, gl.getUniformLocation(p, n));
-    return cache.get(n)!;
-  };
-  return { p, u };
-}
-
 const rectOf = (p: Placement): [number, number, number, number] => [p.x, p.y, p.w, p.w * aspect(p.key)];
-
-function loadImage(src: string) {
-  return new Promise<HTMLImageElement>((res, rej) => {
-    const i = new Image();
-    i.decoding = 'async';
-    i.onload = () => i.decode().then(() => res(i), () => res(i));
-    i.onerror = rej;
-    i.src = src;
-  });
-}
 
 export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: HeroGLOptions): Promise<HeroGLHandle | null> {
   const canvas = document.createElement('canvas');
   canvas.className = 'hero-gl';
   canvas.setAttribute('aria-hidden', 'true');
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
-  if (!gl) return null;
-  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
-  const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
-  if (!opts.force && /swiftshader|llvmpipe|software|basic render/i.test(renderer)) return null;
+  const ctx = createContext(canvas, !!opts.force);
+  if (!ctx) return null;
+  const { gl, renderer } = ctx;
 
   const mobile = window.matchMedia('(pointer: coarse)').matches;
   const DPR_CAP = mobile ? 2 : 1.6;
@@ -214,17 +184,8 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       return [name, await loadImage(`${BASE}/${key}-${w}.${ext}`)] as const;
     }));
     if (disposed) return null;
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     for (const [name, img] of imgs) {
-      const t = gl.createTexture()!;
-      gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-      gl.generateMipmap(gl.TEXTURE_2D);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      texs[name] = { t, w: img.naturalWidth, h: img.naturalHeight };
+      texs[name] = uploadTexture(gl, img);
       // yield between big uploads so no single long task blocks input
       await new Promise((r) => setTimeout(r, 0));
     }
@@ -322,8 +283,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   };
   // ---------- frame cap: ≤60 fps always; ~30 fps when idle (no input ~8 s, grass
   // settled, no dragon) or on slow / Low Power machines (frames >20 ms for a while).
-  let lastInput = performance.now();
-  function poke() { lastInput = performance.now(); }
+  function poke() { loop?.poke(); }
   const sunPos = { x: 0, y: 0, r: 30, vis: 1 };
   const moonPos = { x: 0, y: 0, r: 26, vis: 0 };
   const arcBox = { x0: 0, x1: 1, yTop: 0, yLow: 1 };
@@ -423,15 +383,11 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   // ---------- cat blink
   let blinkUntil = 0, nextBlink = 2.5, doubleAt = -1;
 
-  // ---------- loop state
-  let raf = 0, running = false, last = 0, shown = false;
-  let due = 0, cap = 60, slowFor = 0, lowPower = false, idle = false;
-  const IDLE_MS = 8000;
-  const frameTimes: number[] = [];
-  let qualityCooldown = 0, goodFor = 0, lastNight = -1;
+  // ---------- loop state (frame budget lives in ./core)
+  let shown = false, lastNight = -1;
   const stats = { cap: 60, idle: false, dragon: false, settled: true, inputAgo: 0, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, pr: 0, w: 0, h: 0, blades: 0, renderer, hour: 0, sun: [0, 0], moon: [0, 0], grid: 0, night: 0 };
   (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
-  let fpsAcc = 0, fpsN = 0;
+  let loop: ReturnType<typeof frameLoop> | null = null;
 
   const windCPU = (x: number, y: number) => {
     let g = 0;
@@ -449,46 +405,9 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     return [(x - st.l - ox) / st.s, (y - st.t - oy) / st.s];
   };
 
-  const step = (now: number) => {
-    raf = requestAnimationFrame(step);
-    // ---- frame cap on an accumulated schedule (144 Hz → 60 averages out, no drift);
-    // motion still uses the real dt so speed is unchanged.
-    idle = !dragging && !dragon && grid.settled && introT >= INTRO && now - lastInput > IDLE_MS;
-    const want = lowPower || idle ? 30 : 60;
-    if (want !== cap) { cap = want; frameTimes.length = 0; if (cap === 60) due = now; }
-    const interval = 1000 / cap;
-    if (due && now < due - 2) return;
-    due = now - due > interval ? now + interval : due + interval;
-    const dtMs = last ? now - last : 16.7;
-    last = now;
-    const dt = Math.min(0.1, dtMs / 1000);
+  const step = (dt: number) => {
     clock += dt;
-    stats.cap = cap; stats.idle = idle; stats.lowPower = lowPower;
-    stats.dragon = !!dragon; stats.settled = grid.settled; stats.inputAgo = Math.round((now - lastInput) / 1000);
-
-    // ---- stats + dynamic resolution (median of recent frame times; only at the 60 cap)
-    if (cap === 60) frameTimes.push(dtMs);
-    if (frameTimes.length > 30) frameTimes.shift();
-    fpsAcc += dtMs; fpsN++;
-    if (fpsAcc > 1000) { stats.fps = Math.round((fpsN * 1000) / fpsAcc); fpsAcc = 0; fpsN = 0; }
-    qualityCooldown -= dt;
-    if (frameTimes.length === 30 && qualityCooldown <= 0) {
-      const med = [...frameTimes].sort((a, b) => a - b)[15];
-      stats.ms = Math.round(med * 10) / 10;
-      // can't hold 60 even at minimum resolution → stay at 30 (Low Power / weak GPU)
-      slowFor = med > 20 && quality <= 0.5 ? slowFor + dt : 0;
-      if (slowFor > 3 && !lowPower) { lowPower = true; frameTimes.length = 0; }
-      if (med > 20 && quality > 0.5) {
-        quality = Math.max(0.5, quality * 0.85);
-        resizeCanvas();
-        qualityCooldown = 1.5;
-        goodFor = 0;
-      } else if (med < 14 && quality < 1) {
-        goodFor += dt;
-        if (goodFor > 4) { quality = Math.min(1, quality * 1.1); resizeCanvas(); goodFor = 0; qualityCooldown = 2; }
-      }
-    }
-    stats.quality = Math.round(quality * 100) / 100;
+    stats.dragon = !!dragon; stats.settled = grid.settled;
     stats.pr = Math.round(pr * 100) / 100;
     stats.w = canvas.width; stats.h = canvas.height; stats.blades = bladeCount;
 
@@ -874,31 +793,25 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     }
   };
 
-  // ---------- run / pause
-  const setRunning = (on: boolean) => {
-    if (on === running || disposed) return;
-    running = on;
-    stats.paused = !on;
-    if (on) { last = 0; due = 0; raf = requestAnimationFrame(step); } else cancelAnimationFrame(raf);
-  };
-  let visible = true;
-  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; setRunning(visible && !document.hidden); });
-  io.observe(scene);
-  const onVis = () => setRunning(visible && !document.hidden);
-  document.addEventListener('visibilitychange', onVis);
+  // ---------- run / pause (frame cap, idle 30 fps, low power, dynamic resolution, off-screen)
+  loop = frameLoop({
+    observe: scene,
+    step,
+    idle: () => !dragging && !dragon && grid.settled && introT >= INTRO,
+    onQuality: (q) => { quality = q; resizeCanvas(); },
+    stats: stats as unknown as LoopStats,
+  });
   const ro = new ResizeObserver(() => onResize());
   ro.observe(scene);
   const onLost = (e: Event) => { e.preventDefault(); dispose(); opts.onFail?.(); };
   canvas.addEventListener('webglcontextlost', onLost);
-  setRunning(true);
+  loop.start();
 
   function dispose() {
     if (disposed) return;
     disposed = true;
-    cancelAnimationFrame(raf);
-    io.disconnect();
+    loop?.dispose();
     ro.disconnect();
-    document.removeEventListener('visibilitychange', onVis);
     window.removeEventListener('pointermove', onMove);
     window.removeEventListener('scroll', poke);
     window.removeEventListener('pointerdown', onDown);

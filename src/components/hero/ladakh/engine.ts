@@ -1,0 +1,585 @@
+/**
+ * Ladakh hero on the shared WebGL runtime (../gl/core): one transparent canvas
+ * over the whole hero. Inside the taped photo it composites the painted layers
+ * (sky ↔ painted night sky, hills, Pangong lake shader, shore with a swaying
+ * apricot tree, cat / girl / pup / spirit, dragon fly-bys) with time-of-day
+ * grading from ../gl/daycycle; across the page top and from the chorten it
+ * simulates Lungta prayer-flag strings that flutter, blow harder near the
+ * pointer and now and then release a flag into the wind.
+ */
+import { L, CHORTEN_TIP, ROPE_END, LAKE_SHORES, FRAME, rectOf, aspect, widths, baseOf, Placement, Key } from './layout';
+import { grade, vnHour, Grade } from '../gl/daycycle';
+import { noise1, wobble, rand } from '../gl/noise';
+import { compile, createContext, loadTextures, frameLoop, LoopStats, Tex } from '../gl/core';
+import * as S from './shaders';
+
+export interface LadakhGLHandle { dispose(): void }
+export interface LadakhGLOptions {
+  hour: number | null;
+  force?: boolean;
+  onFail?: () => void;
+}
+
+type V3 = [number, number, number];
+const MODE = { plain: 0, sky: 1, lake: 2, fg: 3, dragon: 4, char: 5 } as const;
+const DEG = Math.PI / 180;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+interface Draw {
+  tex: string; rect: [number, number, number, number]; depth: number; mode: number; far: number; glowK: number;
+  margin?: number; pivot?: [number, number]; xf?: [number, number, number, number]; flip?: boolean; alpha?: number;
+}
+
+/** One flag string: endpoints + sag are recomputed every frame (CSS px). */
+interface Rope {
+  scene: boolean; // inside the painting (graded, clipped) vs across the page
+  n: number;
+  flags: { gone: number; back: number }[]; // gone: released (>0 → hidden), back: fade-in 0…1
+  pts: [number, number][]; // sampled rope polyline
+  a: [number, number]; b: [number, number]; sag: number; fw: number; fh: number; gap: number; colour0: number;
+}
+
+export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage: HTMLElement, opts: LadakhGLOptions): Promise<LadakhGLHandle | null> {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'lk-gl';
+  canvas.setAttribute('aria-hidden', 'true');
+  const ctx = createContext(canvas, !!opts.force, true);
+  if (!ctx) return null;
+  const { gl, renderer } = ctx;
+  const mobile = window.matchMedia('(pointer: coarse)').matches;
+  const DPR_CAP = mobile ? 2 : 1.6;
+  const BUDGET = mobile ? 1.1e6 : 2.4e6;
+
+  let layer: ReturnType<typeof compile>, flagP: ReturnType<typeof compile>, ropeP: ReturnType<typeof compile>;
+  try {
+    layer = compile(gl, S.LAYER_VS, S.LAYER_FS);
+    flagP = compile(gl, S.FLAG_VS, S.FLAG_FS);
+    ropeP = compile(gl, S.ROPE_VS, S.ROPE_FS);
+  } catch (e) {
+    console.warn('[ladakh-gl]', e);
+    return null;
+  }
+
+  // ---------- geometry
+  const quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+  const layerVao = gl.createVertexArray();
+  gl.bindVertexArray(layerVao);
+  gl.enableVertexAttribArray(gl.getAttribLocation(layer.p, 'aPos'));
+  gl.vertexAttribPointer(gl.getAttribLocation(layer.p, 'aPos'), 2, gl.FLOAT, false, 0, 0);
+
+  // flag cloth: an 8×6 grid as indexed triangles, instanced
+  const GX = 8, GY = 6;
+  const grid: number[] = [], idx: number[] = [];
+  for (let j = 0; j <= GY; j++) for (let i = 0; i <= GX; i++) grid.push(i / GX, j / GY);
+  for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
+    const a = j * (GX + 1) + i, b = a + 1, c = a + GX + 1, d = c + 1;
+    idx.push(a, b, c, b, d, c);
+  }
+  const MAXF = 64;
+  const STRIDE = 10; // aA(4) aB(4) aC(2)
+  const flagData = new Float32Array(MAXF * STRIDE);
+  const flagVao = gl.createVertexArray();
+  gl.bindVertexArray(flagVao);
+  const gb = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, gb);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(grid), gl.STATIC_DRAW);
+  const aV = gl.getAttribLocation(flagP.p, 'aV');
+  gl.enableVertexAttribArray(aV);
+  gl.vertexAttribPointer(aV, 2, gl.FLOAT, false, 0, 0);
+  const ib = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+  const inst = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+  gl.bufferData(gl.ARRAY_BUFFER, flagData.byteLength, gl.DYNAMIC_DRAW);
+  for (const [name, size, off] of [['aA', 4, 0], ['aB', 4, 16], ['aC', 2, 32]] as const) {
+    const loc = gl.getAttribLocation(flagP.p, name);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, size, gl.FLOAT, false, STRIDE * 4, off);
+    gl.vertexAttribDivisor(loc, 1);
+  }
+  const ropeVao = gl.createVertexArray();
+  gl.bindVertexArray(ropeVao);
+  const ropeBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, ropeBuf);
+  const ROPE_SEG = 48;
+  const ropeData = new Float32Array((ROPE_SEG + 1) * 4);
+  gl.bufferData(gl.ARRAY_BUFFER, ropeData.byteLength, gl.DYNAMIC_DRAW);
+  const rp = gl.getAttribLocation(ropeP.p, 'aPos');
+  gl.enableVertexAttribArray(rp);
+  gl.vertexAttribPointer(rp, 2, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+
+  // ---------- layout (CSS px, relative to the hero)
+  let W = 1, H = 1, pr = 1, quality = 1;
+  let st = { l: 0, t: 0, s: 1 };
+  let ph = { l: 0, t: 0, w: 1, h: 1 }; // photo (clip) rect
+  let headerB = 72;
+  const measure = () => {
+    const hr = hero.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    const pr_ = photo.getBoundingClientRect();
+    W = Math.max(1, hr.width);
+    H = Math.max(1, hr.height);
+    st = { l: sr.left - hr.left, t: sr.top - hr.top, s: sr.width / FRAME.w };
+    ph = { l: pr_.left - hr.left, t: pr_.top - hr.top, w: pr_.width, h: pr_.height };
+    headerB = Math.max(0, (document.querySelector('header')?.getBoundingClientRect().bottom ?? 72) - hr.top + window.scrollY * 0);
+  };
+  measure();
+  const visL = () => (ph.l - st.l) / st.s;
+  const visR = () => (ph.l + ph.w - st.l) / st.s;
+
+  // ---------- textures
+  const sky = stage.querySelector('img') as HTMLImageElement | null;
+  const ext = sky?.currentSrc?.endsWith('.avif') ? 'avif' : 'webp';
+  const texPR = Math.min(window.devicePixelRatio || 1, DPR_CAP);
+  const pick = (key: Key, fw: number) => {
+    const ws = widths(key);
+    const need = fw * st.s * texPR;
+    return ws.find((w) => w >= need) ?? ws[ws.length - 1];
+  };
+  const src = (key: Key, fw: number) => `${baseOf(key)}/${key}-${pick(key, fw)}.${ext}`;
+  const files: Record<string, string> = {
+    sky: src('sky-day', L.sky.w), 'sky-night': src('sky-night', L.sky.w), hills: src('hills', L.hills.w), lake: src('lake', L.lake.w),
+    foreground: src('foreground', L.foreground.w), girl: src('girl', L.girl.w), pup: src('pup', L.pup.w), dragon: src('dragon', L.dragon.w),
+    'cat-open': src('cat-open', L.cat.w), 'cat-closed': src('cat-closed', L.cat.w), spirit: src('spirit', L.spirit.w),
+  };
+  let disposed = false;
+  let texs: Record<string, Tex> | null;
+  try {
+    texs = await loadTextures(gl, files, () => !disposed);
+  } catch (e) {
+    console.warn('[ladakh-gl] textures', e);
+    return null;
+  }
+  if (!texs) return null;
+  const T = texs;
+
+  // ---------- canvas sizing with a pixel budget + dynamic quality
+  const resizeCanvas = () => {
+    const dpr = window.devicePixelRatio || 1;
+    pr = Math.min(dpr, DPR_CAP, Math.sqrt(BUDGET / (W * H))) * quality;
+    canvas.width = Math.round(W * pr);
+    canvas.height = Math.round(H * pr);
+  };
+
+  // ---------- flag strings
+  const pageRope: Rope = { scene: false, n: 0, flags: [], pts: [], a: [0, 0], b: [0, 0], sag: 0, fw: 0, fh: 0, gap: 0, colour0: 0 };
+  const sceneRope: Rope = { scene: true, n: 0, flags: [], pts: [], a: [0, 0], b: [0, 0], sag: 0, fw: 0, fh: 0, gap: 0, colour0: 2 };
+  const ropes = [pageRope, sceneRope];
+  const layoutRopes = () => {
+    // page: hung right under the header, a little lower in the middle
+    const fw = clamp(W * 0.028, 22, 34);
+    pageRope.fw = fw; pageRope.fh = fw * 1.15; pageRope.gap = fw * 0.42;
+    pageRope.a = [-12, headerB + 6]; pageRope.b = [W + 12, headerB + 14];
+    pageRope.sag = W < 640 ? 14 : clamp(H * 0.05, 18, 46);
+    // painting: from the chorten tip down to the lake shore
+    const cssF = (x: number, y: number): [number, number] => [st.l + x * st.s, st.t + y * st.s];
+    sceneRope.a = cssF(...CHORTEN_TIP); sceneRope.b = cssF(...ROPE_END);
+    sceneRope.fw = 46 * st.s; sceneRope.fh = 54 * st.s; sceneRope.gap = 18 * st.s; sceneRope.sag = 70 * st.s;
+    for (const r of ropes) {
+      const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
+      const n = Math.max(2, Math.floor(len / (r.fw + r.gap)));
+      if (n !== r.n) { r.n = n; r.flags = Array.from({ length: n }, () => ({ gone: 0, back: 1 })); }
+    }
+  };
+  const onResize = () => { measure(); resizeCanvas(); layoutRopes(); };
+  onResize();
+  hero.prepend(canvas);
+
+  // ---------- time of day
+  const real = () => vnHour();
+  const near = (h: number, ref: number) => h + 24 * Math.round((ref - h) / 24);
+  let target = opts.hour != null ? opts.hour : real();
+  if (target < 6) target += 24;
+  const introFrom = target >= 18 ? Math.max(6, target - 12) : 6;
+  let hour = introFrom, introT = 0, nextClock = 30;
+  const INTRO = 2.6;
+
+  // ---------- input
+  const ptr = { x: -1e4, y: -1e4, px: -1e4, py: -1e4, speed: 0, last: -10, has: false };
+  const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+  let clock = 0;
+  const ripples: { x: number; y: number; t0: number; k: number }[] = [];
+  let lastRipple = -1;
+  const local = (cx: number, cy: number) => { const r = hero.getBoundingClientRect(); return [cx - r.left, cy - r.top]; };
+  const toFrame = (x: number, y: number, d: number) => { const [ox, oy] = off(d); return [(x - st.l - ox) / st.s, (y - st.t - oy) / st.s]; };
+  const inPhoto = (x: number, y: number) => x > ph.l && x < ph.l + ph.w && y > ph.t && y < ph.t + ph.h;
+  const addRipple = (x: number, y: number, k: number) => {
+    if (!inPhoto(x, y)) return;
+    const [fx, fy] = toFrame(x, y, 0.45);
+    if (fy < LAKE_SHORES[0] + 8 || fy > LAKE_SHORES[1]) return;
+    if (fx < 1250 && fy > 1150) return; // behind the mani wall / girl
+    ripples.push({ x: fx, y: fy, t0: clock, k });
+    if (ripples.length > 6) ripples.shift();
+  };
+  let loop: ReturnType<typeof frameLoop> | null = null;
+  const poke = () => loop?.poke();
+  const onMove = (e: PointerEvent) => {
+    poke();
+    const [x, y] = local(e.clientX, e.clientY);
+    const dt = Math.max(1 / 120, clock - ptr.last);
+    if (ptr.has) ptr.speed = lerp(ptr.speed, Math.hypot(x - ptr.x, y - ptr.y) / dt, 0.3);
+    ptr.px = ptr.x; ptr.py = ptr.y; ptr.x = x; ptr.y = y; ptr.last = clock; ptr.has = true;
+    if (e.pointerType === 'mouse') {
+      mouse.tx = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.ty = (e.clientY / window.innerHeight) * 2 - 1;
+      if (clock - lastRipple > 0.35 && ptr.speed > 120) { addRipple(x, y, 0.45); lastRipple = clock; }
+    }
+  };
+  const onDown = (e: PointerEvent) => {
+    poke();
+    const [x, y] = local(e.clientX, e.clientY);
+    addRipple(x, y, 1);
+  };
+  window.addEventListener('pointermove', onMove, { passive: true });
+  window.addEventListener('pointerdown', onDown, { passive: true });
+  window.addEventListener('scroll', poke, { passive: true });
+
+  // ---------- wind + gusts (shared by flags, tree, lake)
+  const gust = { x: 0, v: 0, amp: 0, life: 0, dur: 0 };
+  let nextGust = 2;
+  const windAt = (x: number) => {
+    const base = 0.55 + 0.45 * noise1(x * 0.002 - clock * 0.35);
+    const d = (x - gust.x) / 380;
+    const g = gust.amp * Math.exp(-d * d);
+    // pointer: a breeze around it, stronger when it moves
+    const pd = ptr.has ? Math.hypot(x - ptr.x, 0) : 1e4;
+    const recent = clamp(1 - (clock - ptr.last) / 1.2, 0, 1);
+    const p = recent * (0.5 + Math.min(1.4, ptr.speed / 900)) * Math.exp(-((pd / 260) ** 2));
+    return base + g + p;
+  };
+
+  // ---------- released flags
+  interface Free { x: number; y: number; vx: number; vy: number; a: number; va: number; w: number; h: number; col: number; ph: number; age: number; scene: boolean }
+  const free: Free[] = [];
+  let nextRelease = rand(6, 12);
+  const forceRelease = new URLSearchParams(window.location.search).has('flag');
+  if (forceRelease) nextRelease = 2;
+
+  // ---------- dragon (same behaviour as the forest hero, inside the painting)
+  const forceDragon = new URLSearchParams(window.location.search).get('dragon');
+  let nextDragon = forceDragon ? 1 : 4;
+  let dragon: { t0: number; dur: number; x0: number; x1: number; y0: number; y1: number; dir: number; ph: number } | null = null;
+
+  // ---------- cat blink
+  let blinkUntil = 0, nextBlink = 2.5, doubleAt = -1;
+
+  let shown = false;
+  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, dragon: false, ripples: 0 };
+  (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
+
+  const off = (d: number): [number, number] => [-mouse.x * d * 14, -mouse.y * d * 6];
+
+  // ---------- rope geometry + flag instances
+  let nFlags = 0;
+  const pushFlag = (x: number, y: number, tang: number, blow: number, w: number, h: number, col: number, phs: number, alpha: number, wind: number) => {
+    if (nFlags >= MAXF) return;
+    const o = nFlags++ * STRIDE;
+    flagData.set([x, y, tang, blow, w, h, col, phs, alpha, wind], o);
+  };
+  const ropePoint = (r: Rope, t: number, sway: number): [number, number] => {
+    const x = lerp(r.a[0], r.b[0], t), y = lerp(r.a[1], r.b[1], t);
+    return [x, y + Math.sin(Math.PI * t) * (r.sag + sway)];
+  };
+  const buildFlags = (r: Rope, dt: number, g: Grade) => {
+    const start = nFlags;
+    const sway = Math.sin(clock * 0.9) * 3 + noise1(clock * 0.4 + (r.scene ? 9 : 0)) * 4;
+    const pts: [number, number][] = [];
+    for (let i = 0; i <= ROPE_SEG; i++) pts.push(ropePoint(r, i / ROPE_SEG, sway));
+    r.pts = pts;
+    const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
+    const used = r.n * (r.fw + r.gap) - r.gap;
+    const t0 = (len - used) / 2 / len;
+    for (let i = 0; i < r.n; i++) {
+      const f = r.flags[i];
+      if (f.gone > 0) { f.gone -= dt; if (f.gone <= 0) f.back = 0; continue; }
+      f.back = Math.min(1, f.back + dt / 2.5);
+      const ta = t0 + (i * (r.fw + r.gap)) / len, tb = ta + r.fw / len;
+      const [x0, y0] = ropePoint(r, ta, sway), [x1, y1] = ropePoint(r, tb, sway);
+      const tang = Math.atan2(y1 - y0, x1 - x0);
+      const w = windAt(x0) * (r.scene ? 0.8 : 1);
+      const blow = clamp(0.25 + w * 0.55 + noise1(clock * 0.8 + i * 1.7) * 0.18, 0.05, 1.45);
+      pushFlag(x0, y0, tang, blow, Math.hypot(x1 - x0, y1 - y0), r.fh, (i + r.colour0) % 5, i * 2.3 + (r.scene ? 5 : 0), f.back, w);
+    }
+    return [start, nFlags] as const;
+  };
+
+  const releaseOne = () => {
+    const r = Math.random() < 0.75 || !inView() ? pageRope : sceneRope;
+    const cands = r.flags.map((f, i) => [f, i] as const).filter(([f]) => f.gone <= 0 && f.back >= 1);
+    if (!cands.length) return;
+    const [f, i] = cands[Math.floor(Math.random() * cands.length)];
+    const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
+    const used = r.n * (r.fw + r.gap) - r.gap;
+    const ta = (len - used) / 2 / len + (i * (r.fw + r.gap)) / len;
+    const [x, y] = ropePoint(r, ta, 0);
+    free.push({ x, y, vx: rand(60, 120), vy: rand(-50, -15), a: 0, va: rand(-1.2, 1.2), w: r.fw, h: r.fh, col: (i + r.colour0) % 5, ph: rand(0, 9), age: 0, scene: r.scene });
+    f.gone = rand(7, 12);
+  };
+  const inView = () => true;
+
+  const step = (dt: number) => {
+    clock += dt;
+    stats.pr = Math.round(pr * 100) / 100; stats.w = canvas.width; stats.h = canvas.height;
+
+    if (opts.hour == null && clock > nextClock) { target = near(real(), hour); nextClock = clock + 30; }
+    if (introT < INTRO) {
+      introT = Math.min(INTRO, introT + dt);
+      const u = introT / INTRO;
+      hour = lerp(introFrom, target, u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+    } else hour = lerp(hour, target, Math.min(1, dt * 2));
+    const g = grade(hour);
+
+    mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 4);
+    mouse.y += (mouse.ty - mouse.y) * Math.min(1, dt * 4);
+    ptr.speed *= Math.pow(0.2, dt);
+
+    // gusts roll across left → right
+    nextGust -= dt;
+    if (gust.dur > 0) {
+      gust.life += dt; gust.x += gust.v * dt;
+      gust.amp = Math.sin(Math.PI * clamp(gust.life / gust.dur, 0, 1)) * 0.9;
+      if (gust.life >= gust.dur) { gust.dur = 0; gust.amp = 0; }
+    } else if (nextGust <= 0) {
+      gust.dur = rand(3, 5.5); gust.x = -400; gust.v = (W + 800) / gust.dur; gust.life = 0; nextGust = rand(5, 11);
+    }
+
+    // released flags: carried by the wind, tumbling, rising a little, then gone
+    nextRelease -= dt;
+    if (nextRelease <= 0) { releaseOne(); nextRelease = forceRelease ? rand(3, 5) : rand(9, 18); }
+    for (let i = free.length - 1; i >= 0; i--) {
+      const f = free[i];
+      f.age += dt;
+      const w = windAt(f.x);
+      f.vx += (w * 140 + 30 - f.vx) * Math.min(1, dt * 0.8);
+      f.vy += (-12 + Math.sin(clock * 1.3 + f.ph) * 40 - f.vy) * Math.min(1, dt * 0.9);
+      f.x += f.vx * dt; f.y += f.vy * dt;
+      f.a += (f.va + Math.sin(clock * 1.7 + f.ph) * 0.8) * dt;
+      if (f.x > W + 120 || f.y < -120 || f.age > 22) free.splice(i, 1);
+    }
+
+    // ripples age out
+    for (let i = ripples.length - 1; i >= 0; i--) if (clock - ripples[i].t0 > 3.2) ripples.splice(i, 1);
+
+    // dragon: off one side → across the sky band of the painting
+    if (!dragon && clock >= nextDragon) {
+      const dir = forceDragon === 'l' ? -1 : forceDragon === 'r' ? 1 : Math.random() < 0.5 ? -1 : 1;
+      const top = Math.max(visL() > -1e9 ? (ph.t - st.t) / st.s : 0, 0) + 120;
+      const ys = [Math.max(top, 160), Math.max(top, 160) + 260];
+      const y0 = rand(ys[0], ys[1]);
+      const half = L.dragon.w / 2 + 80;
+      const a = visR() + half, b = visL() - half;
+      const [x0, x1] = dir < 0 ? [a, b] : [b, a];
+      dragon = { t0: clock, dur: clamp(Math.abs(x1 - x0) / 140, 10, 18), x0, x1, y0, y1: clamp(y0 + rand(-60, 60), ys[0], ys[1] + 40), dir, ph: rand(0, 10) };
+      nextDragon = clock + rand(25, 35);
+    }
+
+    if (clock > nextBlink) { blinkUntil = clock + 0.14; if (Math.random() < 0.25) doubleAt = clock + 0.3; nextBlink = clock + rand(2.2, 6.5); }
+    if (doubleAt > 0 && clock > doubleAt) { blinkUntil = clock + 0.12; doubleAt = -1; }
+
+    stats.hour = Math.round((((hour % 24) + 24) % 24) * 100) / 100;
+    stats.night = Math.round(g.night * 100) / 100;
+    stats.free = free.length; stats.dragon = !!dragon; stats.ripples = ripples.length;
+    draw(g, dt);
+
+    if (!shown) {
+      shown = true;
+      canvas.style.opacity = '1';
+      window.setTimeout(() => { if (!disposed) hero.dataset.gl = 'true'; }, 700);
+    }
+  };
+
+  // ---------- drawing
+  const nightMix = (g: Grade) => clamp((g.night - 0.2) / 0.6, 0, 1);
+  const sunCss = (g: Grade): [number, number] => {
+    // the light source drifts across the painting with the day; moon at night
+    const a = g.night > 0.5 ? clamp(1 - g.moonArc, 0, 1) : clamp(g.arc, 0, 1);
+    return [ph.l + ph.w * lerp(0.08, 0.92, a), ph.t + ph.h * (0.18 + 0.12 * Math.abs(a - 0.5) * 2)];
+  };
+  const setGrade = (u: (n: string) => WebGLUniformLocation | null, g: Grade, far: number, glowK: number) => {
+    gl.uniform3fv(u('uMul'), lerp3(g.nearMul, g.farMul, far));
+    gl.uniform3fv(u('uAdd'), lerp3(g.nearAdd, g.farAdd, far));
+    gl.uniform1f(u('uSat'), lerp(g.nearSat, g.farSat, far));
+    gl.uniform1f(u('uGlowK'), glowK);
+    const [sx, sy] = sunCss(g);
+    gl.uniform4f(u('uSun'), sx, sy, Math.max(ph.w, ph.h) * 0.5, g.glowStr);
+    gl.uniform3fv(u('uGlowCol'), g.glow);
+  };
+
+  const draw = (g: Grade, dt: number) => {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    // ---- the painting, clipped to the photo
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(Math.floor(ph.l * pr), Math.floor((H - ph.t - ph.h) * pr), Math.ceil(ph.w * pr), Math.ceil(ph.h * pr));
+    const look = (cx: number) => (ptr.has ? clamp((ptr.x - (st.l + cx * st.s)) / (W * 0.5), -1, 1) : 0);
+    const catR = rectOf(L.cat), pupR = rectOf(L.pup), spR = rectOf(L.spirit);
+    const draws: Draw[] = [
+      { tex: 'sky', rect: rectOf(L.sky), depth: 0.04, mode: MODE.sky, far: 1, glowK: 1 },
+    ];
+    if (dragon) {
+      const u = (clock - dragon.t0) / dragon.dur;
+      if (u >= 1) dragon = null;
+      else {
+        const x = lerp(dragon.x0, dragon.x1, u);
+        const y = lerp(dragon.y0, dragon.y1, u) + 28 + Math.sin(clock * 0.55 + dragon.ph) * 18 + wobble(clock * 0.3, 3) * 10;
+        const vy = (dragon.y1 - dragon.y0) / (dragon.x1 - dragon.x0) + Math.cos(clock * 0.55 + dragon.ph) * 0.004;
+        const r = rectOf(L.dragon);
+        draws.push({ tex: 'dragon', rect: [x - r[2] / 2, y - r[3] / 2, r[2], r[3]], depth: 0.1, mode: MODE.dragon, far: lerp(0.55, 0.12, g.night), glowK: 0.6,
+          pivot: [0.5, 0.5], xf: [0, 0, clamp(Math.atan(vy) * 0.6, -0.12, 0.12), 1], flip: dragon.dir < 0, margin: 20 });
+      }
+    }
+    draws.push(
+      { tex: 'hills', rect: rectOf(L.hills), depth: 0.2, mode: MODE.plain, far: 0.8, glowK: 0.7 },
+      { tex: 'lake', rect: rectOf(L.lake), depth: 0.3, mode: MODE.lake, far: 0.6, glowK: 0.8, margin: 12 },
+      { tex: 'spirit', rect: spR, depth: 0.5, mode: MODE.char, far: 0.3, glowK: 0.3, pivot: [0.5, 1],
+        xf: [0, 0, (look(spR[0] + spR[2] / 2) * 8 + wobble(clock * 0.4, 7) * 2) * DEG, 1] },
+      { tex: 'foreground', rect: rectOf(L.foreground), depth: 0.5, mode: MODE.fg, far: 0.35, glowK: 0.4, margin: 16 },
+      { tex: clock < blinkUntil ? 'cat-closed' : 'cat-open', rect: catR, depth: 0.5, mode: MODE.char, far: 0.3, glowK: 0.3,
+        pivot: [640 / 1183, 375 / 1037], xf: [0, 0, (look(catR[0] + catR[2] * 0.8) * 3 + wobble(clock * 0.2, 6)) * DEG, 1] },
+      { tex: 'girl', rect: rectOf(L.girl), depth: 0.55, mode: MODE.char, far: 0.25, glowK: 0.3 },
+      { tex: 'pup', rect: pupR, depth: 0.55, mode: MODE.char, far: 0.25, glowK: 0.3, pivot: [0.5, 0.95],
+        xf: [0, 0, (wobble(clock * 0.3, 2) * 2.5 + look(pupR[0] + pupR[2] / 2) * 4) * DEG, 1] },
+    );
+
+    const { u } = layer;
+    gl.useProgram(layer.p);
+    gl.bindVertexArray(layerVao);
+    gl.uniform3f(u('uStage'), st.l, st.t, st.s);
+    gl.uniform2f(u('uRes'), W, H);
+    gl.uniform1f(u('uTime'), clock);
+    gl.uniform1f(u('uWind'), windAt(st.l + 2450 * st.s) - 0.5);
+    gl.uniform1f(u('uNight'), g.night);
+    gl.uniform3fv(u('uSkyTop'), g.skyTop);
+    gl.uniform3fv(u('uSkyHor'), g.skyHor);
+    gl.uniform1f(u('uSkyMix'), g.skyMix * 0.8);
+    gl.uniform2f(u('uSkyBand'), ph.t, st.t + 900 * st.s);
+    gl.uniform2f(u('uLake'), LAKE_SHORES[0], LAKE_SHORES[1]);
+    gl.uniform1f(u('uSpark'), clamp(g.glowStr * 2.2 + 0.35, 0, 1.2));
+    const rip: number[] = [];
+    for (let i = 0; i < 6; i++) { const r = ripples[i]; rip.push(...(r ? [r.x, r.y, clock - r.t0, r.k] : [0, 0, 0, 0])); }
+    gl.uniform4fv(u('uRipple[0]'), rip);
+    gl.uniform4f(u('uWave'), 9, 1.4, 4.2, 0.96);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, T['sky-night'].t);
+    gl.uniform1i(u('uNightTex'), 1);
+    const [mx0, my0] = sunCss(g);
+    for (const d of draws) {
+      const [ox, oy] = off(d.depth);
+      gl.uniform2f(u('uOff'), ox, oy);
+      setGrade(u, g, d.far, d.glowK);
+      const tx = T[d.tex];
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tx.t);
+      gl.uniform1i(u('uTex'), 0);
+      gl.uniform4fv(u('uRect'), d.rect);
+      gl.uniform4fv(u('uXf'), d.xf ?? [0, 0, 0, 1]);
+      gl.uniform2fv(u('uPivot'), d.pivot ?? [0.5, 0.5]);
+      gl.uniform1f(u('uMargin'), d.margin ?? 0);
+      gl.uniform1i(u('uMode'), d.mode);
+      gl.uniform2f(u('uTexel'), 1 / tx.w, 1 / tx.h);
+      gl.uniform1f(u('uAlpha'), d.alpha ?? 1);
+      gl.uniform1f(u('uFlip'), d.flip ? 1 : 0);
+      gl.uniform1f(u('uNightMix'), d.mode === MODE.sky ? nightMix(g) : 0);
+      gl.uniform1f(u('uOutline'), d.mode === MODE.dragon ? 0.55 : 0);
+      const cx = st.l + (d.rect[0] + d.rect[2] / 2) * st.s, cy = st.t + (d.rect[1] + d.rect[3] / 2) * st.s;
+      const ml = Math.hypot(mx0 - cx, my0 - cy) || 1;
+      gl.uniform3f(u('uMoonRim'), ((mx0 - cx) / ml) * (d.flip ? -1 : 1), (my0 - cy) / ml, g.night * (d.mode === MODE.dragon ? 1.6 : 0.8));
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+
+    // ---- flags: scene string (clipped, graded), then the page string + free flags (whole hero)
+    nFlags = 0;
+    const [s0, s1] = buildFlags(sceneRope, dt, g);
+    const [p0, p1] = buildFlags(pageRope, dt, g);
+    const f0 = nFlags;
+    for (const f of free) {
+      const fade = clamp(f.age / 0.3, 0, 1) * clamp((22 - f.age) / 2, 0, 1);
+      pushFlag(f.x, f.y, f.a, clamp(Math.atan2(f.vx, 40) * 0.9, 0.2, 1.4), f.w, f.h, f.col, f.ph, fade, windAt(f.x) + 0.6);
+    }
+    const f1 = nFlags;
+    stats.flags = nFlags;
+    gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, flagData, 0, nFlags * STRIDE);
+
+    const rope = (r: Rope, col: [number, number, number, number], width: number) => {
+      gl.useProgram(ropeP.p);
+      gl.uniform2f(ropeP.u('uRes'), W, H);
+      gl.uniform4fv(ropeP.u('uCol'), col);
+      for (let i = 0; i <= ROPE_SEG; i++) {
+        const [x, y] = r.pts[i];
+        ropeData.set([x, y - width / 2, x, y + width / 2], i * 4);
+      }
+      gl.bindVertexArray(ropeVao);
+      gl.bindBuffer(gl.ARRAY_BUFFER, ropeBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, ropeData);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, (ROPE_SEG + 1) * 2);
+    };
+    const flags = (a: number, b: number, gradeK: number) => {
+      if (b <= a) return;
+      gl.useProgram(flagP.p);
+      gl.uniform1f(flagP.u('uTime'), clock);
+      gl.uniform2f(flagP.u('uRes'), W, H);
+      gl.uniform1f(flagP.u('uGradeK'), gradeK);
+      gl.uniform1f(flagP.u('uNight'), g.night);
+      setGrade(flagP.u, g, 0.3, 0.3);
+      gl.bindVertexArray(flagVao);
+      // instance attributes start at instance `a`
+      for (const [name, size, off] of [['aA', 4, 0], ['aB', 4, 16], ['aC', 2, 32]] as const) {
+        const loc = gl.getAttribLocation(flagP.p, name);
+        gl.bindBuffer(gl.ARRAY_BUFFER, inst);
+        gl.vertexAttribPointer(loc, size, gl.FLOAT, false, STRIDE * 4, a * STRIDE * 4 + off);
+      }
+      gl.drawElementsInstanced(gl.TRIANGLES, idx.length, gl.UNSIGNED_SHORT, 0, b - a);
+    };
+    const night = g.night;
+    rope(sceneRope, [lerp(0.32, 0.2, night), lerp(0.27, 0.2, night), lerp(0.22, 0.26, night), 0.85], Math.max(1, 2.4 * st.s));
+    flags(s0, s1, 1);
+    gl.disable(gl.SCISSOR_TEST);
+    rope(pageRope, night > 0.5 ? [0.78, 0.74, 0.66, 0.8] : [0.42, 0.37, 0.28, 0.85], 1.5);
+    flags(p0, p1, 0);
+    flags(f0, f1, 0);
+  };
+
+  // ---------- run / pause (frame budget in ../gl/core)
+  loop = frameLoop({
+    observe: hero,
+    step,
+    idle: () => !dragon && free.length === 0 && ripples.length === 0 && introT >= INTRO,
+    onQuality: (q) => { quality = q; resizeCanvas(); },
+    stats: stats as unknown as LoopStats,
+  });
+  const ro = new ResizeObserver(() => onResize());
+  ro.observe(hero);
+  ro.observe(photo);
+  const onLost = (e: Event) => { e.preventDefault(); dispose(); opts.onFail?.(); };
+  canvas.addEventListener('webglcontextlost', onLost);
+  loop.start();
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    loop?.dispose();
+    ro.disconnect();
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerdown', onDown);
+    window.removeEventListener('scroll', poke);
+    delete hero.dataset.gl;
+    canvas.remove();
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  return { dispose };
+}
+
+export type { Placement };
+export { aspect };

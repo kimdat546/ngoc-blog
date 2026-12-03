@@ -1,0 +1,211 @@
+/* GLSL for the Ladakh hero. Layers are positioned in frame px of the
+   2752×1600 painting (uStage maps to CSS px, uOff adds parallax); prayer flags
+   are instanced cloth quads in CSS px. Shared chunks come from the forest hero. */
+import { NOISE, MAP, GRADE, LAYER_VS } from '../gl/shaders';
+
+export { LAYER_VS };
+
+export const LAYER_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vUv; in vec2 vFrame; in vec2 vCss;
+uniform sampler2D uTex;
+uniform int uMode;      // 0 plain, 1 sky, 2 lake, 3 foreground (apricot tree sways), 4 dragon, 5 character
+uniform vec2 uTexel;
+uniform float uTime; uniform float uWind; // 0 calm … ~2 strong
+uniform vec3 uSkyTop, uSkyHor; uniform float uSkyMix; uniform vec2 uSkyBand;
+uniform float uAlpha; uniform vec4 uRect; uniform vec3 uStage;
+uniform float uNight;
+uniform sampler2D uNightTex; uniform float uNightMix;
+uniform float uFlip; uniform vec4 uWave; uniform float uOutline;
+uniform vec3 uMoonRim;
+uniform vec4 uRipple[6];        // frame x, y, age (s), strength (0 = off)
+uniform vec2 uLake;             // frame y of the far shore, of the near shore
+uniform float uSpark;           // sun sparkle strength on the water
+${NOISE}
+${GRADE}
+out vec4 o;
+
+vec4 tex(vec2 uv, vec2 uv0){
+  vec4 c = textureGrad(uTex, uv, dFdx(uv0), dFdy(uv0));
+  vec2 e = smoothstep(vec2(0), uTexel, uv) * smoothstep(vec2(0), uTexel, 1. - uv);
+  return c * e.x * e.y;
+}
+float stars(vec2 css, float cellPx, float thresh, float t){
+  vec2 cell = floor(css / cellPx);
+  float h = hash12(cell);
+  if (h < thresh) return 0.;
+  vec2 sc = (cell + .5 + (vec2(hash12(cell+3.1), hash12(cell+7.7)) - .5)*.7) * cellPx;
+  float sz = .5 + .45*hash12(cell+1.3);
+  float d = length(css - sc);
+  float tw = pow(.5 + .5*sin(t*(.8 + fract(h*37.)*2.2) + h*91.), 2.);
+  return exp(-d*d/(2.*sz*sz)) * (.35 + .9*tw);
+}
+
+void main(){
+  vec2 uv = vUv;
+  vec2 dpx = vec2(0);
+  float lakeLight = 0.;
+  if (uFlip > .5) uv.x = 1. - uv.x;
+
+  if (uMode == 4) { // dragon: small wave from the head down to the tail
+    float fromHead = abs(uv.x - uWave.w);
+    float wgt = smoothstep(.06, .7, fromHead);
+    dpx.y += sin(fromHead * uWave.y * 6.2832 - uTime * uWave.z) * uWave.x * wgt;
+  } else if (uMode == 3) { // apricot tree crown sways; trunk, chorten, rocks stay put
+    vec2 f = vFrame;
+    float crown = smoothstep(2275., 2330., f.x) * (1. - smoothstep(2690., 2740., f.x))
+                * smoothstep(830., 880., f.y) * (1. - smoothstep(1060., 1170., f.y));
+    crown *= mix(1., smoothstep(10., 70., abs(f.x - 2455.)), smoothstep(980., 1080., f.y)); // keep the trunk
+    float w = (vnoise(vec2(f.x*.006 - uTime*.8, f.y*.005)) - .5) * 1.4 + .35 * uWind;
+    dpx.x += w * 7. * crown;
+    dpx.y += (vnoise(vec2(f.x*.012, uTime*1.1)) - .5) * 2.2 * crown;
+  } else if (uMode == 2) { // Pangong: shimmer + touch ripples, bigger toward the viewer
+    float near = smoothstep(uLake.x, uLake.y, vFrame.y);
+    float k = .25 + near;
+    float t = uTime;
+    float sh = vnoise(vec2(vFrame.x*.0045 - t*.18, vFrame.y*.03 - t*.55)) - .5;
+    float sh2 = vnoise(vec2(vFrame.x*.011 + t*.25, vFrame.y*.06 + t*.3)) - .5;
+    dpx += vec2(sh2 * 2.5, sh * 5.) * k * (.7 + .3*uWind);
+    for (int i = 0; i < 6; i++) {
+      vec4 r = uRipple[i];
+      if (r.w <= 0.) continue;
+      vec2 d = (vFrame - r.xy) * vec2(1., 3.4); // perspective: flat ellipses
+      float dist = length(d);
+      float front = r.z * 230.;
+      float ring = exp(-pow((dist - front) / 55., 2.)) * exp(-r.z * 1.1) * r.w;
+      float wave = sin(dist * .075 - r.z * 7.);
+      dpx += normalize(d + 1e-3) * vec2(1., .3) * wave * ring * 9.;
+      lakeLight += wave * ring * .18;
+    }
+  }
+
+  vec2 uv0 = vUv;
+  uv -= dpx / uRect.zw;
+  vec4 c = tex(uv, uv0);
+  if (uMode == 4 && uOutline > 0.) {
+    float an = 0.;
+    for (int i = 0; i < 8; i++) {
+      float ang = float(i) * .7854;
+      an = max(an, tex(uv + vec2(cos(ang), sin(ang)) * uTexel * 2.5, uv0).a);
+    }
+    float ol = an * (1. - c.a) * uOutline;
+    c += vec4(vec3(.12, .2, .26) * ol, ol);
+  }
+  float rim = 0.;
+  if (uMoonRim.z > 0. && (uMode == 4 || uMode == 5)) {
+    float ahead = tex(uv + uMoonRim.xy * uTexel * 3.5, uv0).a;
+    rim = clamp(c.a - ahead, 0., 1.) * uMoonRim.z;
+  }
+  if (c.a <= .002) discard;
+
+  vec3 rgb = c.rgb / c.a;
+  vec3 add = vec3(0);
+  if (uMode == 1) {
+    float t = clamp((vCss.y - uSkyBand.x) / (uSkyBand.y - uSkyBand.x), 0., 1.);
+    vec3 g = mix(uSkyTop, uSkyHor, t*t*(3.-2.*t));
+    float l = dot(rgb, vec3(.299,.587,.114));
+    // only the open sky takes the gradient; snow peaks (bright, low in the frame) keep their paint
+    float sky = 1. - smoothstep(.55, .85, l) * smoothstep(.35, .6, vUv.y);
+    rgb = mix(rgb, g * (.45 + .75*l), uSkyMix * sky);
+    if (uNight > .01) add += vec3(.85, .9, 1.) * stars(vCss, 14., .975, uTime) * uNight * (1. - smoothstep(.5, .7, vUv.y));
+  }
+  if (uMode == 2) {
+    float near = smoothstep(uLake.x, uLake.y, vFrame.y);
+    // sun glitter: short-lived bright points on the wave crests
+    vec2 cell = floor(vCss / vec2(5., 3.));
+    float h = hash12(cell + floor(uTime * 3.));
+    float crest = smoothstep(.55, .8, vnoise(vec2(vFrame.x*.02 - uTime*.4, vFrame.y*.09 + uTime*.7)));
+    float glit = step(.985 - near*.01, h) * crest;
+    add += vec3(1., .97, .9) * glit * uSpark * (1. - uNight);
+    // night: reflected stars, wobbling with the water
+    if (uNight > .01) {
+      vec2 sp = vCss + vec2(sin(uTime*1.3 + vCss.y*.3)*1.2, 0.);
+      add += vec3(.8, .88, 1.) * stars(sp, 12., .982, uTime*1.3) * uNight * (1. - near*.6) * .8;
+    }
+    rgb += lakeLight;
+  }
+  rgb = grade(rgb, 1., vCss);
+  if (uMode == 1 && uNightMix > 0.) {
+    vec4 n = textureGrad(uNightTex, uv, dFdx(uv0), dFdy(uv0));
+    rgb = mix(rgb, n.rgb / max(n.a, .001) * 1.05, uNightMix);
+  }
+  rgb += add;
+  rgb += vec3(.55, .72, 1.) * rim * .5;
+  o = vec4(rgb * c.a, c.a) * uAlpha;
+}`;
+
+/* Lungta prayer flags: instanced cloth quads (a small grid each), CSS px.
+   Attached flags hang from the rope and blow out with the wind; released ones
+   tumble freely. Colour order blue, white, red, green, yellow. */
+export const FLAG_VS = /* glsl */ `#version 300 es
+in vec2 aV;          // u across (0..1), v down (0..1)
+in vec4 aA;          // anchor css x, y; rope tangent angle; blow angle (0 = hanging, ~1.5 = streaming)
+in vec4 aB;          // width, height, colour index, phase
+in vec2 aC;          // alpha, wind strength
+uniform float uTime;
+uniform vec2 uRes;
+out vec2 vUv; out float vShade; out float vA; out float vCol; out vec2 vCss; out float vPh;
+void main(){
+  vec2 tg = vec2(cos(aA.z), sin(aA.z));
+  float th = aA.w;
+  vec2 d = vec2(sin(th), cos(th));              // down, rotated toward +x by the wind
+  vec2 n = vec2(-d.y, d.x);
+  float u = aV.x, v = aV.y;
+  float w = aC.y;
+  // travelling wave down the cloth, growing away from the rope
+  float ph = v * 4.2 + u * 1.3 - uTime * (4. + 3.*w) + aB.w;
+  float amp = aB.y * (.05 + .07*w) * v;
+  vec2 p = aA.xy + tg * u * aB.x + d * v * aB.y + n * sin(ph) * amp;
+  p.y += sin(u * 3.1 + uTime*2. + aB.w) * aB.y * .03 * v; // small cross ripple
+  vCss = p;
+  vec2 c = p / uRes * 2. - 1.;
+  gl_Position = vec4(c.x, -c.y, 0., 1.);
+  vUv = aV; vShade = cos(ph) * (.4 + .6*v); vA = aC.x; vCol = aB.z; vPh = aB.w;
+}`;
+
+export const FLAG_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vUv; in float vShade; in float vA; in float vCol; in vec2 vCss; in float vPh;
+uniform float uGradeK;  // 0 page flags (paper isn't graded) … 1 flags inside the painting
+uniform float uNight;
+${NOISE}
+${GRADE}
+out vec4 o;
+vec3 pal(float i){
+  return i < .5 ? vec3(.23,.43,.69) : i < 1.5 ? vec3(.96,.95,.9) : i < 2.5 ? vec3(.74,.25,.21) : i < 3.5 ? vec3(.25,.5,.29) : vec3(.92,.76,.3);
+}
+void main(){
+  vec2 q = vUv;
+  // frayed, slightly irregular bottom + side edges
+  float fray = .9 + .1 * vnoise(vec2(q.x * 26. + vPh*7., 1.));
+  if (q.y > fray) discard;
+  float side = min(q.x, 1. - q.x);
+  float a = smoothstep(0., .025, side) * vA;
+  if (a < .003) discard;
+  vec3 c = pal(vCol);
+  // block print: a faded square + a few lines of script, never legible text
+  vec2 m = abs(q - vec2(.5, .48));
+  float frame = step(max(m.x, m.y * .8), .3) * (1. - step(max(m.x, m.y * .8), .27));
+  float lines = step(.3, fract(q.y * 7.)) * (1. - step(.42, fract(q.y * 7.))) * step(.62, vnoise(vec2(q.x * 30. + vPh, floor(q.y * 7.))));
+  float ink = max(frame * .9, lines * step(m.x, .36) * step(.12, q.y) * step(q.y, .82));
+  c = mix(c, c * .45, ink * .35);
+  // cloth: weave + light from the wave
+  c *= .9 + .06 * vnoise(q * vec2(80., 60.)) + vShade * .12;
+  c *= 1. - .1 * smoothstep(.6, 1., q.y); // weathered hem
+  vec3 g = grade(c, 1., vCss);
+  c = mix(c * (1. - .15 * uNight), g, uGradeK);
+  o = vec4(c * a, a);
+}`;
+
+/* The rope the flags hang from: a thin strip along a polyline (CPU-built). */
+export const ROPE_VS = /* glsl */ `#version 300 es
+in vec2 aPos; // css
+uniform vec2 uRes;
+void main(){ vec2 c = aPos / uRes * 2. - 1.; gl_Position = vec4(c.x, -c.y, 0., 1.); }`;
+export const ROPE_FS = /* glsl */ `#version 300 es
+precision highp float;
+uniform vec4 uCol;
+out vec4 o;
+void main(){ o = vec4(uCol.rgb * uCol.a, uCol.a); }`;
+
+export { MAP };
