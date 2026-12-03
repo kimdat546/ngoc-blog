@@ -34,7 +34,7 @@ export default function PostView({ post, related, excerpt }: { post: BlogPost; r
       </header>
 
       {post.image && (
-        <div className="relative z-10 mx-auto mt-10 max-w-4xl px-1 sm:px-6">
+        <div className="relative z-10 mx-auto mt-20 max-w-4xl px-1 sm:px-6">
           <Wash src={post.image} width={1400} aspect="16/9" seed={2} color={swatchFor(post.categorySlug).paint} priority className="pl-cover" />
           <Note arrow="down-left" className="fr-extra -top-9 right-2 hidden sm:inline-flex">
             tranh mở đầu

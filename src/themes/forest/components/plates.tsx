@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import type { PostSummary } from "@/lib/blogData";
 import { contentfulImageUrl } from "@/lib/gallery";
-import { dabMask, plateMask } from "./edges";
+import { dabMask } from "./edges";
 import { swatchFor, type Swatch } from "./palette";
 import { formatDateVi } from "./ui";
 
@@ -59,18 +59,43 @@ export function Note({
   );
 }
 
-/** Small category label in Ngọc's handwriting with the category's paint dab. */
+/** Category in Ngọc's handwriting, underlined with a stroke of its own paint. */
 export function CatTag({ slug, name, seed = 1, className = "" }: { slug?: string | null; name: string; seed?: number; className?: string }) {
   const sw = swatchFor(slug);
   return (
-    <Link href={slug ? `/category/${slug}` : "/posts"} className={`pl-tag ${className}`} style={swVars(sw)}>
-      <Dab color={sw.paint} seed={seed} className="size-4" />
+    <Link href={slug ? `/category/${slug}` : "/posts"} className={`pl-tag ${className}`} style={swVars(sw)} data-stroke={seed % 3}>
       {name}
     </Link>
   );
 }
 
-/** Just the painted picture (also used for the post cover). */
+/* ---------- deckled mount ---------- */
+// A crisp, slightly irregular paper edge (clip-path, no blur): small random steps
+// along each side like hand-torn deckle, computed once per seed.
+const deckleCache = new Map<number, string>();
+function deckle(seed: number) {
+  const hit = deckleCache.get(seed);
+  if (hit) return hit;
+  const r = (k: number) => {
+    const x = Math.sin(seed * 97.13 + k * 12.77) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  const pts: string[] = [];
+  const N = 26;
+  let k = 0;
+  const j = () => (r(k++) * 2.6).toFixed(2);
+  for (let i = 0; i < N; i++) pts.push(`${((i / N) * 100).toFixed(2)}% ${j()}px`);
+  for (let i = 0; i < N; i++) pts.push(`calc(100% - ${j()}px) ${((i / N) * 100).toFixed(2)}%`);
+  for (let i = 0; i < N; i++) pts.push(`${(100 - (i / N) * 100).toFixed(2)}% calc(100% - ${j()}px)`);
+  for (let i = 0; i < N; i++) pts.push(`${j()}px ${(100 - (i / N) * 100).toFixed(2)}%`);
+  const s = `polygon(${pts.join(",")})`;
+  deckleCache.set(seed, s);
+  return s;
+}
+
+const LOOKS_LIKE_ARTWORK = /(png|logo|quote|screenshot)/i;
+
+/** The picture in a cream deckled mount, a stroke of paint peeking from behind it. */
 export function Wash({
   src,
   width,
@@ -81,6 +106,7 @@ export function Wash({
   alt = "",
   className = "",
   children,
+  foot,
 }: {
   src?: string | null;
   width: number;
@@ -91,26 +117,28 @@ export function Wash({
   alt?: string;
   className?: string;
   children?: ReactNode;
+  /** written on the mount's bottom margin */
+  foot?: ReactNode;
 }) {
-  const m = plateMask(seed);
-  const b = dabMask(seed + 2);
+  const m = dabMask(seed + 2);
+  const art = !!src && LOOKS_LIKE_ARTWORK.test(src.split("?")[0].split("/").pop() ?? "");
+  // artwork (quotes, posters) is landscape; in a portrait frame it would float in empty paper
+  const [aw, ah] = aspect.split("/").map(Number);
+  const ratio = art && aw < ah ? "4/3" : aspect;
   return (
-    <div className={`pl-plate ${className}`} style={{ ["--c" as string]: color }}>
-      <span className="pl-bloom" aria-hidden="true" style={{ maskImage: b, WebkitMaskImage: b }} />
-      <span className="pl-ticks" aria-hidden="true" />
-      <div className="pl-wash" style={{ aspectRatio: aspect, maskImage: m, WebkitMaskImage: m }}>
-        {src ? (
-          <img
-            src={contentfulImageUrl(src, width)}
-            alt={alt}
-            loading={priority ? "eager" : "lazy"}
-            fetchPriority={priority ? "high" : "low"}
-            decoding="async"
-            data-fit={/(png|logo|quote|screenshot)/i.test(src.split("?")[0].split("/").pop() ?? "") ? "contain" : undefined}
-          />
-        ) : (
-          <span className="pl-empty" />
-        )}
+    <div className={`pl-plate ${className}`} style={{ ["--c" as string]: color }} data-side={seed % 2 ? "r" : "l"}>
+      <span className="pl-paint" aria-hidden="true" style={{ maskImage: m, WebkitMaskImage: m }} />
+      <div className="pl-shadow">
+        <div className="pl-mount" style={{ clipPath: deckle(seed % 5) }}>
+          <div className="pl-wash" style={{ aspectRatio: ratio }} data-fit={art ? "contain" : undefined}>
+            {src ? (
+              <img src={contentfulImageUrl(src, width)} alt={alt} loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "low"} decoding="async" />
+            ) : (
+              <span className="pl-empty" />
+            )}
+          </div>
+          {foot && <div className="pl-foot">{foot}</div>}
+        </div>
       </div>
       {children}
     </div>
@@ -128,7 +156,6 @@ export function Plate({
   priority = false,
   headingLevel = 3,
   note,
-  tagSide = "left",
   extra,
   className = "",
 }: {
@@ -140,8 +167,7 @@ export function Plate({
   priority?: boolean;
   headingLevel?: 2 | 3;
   note?: ReactNode;
-  tagSide?: "left" | "right";
-  /** a character or note placed on the plate */
+  /** a character placed on the plate */
   extra?: ReactNode;
   className?: string;
 }) {
@@ -152,14 +178,24 @@ export function Plate({
   return (
     <article className={`pl group relative pl-${size} ${className}`} style={swVars(sw)}>
       <div className="relative">
-        <Link href={`/post/${post.slug}`} tabIndex={-1} aria-hidden="true" className="block">
-          <Wash src={post.image} width={px} aspect={aspect} seed={index} color={sw.paint} priority={priority} />
-        </Link>
-        {post.category && <CatTag slug={post.categorySlug} name={post.category} seed={index + 1} className={`pl-tag-on ${tagSide === "right" ? "pl-tag-r" : ""}`} />}
-        <span className="pl-num" aria-hidden="true">
-          tr. {num}
-        </span>
+        <Wash
+          src={post.image}
+          width={px}
+          aspect={aspect}
+          seed={index}
+          color={sw.paint}
+          priority={priority}
+          foot={
+            <>
+              {post.category ? <CatTag slug={post.categorySlug} name={post.category} seed={index} className="relative z-[2]" /> : <span />}
+              <span className="pl-num" aria-hidden="true">
+                tr. {num}
+              </span>
+            </>
+          }
+        />
         {extra}
+        {note}
       </div>
       <div className="pl-cap">
         <H className="pl-title">
@@ -168,32 +204,43 @@ export function Plate({
           </Link>
         </H>
         {excerpt && post.excerpt && <p className="pl-excerpt">{post.excerpt}</p>}
+        {excerpt && !post.excerpt && (
+          <p className="pl-aside" aria-hidden="true">
+            mở trang ra đọc chậm thôi nha ~
+          </p>
+        )}
         <p className="pl-meta">
           <time dateTime={post.date}>{formatDateVi(post.date)}</time>
           {post.readTime ? ` · ${post.readTime} phút đọc` : ""}
         </p>
-        {note}
       </div>
     </article>
   );
 }
 
 /* ---------- editorial spread ---------- */
-// One repeating "page" of six placements on a 12-column grid (lg). Sizes, aspects and
-// offsets vary so the page reads like a laid-out art book, never a uniform grid.
-const SPREAD: { cls: string; size: PlateSize; aspect: string; excerpt?: boolean; tag?: "right" }[] = [
-  { cls: "lg:col-start-1 lg:col-span-7", size: "xl", aspect: "4/3", excerpt: true },
-  { cls: "lg:col-start-9 lg:col-span-4 lg:mt-36", size: "md", aspect: "4/5", tag: "right" },
-  { cls: "lg:col-start-2 lg:col-span-4 lg:-mt-6", size: "md", aspect: "1/1" },
-  { cls: "lg:col-start-7 lg:col-span-6 lg:mt-24", size: "lg", aspect: "3/2", excerpt: true, tag: "right" },
-  { cls: "lg:col-start-1 lg:col-span-5 lg:-mt-2", size: "lg", aspect: "5/4", excerpt: true },
-  { cls: "lg:col-start-8 lg:col-span-4 lg:mt-20", size: "md", aspect: "4/5", tag: "right" },
+// Blocks of three, repeating: [big + two stacked], [three across, staggered],
+// [two stacked + big, mirrored], [three across]. Dense flow fills the holes, so
+// the page stays balanced with any number of posts.
+const SPREAD: { cls: string; size: PlateSize; aspect: string; excerpt?: boolean }[] = [
+  { cls: "lg:col-start-1 lg:col-span-8 lg:row-span-2", size: "xl", aspect: "4/3", excerpt: true },
+  { cls: "lg:col-start-9 lg:col-span-4", size: "md", aspect: "16/10" },
+  { cls: "lg:col-start-9 lg:col-span-4", size: "md", aspect: "16/10" },
+  { cls: "lg:col-span-4", size: "md", aspect: "4/5" },
+  { cls: "lg:col-span-4 lg:mt-14", size: "md", aspect: "1/1" },
+  { cls: "lg:col-span-4 lg:mt-6", size: "md", aspect: "4/5" },
+  { cls: "lg:col-start-5 lg:col-span-8 lg:row-span-2", size: "xl", aspect: "4/3", excerpt: true },
+  { cls: "lg:col-start-1 lg:col-span-4", size: "md", aspect: "16/10" },
+  { cls: "lg:col-start-1 lg:col-span-4", size: "md", aspect: "16/10" },
+  { cls: "lg:col-span-4 lg:mt-8", size: "md", aspect: "1/1" },
+  { cls: "lg:col-span-4", size: "md", aspect: "4/5" },
+  { cls: "lg:col-span-4 lg:mt-14", size: "md", aspect: "1/1" },
 ];
 
-// Gentle notes in the margin, chosen from the post itself (never its private content).
+// Gentle margin notes, picked from the post's metadata (never its private content).
 function noteFor(p: Post, i: number): ReactNode {
-  if (i === 0) return <Note className="pl-note-0">mới viết xong nè ~</Note>;
-  if (i % 6 === 3 && p.readTime && parseInt(String(p.readTime), 10) >= 8) return <Note arrow="left" className="pl-note-3">pha ly trà rồi đọc nha</Note>;
+  if (i === 0) return <Note arrow="down-left" className="pl-note-0">mới viết xong nè ~</Note>;
+  if (i === 4 && p.readTime && parseInt(String(p.readTime), 10) >= 8) return <Note arrow="down-left" className="pl-note-4">bài dài, pha ly trà rồi đọc nha</Note>;
   return null;
 }
 
@@ -213,9 +260,11 @@ export function PlateSpread({
   notes?: boolean;
 }) {
   return (
-    <div className="pl-spread grid grid-cols-1 gap-x-8 gap-y-16 sm:grid-cols-2 sm:gap-y-20 lg:grid-cols-12 lg:gap-x-6 lg:gap-y-16">
+    <div className="pl-spread grid grid-cols-1 gap-x-8 gap-y-14 sm:grid-cols-2 sm:gap-y-16 lg:grid-flow-row-dense lg:grid-cols-12 lg:gap-x-10 lg:gap-y-12">
       {posts.map((p, i) => {
         const s = SPREAD[i % SPREAD.length];
+        // a lone big plate (e.g. only 1–2 posts) doesn't need two rows
+        const cls = posts.length < 3 ? "lg:col-span-6" : s.cls;
         return (
           <Plate
             key={p.id}
@@ -226,10 +275,9 @@ export function PlateSpread({
             excerpt={s.excerpt}
             priority={i < eager}
             headingLevel={headingLevel}
-            tagSide={s.tag}
             note={notes ? noteFor(p, i) : null}
             extra={i === 0 ? first : undefined}
-            className={`${s.cls} ${i === 0 ? "sm:col-span-2" : ""}`}
+            className={`${cls} ${s.size === "xl" ? "sm:col-span-2" : ""}`}
           />
         );
       })}

@@ -84,26 +84,8 @@ export function stripMaskStyle(seed = 3): CSSProperties {
 }
 
 
-/* ---------- v3 plates: watercolour edges (soft bleed, never torn) ---------- */
-export const PLATE_SEEDS = [1, 2, 3, 4];
+/* ---------- v3: paint dabs (crisp edge, pooled rim from CSS) ---------- */
 export const DAB_SEEDS = [1, 2, 3, 4, 5, 6];
-
-/** Mask for a picture laid on the paper as a wash: gently wobbling edge + a feathered fringe. */
-export function plateMaskSvg(seed: number) {
-  return (
-    `<svg xmlns='http://www.w3.org/2000/svg' width='400' height='300' viewBox='0 0 400 300' preserveAspectRatio='none'>` +
-    `<filter id='w' x='-10%' y='-10%' width='120%' height='120%'>` +
-    `<feTurbulence type='fractalNoise' baseFrequency='0.014' numOctaves='2' seed='${seed}'/>` +
-    `<feDisplacementMap in='SourceGraphic' scale='12' xChannelSelector='R' yChannelSelector='G'/>` +
-    `<feGaussianBlur stdDeviation='1.6'/></filter>` +
-    `<filter id='f' x='-10%' y='-10%' width='120%' height='120%'>` +
-    `<feTurbulence type='fractalNoise' baseFrequency='0.025' numOctaves='2' seed='${seed + 7}'/>` +
-    `<feDisplacementMap in='SourceGraphic' scale='14' xChannelSelector='G' yChannelSelector='R'/>` +
-    `<feGaussianBlur stdDeviation='4'/></filter>` +
-    `<rect x='7' y='6' width='386' height='288' rx='8' fill='white' fill-opacity='0.45' filter='url(#f)'/>` +
-    `<rect x='12' y='11' width='376' height='278' rx='7' fill='white' filter='url(#w)'/></svg>`
-  );
-}
 
 /** A loose round puddle of paint (category dabs, colour blooms behind plates). */
 export function dabSvg(seed: number) {
@@ -112,10 +94,9 @@ export function dabSvg(seed: number) {
     `<filter id='d' x='-20%' y='-20%' width='140%' height='140%'>` +
     `<feTurbulence type='fractalNoise' baseFrequency='0.018' numOctaves='2' seed='${seed * 3}'/>` +
     `<feDisplacementMap in='SourceGraphic' scale='30' xChannelSelector='R' yChannelSelector='G'/>` +
-    `<feGaussianBlur stdDeviation='2'/></filter>` +
+    `<feGaussianBlur stdDeviation='0.6'/></filter>` +
     `<ellipse cx='100' cy='100' rx='${78 + (seed % 3) * 4}' ry='${70 + (seed % 2) * 6}' fill='white' filter='url(#d)'/></svg>`
   );
 }
 
-export const plateMask = (seed: number) => art(`plate-${PLATE_SEEDS[seed % PLATE_SEEDS.length]}`);
 export const dabMask = (seed: number) => art(`dab-${DAB_SEEDS[seed % DAB_SEEDS.length]}`);

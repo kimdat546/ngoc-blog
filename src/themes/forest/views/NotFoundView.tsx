@@ -5,7 +5,7 @@ import { Note } from "../components/plates";
 // 404: a plate that was never painted — just the pencil outline, and the dragon flying off with the page.
 export default function NotFoundView() {
   return (
-    <main className="container mx-auto max-w-5xl px-5 pb-20 pt-32 sm:px-6 sm:pt-36">
+    <main className="container mx-auto max-w-5xl overflow-x-clip px-5 pb-20 pt-32 sm:px-6 sm:pt-36">
       <div className="grid items-center gap-12 md:grid-cols-[1fr_1fr]">
         <div className="relative mx-auto aspect-[4/3] w-full max-w-md" aria-hidden="true">
           <svg className="absolute inset-0 h-full w-full" viewBox="0 0 400 300" fill="none">
