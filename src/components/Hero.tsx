@@ -18,7 +18,7 @@ export default function Hero() {
       <HeroScene />
 
       {/* Main Content */}
-      <div className="relative z-20 max-w-[72%] sm:max-w-xl md:max-w-2xl ml-5 sm:ml-[7vw] pt-[5.25rem] sm:pt-28 md:pt-[16vh] portrait:md:pt-24 text-left">
+      <div className="relative z-20 pointer-events-none [&>*]:pointer-events-auto max-w-[72%] sm:max-w-xl md:max-w-2xl ml-5 sm:ml-[7vw] pt-[5.25rem] sm:pt-28 md:pt-[16vh] portrait:md:pt-24 text-left">
         <div className="mb-5 sm:mb-6 hidden md:flex portrait:hidden">
           <div className="w-16 h-16 sm:w-20 sm:h-20 bg-moss rounded-full flex items-center justify-center animate-float">
             <div className="icon-sparkles !text-2xl sm:!text-3xl text-white"></div>
@@ -56,7 +56,7 @@ export default function Hero() {
       </div>
 
       {/* Decorative Elements */}
-      <div className="absolute z-20 bottom-6 left-1/2 transform -translate-x-1/2 animate-bounce motion-reduce:animate-none">
+      <div className="absolute z-20 pointer-events-none bottom-6 left-1/2 transform -translate-x-1/2 animate-bounce motion-reduce:animate-none">
         <div className="icon-chevron-down text-2xl text-sage"></div>
       </div>
     </section>

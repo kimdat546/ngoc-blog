@@ -1,0 +1,759 @@
+/**
+ * Hybrid hero: the hand-painted layers composited by one WebGL2 canvas.
+ * Wind waves, grass parted by a spring grid, instanced cel blades, time of
+ * day grading, a draggable sun, petals, dragon fly-bys and look-at micro
+ * motion. The DOM stage stays underneath as the LCP-safe fallback and is only
+ * hidden once the first GL frame is on screen.
+ */
+import assets from '../heroAssets.json';
+import { L, Placement, aspect, widths, FRAME } from '../layout';
+import { SpringGrid } from './spring';
+import { grade, vnHour, clampHour, DAWN, DUSK, Grade } from './daycycle';
+import { noise1, wobble, rand } from './noise';
+import * as S from './shaders';
+
+export interface HeroGLHandle { dispose(): void }
+export interface HeroGLOptions {
+  /** Fixed hour (dev ?t=HH:MM); null → real Asia/Ho_Chi_Minh time. */
+  hour: number | null;
+  /** Run even on software GL (testing). */
+  force?: boolean;
+  onFail?: () => void;
+}
+
+type V3 = [number, number, number];
+type Mode = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
+const MODE = { plain: 0, sky: 1, hills: 2, tree: 3, grass: 4, girl: 5, char: 6, sun: 7 } as const;
+const DEG = Math.PI / 180;
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+
+interface Tex { t: WebGLTexture; w: number; h: number }
+interface Draw {
+  tex: string;
+  rect: [number, number, number, number];
+  depth: number;
+  mode: Mode;
+  far: number; // 0 near … 1 far (grading strength)
+  glowK: number;
+  margin?: number;
+  pivot?: [number, number];
+  xf?: [number, number, number, number];
+  mask?: [number, number, number, number];
+  boil?: boolean;
+}
+
+function compile(gl: WebGL2RenderingContext, vs: string, fs: string) {
+  const p = gl.createProgram()!;
+  for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
+    const s = gl.createShader(type)!;
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`shader: ${gl.getShaderInfoLog(s)}`);
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`link: ${gl.getProgramInfoLog(p)}`);
+  const cache = new Map<string, WebGLUniformLocation | null>();
+  const u = (n: string) => {
+    if (!cache.has(n)) cache.set(n, gl.getUniformLocation(p, n));
+    return cache.get(n)!;
+  };
+  return { p, u };
+}
+
+const rectOf = (p: Placement): [number, number, number, number] => [p.x, p.y, p.w, p.w * aspect(p.key)];
+
+function loadImage(src: string) {
+  return new Promise<HTMLImageElement>((res, rej) => {
+    const i = new Image();
+    i.decoding = 'async';
+    i.onload = () => i.decode().then(() => res(i), () => res(i));
+    i.onerror = rej;
+    i.src = src;
+  });
+}
+
+export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: HeroGLOptions): Promise<HeroGLHandle | null> {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'hero-gl';
+  canvas.setAttribute('aria-hidden', 'true');
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, premultipliedAlpha: true, powerPreference: 'high-performance' });
+  if (!gl) return null;
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  const renderer = dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL)) : '';
+  if (!opts.force && /swiftshader|llvmpipe|software|basic render/i.test(renderer)) return null;
+
+  const mobile = window.matchMedia('(pointer: coarse)').matches;
+  const DPR_CAP = mobile ? 2 : 1.6;
+  const BUDGET = mobile ? 1.1e6 : 2.4e6;
+
+  let layer: ReturnType<typeof compile>, blade: ReturnType<typeof compile>, petal: ReturnType<typeof compile>;
+  try {
+    layer = compile(gl, S.LAYER_VS, S.LAYER_FS);
+    blade = compile(gl, S.BLADE_VS, S.BLADE_FS);
+    petal = compile(gl, S.PETAL_VS, S.PETAL_FS);
+  } catch (e) {
+    console.warn('[hero-gl]', e);
+    return null;
+  }
+
+  // ---------- geometry
+  const quad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+  const layerVao = gl.createVertexArray();
+  gl.bindVertexArray(layerVao);
+  const aPos = gl.getAttribLocation(layer.p, 'aPos');
+  gl.enableVertexAttribArray(aPos);
+  gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+  // blades: one strip, instanced
+  const SEG = 5;
+  const strip: number[] = [];
+  for (let i = 0; i <= SEG; i++) strip.push(i / SEG, -1, i / SEG, 1);
+  const bladeVao = gl.createVertexArray();
+  gl.bindVertexArray(bladeVao);
+  const bladeGeo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bladeGeo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(strip), gl.STATIC_DRAW);
+  const aV = gl.getAttribLocation(blade.p, 'aV');
+  gl.enableVertexAttribArray(aV);
+  gl.vertexAttribPointer(aV, 2, gl.FLOAT, false, 0, 0);
+  const bladeInst = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bladeInst);
+  const aRoot = gl.getAttribLocation(blade.p, 'aRoot');
+  const aSeed = gl.getAttribLocation(blade.p, 'aSeed');
+  gl.enableVertexAttribArray(aRoot);
+  gl.vertexAttribPointer(aRoot, 4, gl.FLOAT, false, 24, 0);
+  gl.vertexAttribDivisor(aRoot, 1);
+  gl.enableVertexAttribArray(aSeed);
+  gl.vertexAttribPointer(aSeed, 2, gl.FLOAT, false, 24, 16);
+  gl.vertexAttribDivisor(aSeed, 1);
+  let bladeCount = 0;
+
+  // petals
+  const NP = mobile ? 16 : 28;
+  const petalData = new Float32Array(NP * 5);
+  const petalVao = gl.createVertexArray();
+  gl.bindVertexArray(petalVao);
+  const petalGeo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, petalGeo);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+  const pPos = gl.getAttribLocation(petal.p, 'aPos');
+  gl.enableVertexAttribArray(pPos);
+  gl.vertexAttribPointer(pPos, 2, gl.FLOAT, false, 0, 0);
+  const petalInst = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, petalInst);
+  gl.bufferData(gl.ARRAY_BUFFER, petalData.byteLength, gl.DYNAMIC_DRAW);
+  const aP = gl.getAttribLocation(petal.p, 'aP');
+  const aA = gl.getAttribLocation(petal.p, 'aA');
+  gl.enableVertexAttribArray(aP);
+  gl.vertexAttribPointer(aP, 4, gl.FLOAT, false, 20, 0);
+  gl.vertexAttribDivisor(aP, 1);
+  gl.enableVertexAttribArray(aA);
+  gl.vertexAttribPointer(aA, 1, gl.FLOAT, false, 20, 16);
+  gl.vertexAttribDivisor(aA, 1);
+  gl.bindVertexArray(null);
+
+  // ---------- brush (spring grid) texture
+  const grid = new SpringGrid(64, 24);
+  const brushTex = gl.createTexture()!;
+  gl.bindTexture(gl.TEXTURE_2D, brushTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, grid.nx, grid.ny, 0, gl.RGBA, gl.FLOAT, grid.out);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  // ---------- layout (CSS px)
+  let W = 1, H = 1, st = { l: 0, t: 0, s: 1 }, portrait = false, visL = 0, visR = FRAME.w, pr = 1, quality = 1;
+  const measure = () => {
+    const cr = scene.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    W = Math.max(1, cr.width);
+    H = Math.max(1, cr.height);
+    st = { l: sr.left - cr.left, t: sr.top - cr.top, s: sr.width / FRAME.w };
+    portrait = window.matchMedia('(orientation: portrait)').matches;
+    visL = -st.l / st.s;
+    visR = (W - st.l) / st.s;
+  };
+  measure();
+
+  // ---------- textures
+  const BASE = '/images/hero';
+  const skyImg = stage.querySelector('img') as HTMLImageElement | null;
+  const ext = skyImg?.currentSrc?.endsWith('.avif') ? 'avif' : 'webp';
+  const texPR = Math.min(window.devicePixelRatio || 1, portrait ? 1.25 : DPR_CAP);
+  const pick = (key: keyof typeof assets.layers, cssW: number) => {
+    const ws = widths(key);
+    const need = cssW * texPR;
+    return ws.find((w) => w >= need) ?? ws[ws.length - 1];
+  };
+  const fileFor: Record<string, [keyof typeof assets.layers, number]> = {
+    sky: ['sky', L.sky.w], dragon: ['dragon', L.dragon.w], 'cloud-a': ['cloud-a', L.cloudA.w], hills: ['hills', L.hills.w],
+    tree: ['tree', L.tree.w], 'cat-open': ['cat-open', L.cat.w], 'cat-closed': ['cat-closed', L.cat.w],
+    girl: ['girl', L.girl.w], pup: ['pup', L.pup.w], grass: ['grass', L.grass.w], spirit: ['spirit', L.spirit.w],
+  };
+  const texs: Record<string, Tex> = {};
+  let disposed = false;
+  try {
+    const imgs = await Promise.all(Object.entries(fileFor).map(async ([name, [key, fw]]) => {
+      const w = pick(key, fw * st.s);
+      return [name, await loadImage(`${BASE}/${key}-${w}.${ext}`)] as const;
+    }));
+    if (disposed) return null;
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    for (const [name, img] of imgs) {
+      const t = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      texs[name] = { t, w: img.naturalWidth, h: img.naturalHeight };
+      // yield between big uploads so no single long task blocks input
+      await new Promise((r) => setTimeout(r, 0));
+    }
+  } catch (e) {
+    console.warn('[hero-gl] textures', e);
+    return null;
+  }
+
+  // ---------- placements that depend on orientation
+  const P = () => ({
+    girl: portrait ? L.girlPortrait : L.girl,
+    pup: portrait ? L.pupPortrait : L.pup,
+    spirit: portrait ? L.spiritPortrait : L.spirit,
+  });
+
+  // ---------- blades (front edge + a sparse mid band), avoid covering faces
+  const buildBlades = () => {
+    const chars = Object.values(P()).map(rectOf);
+    const span = visR - visL + 80;
+    const n = Math.round(clamp(span * (mobile ? 0.75 : 0.5), 250, mobile ? 700 : 1500));
+    const out: number[][] = [];
+    for (let i = 0; i < n; i++) {
+      const x = visL - 40 + Math.random() * span;
+      const y = rand(1470, 1610);
+      let h = rand(70, 175) * (0.6 + 0.4 * Math.random());
+      const w = rand(10, 19);
+      for (const [cx, cy, cw, ch] of chars) {
+        if (x > cx - 10 && x < cx + cw + 10 && y - h < cy + ch * 0.8) h = Math.min(h, y - (cy + ch * 0.8));
+      }
+      if (h < 30) continue;
+      const lean = rand(-0.25, 0.3);
+      out.push([x, y, h, w, Math.random(), lean]);
+    }
+    out.sort((a, b) => a[1] - b[1]);
+    bladeCount = out.length;
+    gl.bindBuffer(gl.ARRAY_BUFFER, bladeInst);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out.flat()), gl.STATIC_DRAW);
+  };
+
+  // ---------- canvas sizing with a pixel budget + dynamic quality
+  const resizeCanvas = () => {
+    const dpr = window.devicePixelRatio || 1;
+    pr = Math.min(dpr, DPR_CAP, Math.sqrt(BUDGET / (W * H))) * quality;
+    canvas.width = Math.round(W * pr);
+    canvas.height = Math.round(H * pr);
+  };
+  const onResize = () => {
+    measure();
+    resizeCanvas();
+    buildBlades();
+  };
+  onResize();
+  stage.after(canvas);
+
+  // ---------- time of day
+  const real = () => clampHour(vnHour());
+  let target = opts.hour != null ? clampHour(opts.hour) : real();
+  const introFrom = Math.min(6, target);
+  let hour = introFrom;
+  let introT = 0;
+  const INTRO = 2.6;
+  let dragging = false;
+  let dragged = false;
+  let nextClock = 30;
+
+  // ---------- input
+  const ptr = { x: -1e4, y: -1e4, px: -1e4, py: -1e4, vx: 0, vy: 0, last: -1, down: false, has: false };
+  const mouse = { x: 0, y: 0, tx: 0, ty: 0 };
+  let clock = 0;
+  const local = (cx: number, cy: number) => {
+    const r = scene.getBoundingClientRect();
+    return [cx - r.left, cy - r.top];
+  };
+  const feed = (cx: number, cy: number) => {
+    const [x, y] = local(cx, cy);
+    ptr.x = x;
+    ptr.y = y;
+    ptr.last = clock;
+    ptr.has = true;
+  };
+  const sunPos = { x: 0, y: 0, r: 30 };
+  const onMove = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') return;
+    feed(e.clientX, e.clientY);
+    mouse.tx = (e.clientX / window.innerWidth) * 2 - 1;
+    mouse.ty = (e.clientY / window.innerHeight) * 2 - 1;
+    if (dragging) setHourFromX(ptr.x);
+    else canvas.style.cursor = Math.hypot(ptr.x - sunPos.x, ptr.y - sunPos.y) < sunPos.r * 1.8 ? 'grab' : '';
+  };
+  const setHourFromX = (x: number) => {
+    const a = clamp((x / W - 0.1) / 0.8, -0.04, 1.05);
+    hour = target = clamp(6 + a * 12, DAWN, DUSK);
+    introT = INTRO;
+    dragged = true;
+  };
+  // Listen on window so the sun can be grabbed even behind the headline.
+  const onDown = (e: PointerEvent) => {
+    if ((e.target as Element | null)?.closest?.('a, button, input, textarea, select, nav, header')) return;
+    const [x, y] = local(e.clientX, e.clientY);
+    if (Math.hypot(x - sunPos.x, y - sunPos.y) < sunPos.r * 1.8) {
+      e.preventDefault(); // no text selection while dragging
+      dragging = true;
+      canvas.style.cursor = 'grabbing';
+      setHourFromX(x);
+    }
+  };
+  const onDragMove = (e: PointerEvent) => {
+    if (dragging && e.pointerType === 'touch') setHourFromX(local(e.clientX, e.clientY)[0]);
+  };
+  const onUp = () => {
+    if (!dragging) return;
+    dragging = false;
+    canvas.style.cursor = 'grab';
+  };
+  const onTouch = (e: TouchEvent) => {
+    const t = e.touches[0];
+    if (!t) return;
+    if (e.type === 'touchstart') { ptr.px = ptr.py = -1e4; }
+    ptr.down = true;
+    feed(t.clientX, t.clientY);
+  };
+  const onTouchEnd = () => { ptr.down = false; };
+  const hero = scene.parentElement ?? scene;
+  window.addEventListener('pointermove', onMove, { passive: true });
+  window.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onDragMove, { passive: true });
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  hero.addEventListener('touchstart', onTouch, { passive: true });
+  hero.addEventListener('touchmove', onTouch, { passive: true });
+  hero.addEventListener('touchend', onTouchEnd, { passive: true });
+  hero.addEventListener('touchcancel', onTouchEnd, { passive: true });
+
+  // ---------- gusts: fronts that roll across the meadow
+  const gusts = [0, 1].map(() => ({ x: 0, v: 0, hw: 1, amp: 0, life: 0, dur: 0 }));
+  let nextGust = 1.5;
+
+  // ---------- petals
+  const petals = Array.from({ length: NP }, () => ({ x: 0, y: 0, vx: 0, vy: 0, r: 0, vr: 0, s: 1, a: 0, age: 0, ph: 0, wait: 0 }));
+  const treeR = rectOf(L.tree);
+  const spawnPetal = (p: typeof petals[number], initial: boolean) => {
+    const l = Math.max(visL + 20, treeR[0] + treeR[2] * 0.22);
+    const r = Math.min(visR - 10, treeR[0] + treeR[2] * 0.98);
+    p.x = r > l ? rand(l, r) : rand(visL, visR);
+    p.y = rand(90, 640);
+    p.vx = rand(-10, 5);
+    p.vy = rand(12, 26);
+    p.r = rand(0, Math.PI * 2);
+    p.vr = rand(-1.6, 1.6);
+    p.s = rand(8, 13);
+    p.age = 0;
+    p.ph = rand(0, 10);
+    p.wait = initial ? rand(0, 9) : rand(0, 2.5);
+  };
+  petals.forEach((p) => spawnPetal(p, true));
+
+  // ---------- dragon fly-by
+  let nextDragon = 4;
+  let dragon: { t0: number; dur: number; p: number[][] } | null = null;
+  const bez = (p: number[][], u: number) => {
+    const v = 1 - u;
+    return [0, 1].map((k) => v * v * v * p[0][k] + 3 * v * v * u * p[1][k] + 3 * v * u * u * p[2][k] + u * u * u * p[3][k]);
+  };
+
+  // ---------- cat blink
+  let blinkUntil = 0, nextBlink = 2.5, doubleAt = -1;
+
+  // ---------- loop state
+  let raf = 0, running = false, last = 0, shown = false;
+  const frameTimes: number[] = [];
+  let qualityCooldown = 0, goodFor = 0;
+  const stats = { fps: 0, ms: 0, quality: 1, pr: 0, w: 0, h: 0, blades: 0, renderer, hour: 0, sun: [0, 0], grid: 0 };
+  (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
+  let fpsAcc = 0, fpsN = 0;
+
+  const windCPU = (x: number, y: number) => {
+    let g = 0;
+    for (const q of gusts) { const d = (x + (y - 1200) * 0.35 - q.x) / q.hw; g += q.amp * Math.exp(-d * d); }
+    return 0.2 + 0.5 * noise1(x * 0.0016 - clock * 0.33) + g;
+  };
+
+  const off = (d: number): [number, number] => {
+    const sy = Math.min(window.scrollY, window.innerHeight);
+    return [-mouse.x * d * 28, -mouse.y * d * 10 + sy * (1 - d) * 0.35];
+  };
+
+  const toFrame = (x: number, y: number, d: number) => {
+    const [ox, oy] = off(d);
+    return [(x - st.l - ox) / st.s, (y - st.t - oy) / st.s];
+  };
+
+  const step = (now: number) => {
+    raf = requestAnimationFrame(step);
+    const dtMs = last ? now - last : 16.7;
+    last = now;
+    const dt = Math.min(0.1, dtMs / 1000);
+    clock += dt;
+
+    // ---- stats + dynamic resolution (median of recent frame times)
+    frameTimes.push(dtMs);
+    if (frameTimes.length > 30) frameTimes.shift();
+    fpsAcc += dtMs; fpsN++;
+    if (fpsAcc > 1000) { stats.fps = Math.round((fpsN * 1000) / fpsAcc); fpsAcc = 0; fpsN = 0; }
+    qualityCooldown -= dt;
+    if (frameTimes.length === 30 && qualityCooldown <= 0) {
+      const med = [...frameTimes].sort((a, b) => a - b)[15];
+      stats.ms = Math.round(med * 10) / 10;
+      if (med > 20 && quality > 0.5) {
+        quality = Math.max(0.5, quality * 0.85);
+        resizeCanvas();
+        qualityCooldown = 1.5;
+        goodFor = 0;
+      } else if (med < 14 && quality < 1) {
+        goodFor += dt;
+        if (goodFor > 4) { quality = Math.min(1, quality * 1.1); resizeCanvas(); goodFor = 0; qualityCooldown = 2; }
+      }
+    }
+    stats.quality = Math.round(quality * 100) / 100;
+    stats.pr = Math.round(pr * 100) / 100;
+    stats.w = canvas.width; stats.h = canvas.height; stats.blades = bladeCount;
+
+    // ---- time of day: intro fast-forward, live clock, drag
+    if (!dragged && opts.hour == null && clock > nextClock) { target = real(); nextClock = clock + 30; }
+    if (introT < INTRO && !dragging) {
+      introT = Math.min(INTRO, introT + dt);
+      const u = introT / INTRO;
+      const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2;
+      hour = lerp(introFrom, target, e);
+    } else if (!dragging) {
+      hour = lerp(hour, target, Math.min(1, dt * 2));
+    }
+    const g: Grade = grade(hour);
+
+    // ---- parallax smoothing
+    mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 4);
+    mouse.y += (mouse.ty - mouse.y) * Math.min(1, dt * 4);
+
+    // ---- gusts
+    nextGust -= dt;
+    for (const q of gusts) {
+      if (q.dur > 0) {
+        q.life += dt;
+        q.x += q.v * dt;
+        q.amp = Math.sin(Math.PI * clamp(q.life / q.dur, 0, 1)) * q.hw / 400 * 1.1;
+        if (q.life >= q.dur) { q.dur = 0; q.amp = 0; }
+      } else if (nextGust <= 0) {
+        const span = visR - visL;
+        q.dur = rand(3.5, 6.5);
+        q.x = visL - 500;
+        q.v = (span + 1000) / q.dur;
+        q.hw = rand(260, 480);
+        q.life = 0;
+        nextGust = rand(4, 10);
+      }
+    }
+
+    // ---- brush grid
+    const gy0 = clamp(st.t + 1000 * st.s + off(0.95)[1], 0, H - 40);
+    const gRect = [0, gy0, W, H - gy0 + 4];
+    const cellW = gRect[2] / grid.nx, cellH = gRect[3] / grid.ny;
+    const active = ptr.has && (ptr.down || clock - ptr.last < 0.12);
+    if (active) {
+      const R = (mobile ? 110 : 130);
+      const sx = ptr.px < -1e3 ? ptr.x : ptr.px, sy = ptr.py < -1e3 ? ptr.y : ptr.py;
+      const dx = ptr.x - sx, dy = ptr.y - sy;
+      const vx = dx / Math.max(dt, 1 / 120), vy = dy / Math.max(dt, 1 / 120);
+      ptr.vx = lerp(ptr.vx, vx, 0.5); ptr.vy = lerp(ptr.vy, vy, 0.5);
+      const speed = Math.hypot(ptr.vx, ptr.vy);
+      const r = (R * (1 + Math.min(0.3, speed / 4000))) / cellW;
+      const len = Math.hypot(dx, dy);
+      const n = Math.max(1, Math.ceil(len / (R * 0.35)));
+      for (let i = 1; i <= n; i++) {
+        const px = sx + (dx * i) / n, py = sy + (dy * i) / n;
+        if (py < gy0 - R) continue;
+        grid.brush(px / cellW, (py - gy0) / cellH, clamp(ptr.vx * 0.0007, -0.9, 0.9), Math.min(0.45, speed * 0.00025), r);
+      }
+      ptr.px = ptr.x; ptr.py = ptr.y;
+    } else {
+      ptr.px = ptr.py = -1e4;
+      ptr.vx *= 0.8; ptr.vy *= 0.8;
+    }
+    if (grid.step(dt, cellH / cellW)) {
+      let mx = 0;
+      for (let i = 0; i < grid.out.length; i += 4) mx = Math.max(mx, Math.abs(grid.out[i]));
+      stats.grid = Math.round(mx * 100) / 100;
+      gl.bindTexture(gl.TEXTURE_2D, brushTex);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, grid.nx, grid.ny, gl.RGBA, gl.FLOAT, grid.out);
+    }
+
+    // ---- petals
+    const [pfx, pfy] = toFrame(ptr.x, ptr.y, 0.6);
+    const pvx = ptr.vx / st.s, pvy = ptr.vy / st.s;
+    const blow = active || clock - ptr.last < 0.2;
+    petals.forEach((p, i) => {
+      if (p.wait > 0) { p.wait -= dt; petalData[i * 5 + 4] = 0; return; }
+      p.age += dt;
+      const w = windCPU(p.x, p.y);
+      p.vx += (w * 60 - 12 - p.vx) * Math.min(1, dt * 1.4);
+      p.vy += (rand(20, 34) + Math.sin(clock * 1.7 + p.ph) * 10 - p.vy) * Math.min(1, dt * 1.2);
+      if (blow) {
+        const d = Math.hypot(p.x - pfx, p.y - pfy);
+        const R = 230;
+        if (d < R) {
+          const f = (1 - d / R) ** 2;
+          p.vx += (pvx * 0.9 + (p.x - pfx) * 2) * f * dt * 3;
+          p.vy += (pvy * 0.6 - 60) * f * dt * 3;
+          p.vr += (Math.random() - 0.5) * f * 12 * dt;
+        }
+      }
+      p.vx = clamp(p.vx, -900, 900); p.vy = clamp(p.vy, -600, 400);
+      p.x += (p.vx + Math.sin(clock * 2.3 + p.ph) * 22) * dt;
+      p.y += p.vy * dt;
+      p.r += (p.vr + Math.sin(clock * 1.9 + p.ph) * 1.2) * dt;
+      const ground = 1380;
+      const fade = Math.min(1, p.age / 0.8) * clamp((ground - p.y) / 160, 0, 1);
+      p.a = fade * 0.95;
+      if (p.y > ground || p.x < visL - 150 || p.x > visR + 150 || p.y < -200) spawnPetal(p, false);
+      const o = i * 5;
+      petalData[o] = p.x; petalData[o + 1] = p.y; petalData[o + 2] = p.r;
+      petalData[o + 3] = p.s * (0.75 + 0.25 * Math.abs(Math.cos(clock * 2.1 + p.ph))); // tumbling
+      petalData[o + 4] = p.a;
+    });
+
+    // ---- dragon
+    if (!dragon && clock >= nextDragon) {
+      const ys = portrait ? [180, 560] : [220, 600];
+      const x0 = visR + 260, x3 = visL - 420;
+      const yy = () => rand(ys[0], ys[1]);
+      dragon = {
+        t0: clock,
+        dur: clamp((x0 - x3) / 150, 10, 17),
+        p: [[x0, yy()], [lerp(x0, x3, 0.33), yy() + rand(-160, 160)], [lerp(x0, x3, 0.66), yy() + rand(-160, 160)], [x3, yy()]],
+      };
+      nextDragon = clock + rand(25, 35);
+    }
+
+    // ---- cat blink
+    if (clock > nextBlink) {
+      blinkUntil = clock + 0.14;
+      if (Math.random() < 0.25) doubleAt = clock + 0.3;
+      nextBlink = clock + rand(2.2, 6.5);
+    }
+    if (doubleAt > 0 && clock > doubleAt) { blinkUntil = clock + 0.12; doubleAt = -1; }
+
+    // ---- sun position (CSS px): arc across the view, sets behind the hills
+    const horizon = st.t + 930 * st.s;
+    const top = Math.max(H * 0.1, 64);
+    const arc = g.arc;
+    sunPos.r = clamp(Math.min(W, H) * 0.042, 20, 46);
+    sunPos.x = W * (0.1 + 0.8 * arc);
+    sunPos.y = horizon - (horizon - top) * Math.sin(Math.PI * clamp(arc, -0.08, 1.08)) + sunPos.r * 0.3;
+
+    stats.hour = Math.round(hour * 100) / 100;
+    stats.sun = [Math.round(sunPos.x), Math.round(sunPos.y)];
+    draw(g, horizon);
+
+    if (!shown) {
+      shown = true;
+      canvas.style.opacity = '1';
+      window.setTimeout(() => { if (!disposed) stage.style.visibility = 'hidden'; }, 800);
+      scene.dataset.gl = 'true';
+    }
+  };
+
+  // ---------- drawing
+  const setGrade = (u: (n: string) => WebGLUniformLocation | null, g: Grade, far: number, glowK: number) => {
+    gl.uniform3fv(u('uMul'), lerp3(g.nearMul, g.farMul, far));
+    gl.uniform3fv(u('uAdd'), lerp3(g.nearAdd, g.farAdd, far));
+    gl.uniform1f(u('uSat'), lerp(g.nearSat, g.farSat, far));
+    gl.uniform1f(u('uGlowK'), glowK);
+  };
+  const common = (prog: ReturnType<typeof compile>, g: Grade, depth: number) => {
+    const { u } = prog;
+    const [ox, oy] = off(depth);
+    gl.uniform3f(u('uStage'), st.l, st.t, st.s);
+    gl.uniform2f(u('uRes'), W, H);
+    gl.uniform2f(u('uOff'), ox, oy);
+    gl.uniform1f(u('uTime'), clock);
+    gl.uniform4fv(u('uGust[0]'), gusts.flatMap((q) => [q.x, q.hw, q.amp, 0]));
+    gl.uniform4f(u('uSun'), sunPos.x, sunPos.y, Math.max(W, H) * 0.42, g.glowStr);
+    gl.uniform3fv(u('uGlowCol'), g.glow);
+  };
+
+  const draw = (g: Grade, horizon: number) => {
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.clearColor(0.18, 0.37, 0.56, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
+    const p = P();
+    const look = (cx: number) => (ptr.has ? clamp((ptr.x - (st.l + cx * st.s)) / (W * 0.5), -1, 1) : 0);
+    const lookY = (cy: number) => (ptr.has ? clamp((ptr.y - (st.t + cy * st.s)) / (H * 0.5), -1, 1) : 0);
+    const catR = rectOf(L.cat), pupR = rectOf(p.pup), spR = rectOf(p.spirit);
+    const w0 = windCPU(spR[0], spR[1]);
+    const pupBob = wobble(clock * 0.45, 1) * 16;
+    const draws: (Draw | 'petals' | 'blades')[] = [
+      { tex: 'sky', rect: rectOf(L.sky), depth: 0.04, mode: MODE.sky, far: 1, glowK: 1 },
+      { tex: 'sky', rect: [0, 0, 1, 1], depth: 0.04, mode: MODE.sun, far: 1, glowK: 0 },
+    ];
+    if (dragon) {
+      const u = (clock - dragon.t0) / dragon.dur;
+      if (u >= 1) dragon = null;
+      else {
+        const ue = u + 0.05 * Math.sin(u * Math.PI * 2); // speed breathes
+        const [x, y] = bez(dragon.p, ue);
+        const [x2, y2] = bez(dragon.p, Math.min(1, ue + 0.01));
+        const bob = wobble(clock * 0.35, 3) * 28;
+        const r = rectOf(L.dragon);
+        const rot = clamp(Math.atan((y2 - y) / (x2 - x || -1)) * 0.7, -0.35, 0.35) + wobble(clock * 0.5, 9) * 0.06;
+        draws.push({ tex: 'dragon', rect: [x - r[2] / 2, y - r[3] / 2 + bob, r[2], r[3]], depth: 0.1, mode: MODE.char, far: 0.85, glowK: 0.8, pivot: [0.5, 0.5], xf: [0, 0, rot, 1] });
+      }
+    }
+    draws.push(
+      { tex: 'cloud-a', rect: rectOf(L.cloudA), depth: 0.14, mode: MODE.plain, far: 0.95, glowK: 0.9, xf: [wobble(clock * 0.02, 4) * 90 + clock * 0, 0, 0, 1] },
+      { tex: 'hills', rect: rectOf(L.hills), depth: 0.3, mode: MODE.hills, far: 0.8, glowK: 0.7 },
+      { tex: 'tree', rect: treeR, depth: 0.55, mode: MODE.tree, far: 0.45, glowK: 0.45, margin: 30 },
+      { tex: clock < blinkUntil ? 'cat-closed' : 'cat-open', rect: catR, depth: 0.55, mode: MODE.char, far: 0.4, glowK: 0.35, boil: true,
+        pivot: [640 / 1183, 375 / 1037], xf: [0, 0, (-2 + look(catR[0] + catR[2] * 0.8) * 4 + lookY(catR[1]) * 1.5 + wobble(clock * 0.2, 6) * 1) * DEG, 1] },
+      'petals',
+      { tex: 'pup', rect: pupR, depth: 0.7, mode: MODE.char, far: 0.35, glowK: 0.3, boil: true, pivot: [0.5, 0.7],
+        xf: [0, pupBob, (wobble(clock * 0.3, 2) * 3 + look(pupR[0] + pupR[2] / 2) * 6) * DEG, 1] },
+      { tex: 'girl', rect: rectOf(p.girl), depth: 0.7, mode: MODE.girl, far: 0.3, glowK: 0.3, boil: true, margin: 8 },
+      { tex: 'grass', rect: rectOf(L.grass), depth: 0.95, mode: MODE.grass, far: 0.25, glowK: 0.3, margin: 40 },
+      { tex: 'spirit', rect: spR, depth: 0.95, mode: MODE.char, far: 0.3, glowK: 0.3, boil: true, pivot: [0.5, 1],
+        xf: [0, 0, (look(spR[0] + spR[2] / 2) * 8 - w0 * 2 + wobble(clock * 0.4, 7) * 1.5) * DEG, 1] },
+      { tex: 'grass', rect: [L.grass.x, L.grass.y - 34, L.grass.w, L.grass.w * aspect('grass')], depth: 0.95, mode: MODE.grass, far: 0.25, glowK: 0.3, margin: 40,
+        mask: [spR[0] + spR[2] / 2, spR[1] + spR[3] * 0.95, spR[2] * 1.1, spR[3] * 0.42] },
+      'blades',
+    );
+
+    const gy0 = clamp(st.t + 1000 * st.s + off(0.95)[1], 0, H - 40);
+    for (const d of draws) {
+      if (d === 'petals') {
+        gl.useProgram(petal.p);
+        common(petal, g, 0.6);
+        setGrade(petal.u, g, 0.35, 0.4);
+        gl.bindBuffer(gl.ARRAY_BUFFER, petalInst);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, petalData);
+        gl.bindVertexArray(petalVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NP);
+        continue;
+      }
+      if (d === 'blades') {
+        gl.useProgram(blade.p);
+        common(blade, g, 0.95);
+        setGrade(blade.u, g, 0.2, 0.3);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, texs.grass.t);
+        gl.uniform1i(blade.u('uTex'), 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, brushTex);
+        gl.uniform1i(blade.u('uBrush'), 1);
+        gl.uniform4fv(blade.u('uGrassRect'), rectOf(L.grass));
+        gl.uniform4f(blade.u('uBrushRect'), 0, gy0, W, H - gy0 + 4);
+        gl.uniform1f(blade.u('uRim'), g.rim);
+        gl.bindVertexArray(bladeVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, (SEG + 1) * 2, bladeCount);
+        continue;
+      }
+      const { u } = layer;
+      gl.useProgram(layer.p);
+      common(layer, g, d.depth);
+      setGrade(u, g, d.far, d.glowK);
+      const tx = texs[d.tex];
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, tx.t);
+      gl.uniform1i(u('uTex'), 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, brushTex);
+      gl.uniform1i(u('uBrush'), 1);
+      let rect = d.rect;
+      if (d.mode === MODE.sun) {
+        // a square around the sun, in frame px (sun is placed in CSS px)
+        const [ox, oy] = off(0.04);
+        const R = sunPos.r * 9;
+        rect = [(sunPos.x - R - st.l - ox) / st.s, (sunPos.y - R - st.t - oy) / st.s, (2 * R) / st.s, (2 * R) / st.s];
+        gl.uniform3fv(u('uSunCol'), lerp3(g.glow, [1, 0.97, 0.88], 0.35));
+        gl.uniform1f(u('uSunR'), sunPos.r);
+      }
+      gl.uniform4fv(u('uRect'), rect);
+      gl.uniform4fv(u('uXf'), d.xf ?? [0, 0, 0, 1]);
+      gl.uniform2fv(u('uPivot'), d.pivot ?? [0.5, 0.5]);
+      gl.uniform1f(u('uMargin'), d.margin ?? 0);
+      gl.uniform1i(u('uMode'), d.mode);
+      gl.uniform2f(u('uTexel'), 1 / tx.w, 1 / tx.h);
+      gl.uniform1f(u('uWindAmp'), 14);
+      gl.uniform4f(u('uBrushRect'), 0, gy0, W, H - gy0 + 4);
+      gl.uniform2f(u('uBrushPx'), mobile ? 26 : 42, 16);
+      gl.uniform3fv(u('uSkyTop'), g.skyTop);
+      gl.uniform3fv(u('uSkyHor'), g.skyHor);
+      gl.uniform1f(u('uSkyMix'), g.skyMix);
+      gl.uniform2f(u('uSkyBand'), Math.min(0, st.t), horizon);
+      gl.uniform1f(u('uShadow'), g.shadow);
+      gl.uniform1f(u('uBoil'), d.boil ? 0.9 : 0);
+      gl.uniform1f(u('uAlpha'), 1);
+      gl.uniform4fv(u('uMask'), d.mask ?? [0, 0, 0, 0]);
+      gl.bindVertexArray(layerVao);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+  };
+
+  // ---------- run / pause
+  const setRunning = (on: boolean) => {
+    if (on === running || disposed) return;
+    running = on;
+    if (on) { last = 0; raf = requestAnimationFrame(step); } else cancelAnimationFrame(raf);
+  };
+  let visible = true;
+  const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; setRunning(visible && !document.hidden); });
+  io.observe(scene);
+  const onVis = () => setRunning(visible && !document.hidden);
+  document.addEventListener('visibilitychange', onVis);
+  const ro = new ResizeObserver(() => onResize());
+  ro.observe(scene);
+  const onLost = (e: Event) => { e.preventDefault(); dispose(); opts.onFail?.(); };
+  canvas.addEventListener('webglcontextlost', onLost);
+  setRunning(true);
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    cancelAnimationFrame(raf);
+    io.disconnect();
+    ro.disconnect();
+    document.removeEventListener('visibilitychange', onVis);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerdown', onDown);
+    window.removeEventListener('pointermove', onDragMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    hero.removeEventListener('touchstart', onTouch);
+    hero.removeEventListener('touchmove', onTouch);
+    hero.removeEventListener('touchend', onTouchEnd);
+    hero.removeEventListener('touchcancel', onTouchEnd);
+    stage.style.visibility = '';
+    delete scene.dataset.gl;
+    canvas.remove();
+    gl!.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  return { dispose };
+}

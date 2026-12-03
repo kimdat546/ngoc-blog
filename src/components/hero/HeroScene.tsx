@@ -68,8 +68,29 @@ export default function HeroScene() {
     let idleId = 0;
 
     // Start motion only once the page has loaded and the main thread is idle,
-    // so neither anime.js nor the rAF loop competes with first paint.
-    const start = () => import('animejs').then(({ animate, engine, utils }) => {
+    // so neither WebGL nor anime.js competes with first paint (LCP = headline).
+    // Preferred: one WebGL2 canvas compositing the painted layers; falls back
+    // to the DOM/anime.js motion when WebGL2 is missing or software-only.
+    const start = async () => {
+      const params = new URLSearchParams(window.location.search);
+      const m = params.get('t')?.match(/^(\d{1,2}):(\d{2})$/);
+      const hour = m ? Number(m[1]) + Number(m[2]) / 60 : null;
+      if (params.get('gl') !== '0' && typeof WebGL2RenderingContext !== 'undefined') {
+        const stage = el.querySelector<HTMLElement>('.hero-stage')!;
+        const { startHeroGL } = await import('./gl/engine');
+        if (disposed) return;
+        const handle = await startHeroGL(el, stage, {
+          hour,
+          force: params.get('gl') === 'force',
+          onFail: () => { if (!disposed) startDom(); },
+        }).catch((e) => { console.warn('[hero-gl]', e); return null; });
+        if (disposed) { handle?.dispose(); return; }
+        if (handle) { cleanup = handle.dispose; return; }
+      }
+      startDom();
+    };
+
+    const startDom = () => import('animejs').then(({ animate, engine, utils }) => {
       if (disposed) return;
       const q = <T extends Element = HTMLElement>(s: string) => el.querySelector<T>(s)!;
       const qa = (s: string) => Array.from(el.querySelectorAll<HTMLElement>(s));
