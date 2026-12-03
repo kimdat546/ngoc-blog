@@ -79,6 +79,7 @@ uniform float uFlip;            // mirror the texture horizontally (dragon headi
 uniform vec4 uWave;             // dragon body wave: amp (frame px), cycles along body, speed, head u (texture space)
 uniform vec3 uTouchGlow;        // colour of the night trail in touched grass
 uniform vec3 uMoonRim;          // xy: screen direction toward the moon, z: rim strength (night × moon up)
+uniform float uStarTop;         // css y of the header bottom (stars fade in below it)
 uniform float uOutline;         // dragon: soft dark contour so it reads over white clouds
 ${NOISE}
 ${WIND}
@@ -199,20 +200,20 @@ void main(){
     vec3 g = mix(uSkyTop, uSkyHor, t*t*(3.-2.*t));
     float l = dot(rgb, vec3(.299,.587,.114));
     rgb = mix(rgb, g * (.45 + .75*l), uSkyMix);
-    if (uNight > .01) { // twinkling stars, fewer over clouds and near the horizon
-      vec2 cell = floor(vCss / 8.);
+    if (uNight > .01) { // small soft twinkles on top of the painted stars
+      vec2 cell = floor(vCss / 14.);
       float h = hash12(cell);
       float star = 0.;
-      if (h > .95) {
-        vec2 sc = (cell + .5 + (vec2(hash12(cell+3.1), hash12(cell+7.7)) - .5)*.7) * 8.;
-        float big = step(.992, h);
-        float sz = .9 + 1.1*hash12(cell+1.3) + big*1.2;
-        float tw = .6 + .4*sin(uTime*(1.1 + fract(h*37.)*3.) + h*91.);
+      if (h > .975) {
+        vec2 sc = (cell + .5 + (vec2(hash12(cell+3.1), hash12(cell+7.7)) - .5)*.7) * 14.;
+        float sz = .55 + .45*hash12(cell+1.3);           // css px, gaussian → round & anti-aliased
         float d = length(vCss - sc);
-        star = (smoothstep(sz, 0., d) + big * .35 * exp(-d*d/(sz*sz*6.))) * tw * (1.2 + big);
+        float tw = pow(.5 + .5*sin(uTime*(.8 + fract(h*37.)*2.2) + h*91.), 2.);
+        star = exp(-d*d/(2.*sz*sz)) * (.35 + .9*tw);
       }
       float above = 1. - smoothstep(.6, .97, t);
       float cloud = smoothstep(.5, .85, l);
+      above *= smoothstep(uStarTop, uStarTop + 40., vCss.y); // none behind the header/menu
       starAdd = vec3(.85, .9, 1.) * star * uNight * above * (1. - cloud*.8);
     }
   }

@@ -697,6 +697,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
 
   const nightMix = (g: Grade) => (texs['sky-night'] ? clamp((g.night - 0.2) / 0.6, 0, 1) : 0);
   const draw = (g: Grade, horizon: number) => {
+    const headerBottom = (document.querySelector('header')?.getBoundingClientRect().bottom ?? 72) - scene.getBoundingClientRect().top;
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0.18, 0.37, 0.56, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -726,7 +727,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
         const vy = (dragon.y1 - dragon.y0) / (dragon.x1 - dragon.x0) + Math.cos(clock * 0.55 + dragon.ph) * 0.004;
         const r = rectOf(L.dragon);
         const rot = clamp(Math.atan(vy) * 0.6, -0.12, 0.12);
-        draws.push({ tex: 'dragon', rect: [x - r[2] / 2, y - r[3] / 2, r[2], r[3]], depth: 0.1, mode: MODE.dragon, far: 0.55, glowK: 0.6,
+        draws.push({ tex: 'dragon', rect: [x - r[2] / 2, y - r[3] / 2, r[2], r[3]], depth: 0.1, mode: MODE.dragon, far: lerp(0.55, 0.12, g.night), glowK: 0.6,
           pivot: [0.5, 0.5], xf: [0, 0, rot, 1], flip: dragon.dir < 0, margin: 20 });
       }
     }
@@ -833,10 +834,11 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       {
         const mx = moonPos.x - (st.l + (d.rect[0] + d.rect[2] / 2) * st.s), my = moonPos.y - (st.t + (d.rect[1] + d.rect[3] / 2) * st.s);
         const ml = Math.hypot(mx, my) || 1;
-        const k = g.night * Math.max(moonPos.vis, 0.5);
+        const k = g.night * Math.max(moonPos.vis, 0.5) * (d.mode === MODE.dragon ? 1.6 : 1);
         gl.uniform3f(u('uMoonRim'), (mx / ml) * (d.flip ? -1 : 1), my / ml, k);
       }
       gl.uniform1f(u('uOutline'), d.mode === MODE.dragon ? 0.55 : 0);
+      gl.uniform1f(u('uStarTop'), headerBottom);
       gl.uniform4fv(u('uMask'), d.mask ?? [0, 0, 0, 0]);
       gl.bindVertexArray(layerVao);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
