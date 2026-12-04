@@ -2,6 +2,7 @@ import { compile, createContext, frameLoop, loadTextures, Tex, LoopStats } from 
 import { LAYOUT, Mode, LayerId, Key, ORDER, DEPTH, rectOf, info, pickWidth, spriteUrl, aspect, widths, PORTRAIT_BELOW, BASE } from './layout';
 import { currentSky, gradeAt } from './daycycle';
 import { createEve } from './eve';
+import { createCritters, critterFiles } from './critters';
 import { uploadTexture } from '@/components/hero/gl/core';
 import { FULL_VS, SKY_FS, SPRITE_VS, SPRITE_FS, SNOW_VS, SNOW_FS, PUFF_VS, PUFF_FS } from './shaders';
 
@@ -14,11 +15,8 @@ import { FULL_VS, SKY_FS, SPRITE_VS, SPRITE_FS, SNOW_VS, SNOW_FS, PUFF_VS, PUFF_
  * blink, Ngọc's sky gaze, poodle hop on tap, night dragon fly-bys, mouse /
  * scroll parallax. Runs on gl/core.ts (budgeted frame loop, pauses off-screen).
  *
- * Hooks with no art yet: reindeer (REINDEER below), glass igloo.
+ * Reindeer pair + glass igloo: critters.ts.
  */
-
-/** Reindeer: no sprites yet. When `reindeer-a` / `reindeer-b` exist, add them to layout.json + ORDER and draw near the lake. */
-export const REINDEER: Key[] = [];
 
 interface Opts { force?: boolean }
 
@@ -92,6 +90,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   want('dragon-hat', dragonW() * 0.1);
   want('dragon-scarf-loop', dragonW() * 0.1);
   want('dragon-scarf-tails', dragonW() * 0.3);
+  for (const [k, w] of critterFiles(mode)) want(k, w);
 
   const tex = await loadTextures(gl, files, () => alive);
   if (!tex) return null;
@@ -217,6 +216,8 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     tex: Tex; rect: readonly [number, number, number, number]; alpha?: number; depth?: number;
     angle?: number; pivot?: [number, number]; flip?: boolean; wave?: [number, number, number];
     lit?: Tex; ice?: Tex; warm?: number;
+    /** grade as if the night were this deep (lit night paintings keep their glow) */
+    night?: number;
   }
   const drawSprite = (o: DrawOpts) => {
     // a texture of the other frame (phone rotated after start) is not loaded: skip
@@ -230,7 +231,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     gl.uniform1f(spr.u('uFlip'), o.flip ? 1 : 0);
     gl.uniform3f(spr.u('uWave'), o.wave?.[0] ?? 0, o.wave?.[1] ?? 1, o.wave?.[2] ?? 0);
     gl.uniform1f(spr.u('uAlpha'), o.alpha ?? 1);
-    const g = grade(skyState.night, skyState.blue, o.depth ?? 0.5);
+    const g = grade(o.night ?? skyState.night, skyState.blue, o.depth ?? 0.5);
     gl.uniform3f(spr.u('uMul'), ...g.mul);
     gl.uniform3f(spr.u('uAdd'), ...g.add);
     gl.uniform1f(spr.u('uNight'), skyState.night);
@@ -254,6 +255,12 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     const [x, y, w, h] = rectOf({ ...p, key: k });
     drawSprite({ tex: tex[k], rect: cssRect(id, x, y, w, h), depth: DEPTH[id] / 48, ...extra });
   };
+
+  const critters = createCritters({
+    mode: () => mode, tex, night: () => skyState.night, lights: () => skyState.lights,
+    rect: (id, x, y, w, h) => cssRect(id, x, y, w, h),
+    draw: (o) => drawSprite({ warm: 0, ...o }),
+  });
 
   // lake far shore in q units (frame y / fh), for the reflection mirror line
   let shoreQ = 0;
@@ -601,8 +608,12 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     drawLayer('fells', { depth: 0.1 });
     spiritDraw();
     drawLayer('forest', { depth: 0.2 });
+    critters.step(dt);
+    critters.drawIgloo();
     drawSnow(0, 0.33);
-    drawLayer('lake', { ice: tex.ice, depth: 0.35 });
+    // the painted portrait ground has its own lake (no ice mask for it)
+    drawLayer('lake', { ice: L().lake.key === 'port-ground' ? undefined : tex.ice, depth: 0.35 });
+    critters.drawReindeer();
     // cabin: dark painting graded, lit painting through the window/bulb mask
     drawLayer('cabin', { lit: tex.cabin, depth: 0.45 }, 'cabin-dark');
     // chimney smoke
@@ -666,6 +677,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     stats.hour = Math.round(skyState.hour * 100) / 100;
     stats.xmas = skyState.xmas;
     stats.spirit = Math.round(spT * 10) / 10;
+    stats.critters = critters.stats();
     stats.eve = eve.active;
   };
 

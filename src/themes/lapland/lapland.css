@@ -134,6 +134,7 @@ html[data-theme='lapland'] .btn-forest {
 /* same grade as the GL sprites (SVG matrices #lp-g / #lp-gw, set for the hour by LaplandScene) */
 .lp-shade { filter: url(#lp-g); }
 .lp-shade-warm { filter: url(#lp-gw); }
+.lp-shade-igloo { filter: url(#lp-gi); }
 /* hour-only layers: display:none (lazy images never fetched) until LaplandScene's style shows them */
 .lp-only-night, .lp-only-blue, .lp-only-lit, .lp-girl-gaze { display: none; }
 .lp-cabin-lit {

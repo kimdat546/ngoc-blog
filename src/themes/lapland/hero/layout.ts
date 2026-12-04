@@ -19,6 +19,8 @@ interface FrameLayout {
   spirit: { h: number; a: [number, number]; b: [number, number] };
   /** plain sky behind the headline (snow is thinned there) */
   text: [number, number, number, number];
+  /** calf trot range: left edge of its placement (frame px) */
+  calf: [number, number];
 }
 
 export const LAYOUT = layout as unknown as Record<Mode, FrameLayout>;
@@ -41,11 +43,11 @@ export const pickWidth = (k: Key, want: number) => widths(k).find((w) => w >= wa
 export const rectOf = (p: Placement): [number, number, number, number] => [p.x, p.y, p.w, p.w * aspect(p.key)];
 
 /** Static paint order (back → front). The GL engine draws the same order plus its effects. */
-export const ORDER: LayerId[] = ['sky', 'fells', 'forest', 'lake', 'cabin', 'cat', 'girl', 'poodle', 'spruceL', 'spruceR', 'snowbank'];
+export const ORDER: LayerId[] = ['sky', 'fells', 'forest', 'igloo', 'lake', 'reindeer', 'calf', 'cabin', 'cat', 'girl', 'poodle', 'spruceL', 'spruceR', 'snowbank'];
 
 /** Mouse parallax strength per layer (frame px at full deflection). */
 export const DEPTH: Record<LayerId, number> = {
-  sky: 4, fells: 8, forest: 13, lake: 18, cabin: 22, cat: 22, girl: 28, poodle: 28, spruceL: 48, spruceR: 48, snowbank: 40,
+  sky: 4, fells: 8, forest: 13, igloo: 14, lake: 18, reindeer: 18, calf: 18, cabin: 22, cat: 22, girl: 28, poodle: 28, spruceL: 48, spruceR: 48, snowbank: 40,
 };
 
 /** Placement box as % of the frame (DOM stage). */
