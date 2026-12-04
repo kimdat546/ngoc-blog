@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter } from 'next/navigation';
+import { usePathname } from '@/themes/usePathname';
 import { FiChevronDown } from 'react-icons/fi';
 import type { MenuCategory } from '@/lib/categoryData';
 import { LaplandMark } from '../Logo';

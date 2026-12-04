@@ -101,12 +101,9 @@ export default function ThemePicker({
         </svg>
       </button>
       {open && (
-        <div
-          id={`${id}-menu`}
-          role="menu"
-          aria-label="Giao diện"
-          className={`theme-picker-panel absolute top-full z-[60] mt-2 w-64 ${align === 'right' ? 'right-0' : 'left-0'} ${panelClassName}`}
-        >
+        // Positioned wrapper: theme panel classes (.fr-panel, .sheet) set their own `position`.
+        <div className={`absolute top-full z-[60] mt-2 w-64 max-w-[calc(100vw-1.5rem)] ${align === 'right' ? 'right-0' : 'left-0'}`}>
+        <div id={`${id}-menu`} role="menu" aria-label="Giao diện" className={`theme-picker-panel ${panelClassName}`}>
           <p className="theme-picker-title px-4 pb-1 pt-3 text-sm opacity-75" aria-hidden="true">Giao diện</p>
           {options.map((o, i) => {
             const checked = o.value === choice;
@@ -135,6 +132,7 @@ export default function ThemePicker({
             );
           })}
           <div className="pb-2" />
+        </div>
         </div>
       )}
     </div>

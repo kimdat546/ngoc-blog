@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
+import { usePathname } from '@/themes/usePathname';
 import { FiChevronDown } from 'react-icons/fi';
 import type { MenuCategory } from '@/lib/categoryData';
 import { ABOUT_HREF } from '@/lib/siteConfig';

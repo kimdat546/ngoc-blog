@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname } from '@/themes/usePathname';
 
 /**
  * One watcher for the whole artbook:
