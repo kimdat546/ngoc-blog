@@ -6,7 +6,7 @@ import { getMenuCategories } from "@/lib/categoryData";
 
 // Runs before paint: day/night tone from real Asia/Ho_Chi_Minh time (?t=HH:MM to
 // preview, same as the hero) + remembered reading mode. Client-side, so pages stay static.
-const TONE_SCRIPT = `(function(){try{var d=document.documentElement,q=new URLSearchParams(location.search).get("t"),h;if(q&&/^\\d{1,2}(:\\d{2})?$/.test(q)){h=+q.split(":")[0]}else{h=+new Intl.DateTimeFormat("en-GB",{hour:"numeric",hourCycle:"h23",timeZone:"Asia/Ho_Chi_Minh"}).format(new Date())}d.dataset.tod=(h>=18||h<6)?"night":"day";if(localStorage.getItem("quiet")==="1")d.dataset.quiet="1"}catch(e){}})()`;
+const TONE_SCRIPT = `(function(){try{var d=document.documentElement,q=new URLSearchParams(location.search).get("t"),h,m=0;if(q&&/^\\d{1,2}(:\\d{2})?$/.test(q)){q=q.split(":");h=+q[0];m=+(q[1]||0)}else{q=new Intl.DateTimeFormat("en-GB",{hour:"numeric",minute:"numeric",hourCycle:"h23",timeZone:"Asia/Ho_Chi_Minh"}).format(new Date()).split(":");h=+q[0];m=+q[1]}d.dataset.tod=(h>=18||h<6)?"night":"day";var x=h*60+m;d.dataset.sky=(h>=18||h<6)?"night":(x>=990||x<405)?"golden":"day";if(localStorage.getItem("quiet")==="1")d.dataset.quiet="1"}catch(e){}})()`;
 
 const TITLE = "My Forest Blog — sổ tay trong rừng của Ngọc";
 const DESCRIPTION =

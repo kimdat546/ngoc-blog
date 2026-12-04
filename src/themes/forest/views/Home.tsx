@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { PostSummary } from "@/lib/blogData";
 import type { Category } from "@/lib/categoryData";
 import { SHOW_ABOUT_PAGE } from "@/lib/siteConfig";
-import { Char, Signature, TitleCat } from "../components/ui";
+import { Char, TitleCat } from "../components/ui";
 import { Dab, Note, PlateSpread, SpreadHead, SwatchSheet } from "../components/plates";
 import { WindyHillScene, WisteriaScene } from "../components/Scenes";
 import { SCENE_COLOURS } from "../components/palette";
@@ -132,7 +132,6 @@ export function AboutScene() {
             ))}
           </ul>
           <div className="mt-8 flex flex-wrap items-end justify-between gap-4">
-            <Signature />
             {SHOW_ABOUT_PAGE && (
               <Link href="/about" className="font-hand text-xl text-page-accent underline decoration-dashed underline-offset-4 hover:opacity-80">
                 Đọc thêm về mình →

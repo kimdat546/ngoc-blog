@@ -61,8 +61,9 @@ export function edgeBandSvg(seed: number, flip: boolean) {
 
 const stripCache = new Map<number, CSSProperties>();
 /** Inline style with the mask layers for a painted band (seed varies the edge). */
-export function stripMaskStyle(seed = 3): CSSProperties {
-  const hit = stripCache.get(seed);
+export function stripMaskStyle(seed = 3, bottomEdge = true): CSSProperties {
+  const key = bottomEdge ? seed : -seed - 1;
+  const hit = stripCache.get(key);
   if (hit) return hit;
   const top = art(`edge-${seed}-top`);
   const bottom = art(`edge-${seed}-bottom`);
@@ -71,6 +72,17 @@ export function stripMaskStyle(seed = 3): CSSProperties {
   const size = `${STRIP_SPAN}px ${B}px, 100% calc(100% - ${2 * B - 2}px), ${STRIP_SPAN}px ${B}px`;
   const pos = `${(seed * 137) % STRIP_SPAN}px 0, 0 ${B - 1}px, ${(seed * 71) % STRIP_SPAN}px 100%`;
   const rep = "repeat-x, no-repeat, repeat-x";
+  if (!bottomEdge) {
+    // page ends on the painting: only the top edge runs dry
+    const s = {
+      ["--strip-mask" as string]: `${top}, linear-gradient(#000 0 0)`,
+      ["--strip-mask-size" as string]: `${STRIP_SPAN}px ${B}px, 100% calc(100% - ${B - 1}px)`,
+      ["--strip-mask-pos" as string]: `${(seed * 137) % STRIP_SPAN}px 0, 0 ${B - 1}px`,
+      ["--strip-mask-rep" as string]: "repeat-x, no-repeat",
+    } as CSSProperties;
+    stripCache.set(key, s);
+    return s;
+  }
   // applied by CSS only once the strip is near the viewport ([data-near]), so these
   // masks don't compete with the hero on first load
   const s = {
@@ -79,7 +91,7 @@ export function stripMaskStyle(seed = 3): CSSProperties {
     ["--strip-mask-pos" as string]: pos,
     ["--strip-mask-rep" as string]: rep,
   } as CSSProperties;
-  stripCache.set(seed, s);
+  stripCache.set(key, s);
   return s;
 }
 

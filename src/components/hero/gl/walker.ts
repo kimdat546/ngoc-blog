@@ -15,7 +15,7 @@ export interface SpiritPose {
   dy: number;
   scale: number; // a touch smaller further up the slope
   rot: number; // degrees
-  flip: boolean; // face left
+  flip: boolean; // mirror the sprite (the art faces LEFT natively, so flip = face right)
   moving: boolean;
   dir: number; // −1 / 0 / 1
   /** foot position offset for the grass brush (frame px, relative to the rect's bottom centre) */
@@ -61,10 +61,14 @@ export function spiritPose(clock: number, span: [number, number], drawnCycle = f
   const art = drawnCycle ? 0.3 : 1;
   let t = ((clock + 2) % CYCLE + CYCLE) % CYCLE;
   let seg = ROUTE[0];
+  let prevWalk: Seg | null = null;
   for (const s of ROUTE) {
     if (t < s.dur) { seg = s; break; }
+    if (s.kind === 'walk') prevWalk = s;
     t -= s.dur;
   }
+  // the pause at the start of the cycle follows the last walk of the route (wrap-around)
+  if (!prevWalk) prevWalk = [...ROUTE].reverse().find((s) => s.kind === 'walk') ?? null;
   const [run, rise] = span;
   const stepLen = 26; // frame px per step
   if (seg.kind === 'walk') {
@@ -82,7 +86,7 @@ export function spiritPose(clock: number, span: [number, number], drawnCycle = f
       dy: rise * k - bob * 7 * pace * art,
       scale: 1 - 0.08 * k,
       rot: (dir * 3 + Math.sin(ph) * 4 * art) * pace,
-      flip: dir < 0,
+      flip: dir > 0, // art faces left → mirror when walking right
       moving: true,
       dir,
       stepLift: bob * pace,
@@ -93,9 +97,10 @@ export function spiritPose(clock: number, span: [number, number], drawnCycle = f
   }
   // pause: stand, then look around (turn the other way for a moment, small tilts)
   const k = seg.at;
-  const lastDir = (k >= 1 ? 1 : k <= 0 ? -1 : 1) * Math.sign(run || 1);
+  // keep facing the way it was walking (screen direction)
+  const lastDir = (prevWalk && prevWalk.kind === 'walk' ? Math.sign(prevWalk.to - prevWalk.from) : 1) * Math.sign(run || 1);
   const p = t / seg.dur;
-  let flip = lastDir < 0;
+  let flip = lastDir > 0;
   let rot = Math.sin(t * 1.7) * 2.5 * smooth(Math.min(1, p * 4));
   const glance = seg.look >= 2 && p > 0.35 && p < 0.7;
   if (glance) flip = !flip; // glance back

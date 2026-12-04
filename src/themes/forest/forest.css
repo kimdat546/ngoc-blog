@@ -284,14 +284,46 @@ html[data-tod='night'] .strip .strip-cloud { filter: brightness(0.6) saturate(0.
   box-shadow: 0 0 6px 2px rgba(255, 238, 140, 0.75), 0 0 16px 6px rgba(255, 230, 120, 0.25);
   opacity: 0.85;
 }
-/* Day: the closing meadow is at dusk (warm low light over the night painting) */
-html:not([data-tod='night']) .strip-night::after {
+/* Footer meadow follows the page's time of day (html[data-tod] / [data-sky]):
+   day = sunlit, clouds, no moon/fireflies; golden = warm low sun; night = moonlit */
+html:not([data-tod='night']) .strip-meadow .meadow-night { display: none; }
+html[data-tod='night'] .strip-meadow .meadow-day { display: none; }
+html:not([data-tod='night']) .strip-meadow .strip-spirit img { filter: none; }
+.strip-meadow .strip-sky { transition: filter 1.2s ease; }
+html[data-sky='golden'] .strip-meadow .strip-sky { filter: sepia(0.55) saturate(1.5) hue-rotate(-18deg) brightness(1.02); }
+.strip-meadow .strip-hills, .strip-meadow .strip-grass { left: -3%; right: -3%; }
+html[data-sky='golden'] .strip-meadow .strip-hills,
+html[data-sky='golden'] .strip-meadow .strip-grass { filter: sepia(0.25) saturate(1.15) brightness(0.93) hue-rotate(-6deg); }
+html[data-sky='golden'] .strip-meadow .strip-cloud { filter: sepia(0.4) saturate(1.6) hue-rotate(-10deg) brightness(1.04); }
+html[data-sky='golden'] .strip-meadow::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(180deg, rgba(150, 120, 190, 0.18) 0%, rgba(244, 176, 140, 0.32) 52%, rgba(244, 176, 140, 0.06) 78%);
-  mix-blend-mode: screen;
+  background:
+    radial-gradient(ellipse 40% 45% at 84% 46%, rgba(255, 200, 120, 0.55), transparent 70%),
+    linear-gradient(180deg, rgba(250, 150, 100, 0.35) 0%, rgba(255, 185, 110, 0.4) 55%, rgba(150, 70, 30, 0.2) 100%);
+  mix-blend-mode: overlay;
+}
+/* copyright painted into the bottom of the meadow */
+.strip-copy {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(0.9rem, 2vw, 1.6rem);
+  z-index: 2;
+  padding: 0 1rem;
+  text-align: center;
+  text-shadow: 0 1px 3px rgba(10, 22, 18, 0.95), 0 0 14px rgba(10, 22, 18, 0.8);
+}
+.strip-meadow::before {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 22%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, rgba(16, 34, 26, 0.55));
 }
 
 /* Loops: slow as breathing, and only while on screen */
@@ -373,6 +405,9 @@ html[data-tod='night'] .strip .strip-tree { filter: brightness(0.55) saturate(0.
   pointer-events: none;
   z-index: -1;
 }
+/* day sky is bright: a deeper, wider scrim; golden hour: warm umber */
+html[data-sky='day'] .strip-meadow .strip-content::before { background: radial-gradient(closest-side, rgba(18, 44, 36, 0.78), rgba(18, 44, 36, 0.55) 62%, transparent); width: min(50rem, 100%); }
+html[data-sky='golden'] .strip-meadow .strip-content::before { background: radial-gradient(closest-side, rgba(40, 32, 30, 0.74), rgba(40, 32, 30, 0.5) 62%, transparent); width: min(50rem, 100%); }
 
 /* Anything inside a cream panel/card reads in dark ink, day and night */
 .fr-panel, .fr-card {

@@ -17,6 +17,7 @@ function Strip({
   className = "",
   children,
   content,
+  bottomEdge = true,
 }: {
   seed: number;
   label: string;
@@ -24,9 +25,11 @@ function Strip({
   children: ReactNode;
   /** real content painted on the scene (e.g. footer text) */
   content?: ReactNode;
+  /** false = no painted bottom edge (the footer ends the page on the painting) */
+  bottomEdge?: boolean;
 }) {
   return (
-    <div className={`strip ${className}`} style={stripMaskStyle(seed)} data-motion data-parallax data-lazy>
+    <div className={`strip ${className}`} style={stripMaskStyle(seed, bottomEdge)} data-motion data-parallax data-lazy>
       <div role="img" aria-label={label} className="absolute inset-0">
         {children}
       </div>
@@ -140,21 +143,26 @@ const FIREFLIES = Array.from({ length: 14 }, (_, i) => ({
   dur: 7 + rnd(i, 5) * 6,
 }));
 
-/** Đồng cỏ đêm: moon, fireflies and the forest spirit, closing every page. */
+/**
+ * Đồng cỏ cuối trang: follows the page's real time of day (html[data-tod] /
+ * [data-sky], same source and ?t= as the hero): sunlit meadow under the day sky
+ * with clouds, golden light near sunset, moon + fireflies at night.
+ */
 export function NightMeadowScene({ children }: { children?: ReactNode }) {
   return (
-    <Strip seed={13} label="Tranh: đồng cỏ dưới trăng, đom đóm bay và linh hồn nhỏ của khu rừng" className="strip-night" content={children}>
-      <div className="strip-layer strip-sky-night" style={d(-16)} />
-      <div className="strip-layer" style={d(-10)}>
+    <Strip seed={13} label="Tranh: đồng cỏ cuối khu rừng, có linh hồn nhỏ của khu rừng; ban đêm có trăng và đom đóm" className="strip-night strip-meadow" content={children} bottomEdge={false}>
+      <div className="strip-layer strip-sky" style={d(-16)} />
+      <div className="strip-layer strip-cloud meadow-day" style={d(-12)} />
+      <div className="strip-layer meadow-night" style={d(-10)}>
         <span className="strip-moon" />
       </div>
-      <div className="strip-layer strip-hills strip-hills-night" style={d(-3)} />
-      <div className="strip-layer strip-grass strip-grass-night" style={d(8)} />
+      <div className="strip-layer strip-hills" style={d(-3)} />
+      <div className="strip-layer strip-grass" style={d(8)} />
       <picture className="strip-char strip-spirit" style={{ left: "14%", bottom: "16%", width: "clamp(22px, 2.6vw, 38px)", ...d(8) }}>
         <source type="image/avif" srcSet="/images/hero/spirit-60.avif 60w, /images/hero/spirit-100.avif 100w" sizes="38px" />
         <img src="/images/hero/spirit-60.webp" alt="" width={38} height={69} loading="lazy" decoding="async" />
       </picture>
-      <div className="strip-layer" style={d(12)}>
+      <div className="strip-layer meadow-night" style={d(12)}>
         {FIREFLIES.map((f, i) => (
           <span key={i} className="firefly" style={{ left: `${f.left}%`, top: `${f.top}%`, animationDelay: `${f.delay.toFixed(1)}s`, animationDuration: `${f.dur.toFixed(1)}s` }} />
         ))}
