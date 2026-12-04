@@ -587,6 +587,9 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     if (!shown) {
       shown = true;
       canvas.style.opacity = '1';
+      // the canvas draws its own Lungta string: drop the static one in this same frame so two
+      // strings are never visible together (the GL one fades in with the canvas)
+      hero.dataset.glFlags = 'true';
       window.setTimeout(() => { if (!disposed) hero.dataset.gl = 'true'; }, 700);
     }
   };
@@ -962,6 +965,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     window.removeEventListener('pointerdown', onDown);
     window.removeEventListener('scroll', poke);
     delete hero.dataset.gl;
+    delete hero.dataset.glFlags;
     canvas.remove();
     gl.getExtension('WEBGL_lose_context')?.loseContext();
   }
