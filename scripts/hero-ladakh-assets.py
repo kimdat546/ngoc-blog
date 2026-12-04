@@ -314,7 +314,12 @@ def main():
     if want("ledge") or want("cairns"):
         build_ledge()
     if want("bike"):
-        rgb, a = bike_cutout("bike-himalayan-silver")
+        if (SRC / "bike-himalayan-silver-cut.png").exists():  # owner's clean RGBA cutout, no keying
+            px = np.asarray(Image.open(SRC / "bike-himalayan-silver-cut.png").convert("RGBA")).astype(np.float32)
+            rgb, a = px[..., :3], px[..., 3] / 255
+            a = np.where(a < 8 / 255, 0, a)
+        else:
+            rgb, a = bike_cutout("bike-himalayan-silver")
         H.export("bike", rgb, a, (320, 480, 720, 1080), quality=82)
     if want("cat"):
         build_cat()
