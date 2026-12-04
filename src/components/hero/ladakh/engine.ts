@@ -46,8 +46,14 @@ function powderPuff() {
   c.width = c.height = 32;
   const x = c.getContext('2d')!;
   const g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
-  g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.5, 'rgba(244,248,255,0.5)'); g.addColorStop(1, 'rgba(240,246,255,0)');
-  x.fillStyle = g; x.fillRect(0, 0, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.45, 'rgba(252,253,255,0.9)'); g.addColorStop(0.75, 'rgba(244,248,255,0.4)'); g.addColorStop(1, 'rgba(240,246,255,0)');
+  // cool blue-grey underside first, so the white puff reads against white snow
+  const sh = x.createRadialGradient(16, 21, 0, 16, 21, 14);
+  sh.addColorStop(0, 'rgba(120,140,185,0.75)'); sh.addColorStop(1, 'rgba(120,140,185,0)');
+  x.fillStyle = sh; x.fillRect(0, 0, 32, 32);
+  const g2 = x.createRadialGradient(15, 13, 0, 15, 13, 12);
+  g2.addColorStop(0, 'rgba(255,255,255,1)'); g2.addColorStop(0.6, 'rgba(255,255,255,0.85)'); g2.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g2; x.fillRect(0, 0, 32, 32);
   return c.toDataURL('image/png');
 }
 
@@ -60,7 +66,7 @@ function shadowRect(p: Placement): [number, number, number, number] {
 
 interface Draw {
   tex: string; rect: [number, number, number, number]; depth: number; mode: number; far: number; glowK: number;
-  margin?: number; pivot?: [number, number]; xf?: [number, number, number, number]; flip?: boolean; alpha?: number; outline?: number;
+  margin?: number; pivot?: [number, number]; xf?: [number, number, number, number]; flip?: boolean; alpha?: number; hair?: [number, number]; outline?: number;
 }
 
 /** One flag string: endpoints + sag are recomputed every frame (CSS px). */
@@ -205,7 +211,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     bg: src('bg-day', L.bg.w), 'bg-night': src('bg-night', L.bg.w), mask: MASK_SRC, ledge: src('ledge', L.ledge.w),
     'cairn-l': src('cairn-l', L.cairnL.w), 'cairn-r': src('cairn-r', L.cairnR.w), 'cat-open': src('cat-open', L.cat.w), 'cat-closed': src('cat-closed', L.cat.w),
     bike: src('bike', L.bike.w), helmet: src('helmet', L.helmet.w), girl: src('girl', L.girl.w), pup: src('pup', L.pup.w), dragon: src('dragon', L.dragon.w),
-    shadow: contactShadow(), puff: powderPuff(), spirit: src('spirit', L.spirit.w * 1.5),
+    hair: '/images/hero-ladakh/girl-hair.png', shadow: contactShadow(), puff: powderPuff(), spirit: src('spirit', L.spirit.w * 1.5),
   };
   let disposed = false;
   let texs: Record<string, Tex> | null;
@@ -294,6 +300,17 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   window.addEventListener('pointerdown', onDown, { passive: true });
   window.addEventListener('scroll', poke, { passive: true });
 
+  // ---------- Ngọc's loose hair: blown right with the wind (girl-hair.png = per-pixel weight, roots 0 … tips 1)
+  let hairGust = 0;
+  const hairSway = (dt: number): [number, number] => {
+    const gx = st.l + (L.girl.x + L.girl.w * 0.7) * st.s;
+    const target = clamp(windAt(gx) - 0.55, 0, 1.6); // ≈0 calm … >1 in a gust
+    hairGust += (target - hairGust) * clamp(dt * 1.6, 0, 1);
+    const sway = Math.sin(clock * 2.42) * 0.7 + Math.sin(clock * 1.13 + 1.7) * 0.3; // ~2.6 s period
+    const k = 1 + hairGust * 1.3;
+    // frame px at the tips: rest bias right + a slow sway, both a bit stronger in gusts; tiny lift
+    return [10 + hairGust * 12 + sway * 7 * k, -(3 + hairGust * 4) + sway * 2 * k];
+  };
   // ---------- wind + gusts (shared by flags, tree, lake)
   const gust = { x: 0, v: 0, amp: 0, life: 0, dur: 0 };
   let nextGust = 2;
@@ -595,7 +612,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
         const seg = Math.floor(clamp(e, 0, 0.9999) * (ski.path.length - 1));
         if (seg !== ski.turn) { // carving a turn: powder burst
           ski.turn = seg;
-          for (let j = 0; j < 6; j++) skiTrail.push({ x: x + rand(-8, 8), y: y + rand(-4, 2), t: clock - rand(0, 0.2), big: rand(0.8, 1.3) });
+          for (let j = 0; j < 10; j++) skiTrail.push({ x: x + rand(-8, 8), y: y + rand(-4, 2), t: clock - rand(0, 0.2), big: rand(0.8, 1.3) });
         }
         const bob = Math.sin(clock * 7 + ski.ph) * 1.2;
         const fade = clamp(u / 0.08, 0, 1) * clamp((1 - u) / 0.12, 0, 1);
@@ -612,10 +629,10 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       const p = skiTrail[i], age = clock - p.t;
       const life = p.big ? 1.8 : 2.6;
       if (age > life) { skiTrail.splice(i, 1); continue; }
-      const k = 1 - age / life, s = p.big ? (14 + age * 22) * p.big : 8 + age * 6;
+      const k = 1 - age / life, s = p.big ? (20 + age * 28) * p.big : 10 + age * 7;
       // thin powder line (small tight puffs) + a few looser puffs drifting up
       draws.splice(draws.findIndex((d) => d.tex === 'spirit') >= 0 ? draws.length - 1 : draws.length, 0,
-        { tex: 'puff', rect: [p.x - s / 2, p.y - s * 0.4 - age * (p.big ? 10 : 3), s, s * 0.65], depth: PAR.mount, mode: MODE.ski, far: 0.85, glowK: 0.9, alpha: (p.big ? 0.9 : 0.6) * k * k });
+        { tex: 'puff', rect: [p.x - s / 2, p.y - s * 0.4 - age * (p.big ? 10 : 3), s, s * 0.65], depth: PAR.mount, mode: MODE.ski, far: 0.85, glowK: 0.9, alpha: Math.min(1, (p.big ? 1.25 : 0.8) * k) });
     }
     draws.push(
       // the lake: the same background, masked to the water (bg-mask R) and run through the Pangong shader
@@ -625,7 +642,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       { tex: 'cairn-r', rect: rectOf(L.cairnR), depth: PAR.near, mode: MODE.plain, far: 0.3, glowK: 0.4 },
       { tex: 'bike', rect: rectOf(L.bike), depth: PAR.near, mode: MODE.char, far: 0.28, glowK: 0.3 },
       { tex: 'cat-open', rect: rectOf(L.cat), depth: PAR.near, mode: MODE.char, far: 0.28, glowK: 0.3, outline: -0.55 },
-      { tex: 'girl', rect: rectOf(L.girl), depth: PAR.near, mode: MODE.char, far: 0.25, glowK: 0.3 },
+      { tex: 'girl', rect: rectOf(L.girl), depth: PAR.near, mode: MODE.char, far: 0.25, glowK: 0.3, margin: 40, hair: hairSway(dt) },
       // the helmet sits on the gravel in front of her rock: soft contact shadow under it
       { tex: 'shadow', rect: shadowRect(L.helmet), depth: PAR.near, mode: MODE.plain, far: 0.26, glowK: 0, alpha: 0.55 },
       { tex: 'helmet', rect: rectOf(L.helmet), depth: PAR.near, mode: MODE.char, far: 0.26, glowK: 0.3 },
@@ -668,6 +685,9 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       gl.uniform1i(u(name), unit);
     });
     gl.uniform4fv(u('uSkyRect'), bgR);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, T.hair.t);
+    gl.uniform1i(u('uHairTex'), 4);
     gl.uniform1f(u('uRefNight'), nightMix(g));
     const [mx0, my0] = sunCss(g);
     for (const d of draws) {
@@ -691,6 +711,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       gl.uniform1f(u('uFlip'), d.flip ? 1 : 0);
       gl.uniform1f(u('uNightMix'), d.mode === MODE.sky || d.mode === MODE.lake ? nightMix(g) : 0);
       gl.uniform1f(u('uOutline'), d.outline ?? 0);
+      gl.uniform2fv(u('uHair'), d.hair ?? [0, 0]);
       const cx = st.l + (d.rect[0] + d.rect[2] / 2) * st.s, cy = st.t + (d.rect[1] + d.rect[3] / 2) * st.s;
       const ml = Math.hypot(mx0 - cx, my0 - cy) || 1;
       gl.uniform3f(u('uMoonRim'), ((mx0 - cx) / ml) * (d.flip ? -1 : 1), (my0 - cy) / ml, g.night * (d.mode === MODE.dragon ? 1.6 : 0.8));
