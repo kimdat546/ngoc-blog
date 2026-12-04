@@ -4,12 +4,13 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 're
 import Turnstile, { type TurnstileHandle } from '@/components/Turnstile';
 import Snowfall from './Snowfall';
 import { wishThread } from './wishes';
-import { Bow, Holly, XmasTree } from './xmas';
+import { Bow, Holly } from './xmas';
+import { PaintedTree, Prop } from './props';
 
 interface Wish { id: string; name: string | null; content: string; created_at: string }
 
 const WISH_MAX = 300;
-const SHOW = 18;
+const SLOTS = 6;
 const TAGS = [
   { bg: '#fff8ec', ink: '#1d2633', edge: '#d9a63c' },
   { bg: '#b3263a', ink: '#fff', edge: '#f0cf7a' },
@@ -44,6 +45,20 @@ function WishTag({ w, fresh }: { w: Wish; fresh: boolean }) {
           {fmtDate(w.created_at) && <time dateTime={w.created_at}>{fmtDate(w.created_at)}</time>}
         </figcaption>
       </figure>
+    </li>
+  );
+}
+
+function EmptyTag({ i, onPick }: { i: number; onPick: () => void }) {
+  return (
+    <li className="lp-wish is-empty" style={{ ['--rot' as string]: `${[3, -4, -2, 4, 2, -3][i % 6]}deg`, ['--sw' as string]: `${-i * 0.8}s` }}>
+      <span className="lp-wish-string" aria-hidden="true" />
+      <span className="lp-wish-pin" aria-hidden="true" />
+      <button type="button" onClick={onPick} className="lp-wish-tag lp-wish-blank">
+        <span className="lp-wish-hole" aria-hidden="true" />
+        <span className="lp-wish-plus" aria-hidden="true">+</span>
+        <span className="lp-hand">treo lời chúc của bạn ở đây</span>
+      </button>
     </li>
   );
 }
@@ -103,81 +118,97 @@ export default function WishesWall() {
     }
   };
 
-  const shown = wishes ? (all ? wishes : wishes.slice(0, SHOW)) : [];
+  const list = wishes ?? [];
+  const slots = list.slice(0, SLOTS);
+  const rest = list.slice(SLOTS);
   const rows: Wish[][] = [];
-  for (let i = 0; i < shown.length; i += 3) rows.push(shown.slice(i, i + 3));
+  for (let i = 0; i < rest.length; i += 3) rows.push(rest.slice(i, i + 3));
+  const pick = () => {
+    const t = document.getElementById('lp-wish-text') as HTMLTextAreaElement | null;
+    t?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(() => t?.focus({ preventScroll: true }), 450);
+  };
 
   return (
     <section id="wishes" className="lp-section lp-wishes" aria-labelledby="lp-wish-h">
-      <Snowfall n={16} />
-      <div className="container mx-auto px-5 sm:px-6 relative z-[1]">
+      <div className="lp-wish-glow" aria-hidden="true" />
+      <svg className="lp-wish-swag" viewBox="0 0 1400 80" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 6 Q350 74 700 10 T1400 6" fill="none" stroke="#2f6b4a" strokeWidth="9" strokeLinecap="round" />
+        <path d="M0 6 Q350 74 700 10 T1400 6" fill="none" stroke="#24563f" strokeWidth="3" strokeDasharray="2 9" />
+        {Array.from({ length: 26 }, (_, i) => {
+          const t = (i + 0.5) / 26; const half = t < 0.5; const u = half ? t * 2 : (t - 0.5) * 2;
+          const [y0, c, y1] = half ? [6, 74, 10] : [10, -54, 6];
+          const y = (1 - u) * (1 - u) * y0 + 2 * u * (1 - u) * c + u * u * y1;
+          return <circle key={i} className="lp-twinkle" style={{ animationDelay: `${-(i * 0.43) % 3}s` }} cx={t * 1400} cy={y + 8} r="5" fill={['#ffd27a', '#ff8a7a', '#9fe0b4', '#fff1c4', '#ffb3c0'][i % 5]} />;
+        })}
+      </svg>
+      <Snowfall n={14} />
+      <div className="container mx-auto px-5 sm:px-6 relative z-[2]">
         <div className="text-center">
-          <p className="lp-label lp-xlabel text-lingonberry">Cây lời chúc</p>
-          <h2 id="lp-wish-h" className="lp-title lp-h2 text-fjord lp-center-h2">Gửi lời chúc Giáng sinh</h2>
-          <p className="lp-hand text-birch text-lg mt-1">viết một lời chúc, mình treo nó lên dây đèn cho cả nhà cùng đọc</p>
+          <p className="lp-label lp-xlabel lp-wish-kicker">Cây lời chúc</p>
+          <h2 id="lp-wish-h" className="lp-title lp-h2 lp-wish-title lp-center-h2">Gửi lời chúc Giáng sinh</h2>
+          <p className="lp-hand lp-wish-sub text-lg mt-1">viết một lời chúc, mình treo nó lên cây thông cho cả nhà cùng đọc</p>
         </div>
 
-        <div className="lp-wish-layout">
-          <div className="lp-wish-side">
-            <div className="lp-wish-tree">
-              <XmasTree className="lp-wish-tree-svg" />
-              <p className="lp-wish-count lp-hand">
-                {wishes === null ? 'đang đếm lời chúc…' : wishes.length ? <><b>{wishes.length}</b> lời chúc đã treo lên cây</> : 'cây còn trống, bạn treo lời chúc đầu tiên nhé!'}
-              </p>
-            </div>
-
-            <form onSubmit={submit} className="lp-wish-form" aria-label="Viết lời chúc">
-              <Holly className="lp-wish-form-holly" />
-              <svg viewBox="0 0 60 30" className="lp-wish-form-bow" aria-hidden="true"><Bow x={30} y={12} s={1.15} /></svg>
-              <label className="lp-field"><span>Tên bạn (không bắt buộc)</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" placeholder="Một người bạn" /></label>
-              <label className="lp-field mt-4">
-                <span>Lời chúc</span>
-                <textarea required rows={4} maxLength={WISH_MAX} value={content} onChange={(e) => setContent(e.target.value)} className="lp-lined" placeholder={IDEAS[0]} />
-              </label>
-              <div className="lp-wish-ideas" aria-label="Gợi ý">
-                {IDEAS.map((s) => <button type="button" key={s} onClick={() => setContent(s)} className="lp-wish-idea">{s}</button>)}
-              </div>
-              <div className="hidden" aria-hidden="true"><input type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></div>
-              <div className="mt-4"><Turnstile ref={ts} onToken={setToken} /></div>
-              <div className="mt-4 flex flex-wrap items-center gap-3 justify-between">
-                <span className="text-xs text-birch">{content.length}/{WISH_MAX}</span>
-                <button type="submit" disabled={busy || !content.trim() || !token} className="lp-btn lp-btn-red disabled:opacity-50 disabled:cursor-not-allowed">{busy ? 'Đang treo…' : 'Treo lời chúc'}</button>
-              </div>
-              {ok && <p className="lp-hand text-spruce text-lg mt-3" role="status">Lời chúc đã lên cây rồi, cảm ơn bạn nhiều nhé! ✨</p>}
-              {err && <p className="text-lingonberry text-sm mt-3" role="alert">{err}</p>}
-            </form>
+        <div className="lp-wish-stage" aria-live="polite">
+          <div className="lp-wish-centre">
+            <PaintedTree size={800} className="lp-wish-ptree" />
+            <Prop name="gift-red" big className="lp-wish-g1" />
+            <Prop name="gift-gold" big className="lp-wish-g2" />
+            <Prop name="gift-blue" big className="lp-wish-g3" />
+            <Prop name="stocking-green" className="lp-wish-g4" />
+            <p className="lp-wish-count lp-hand">
+              {wishes === null ? 'đang đếm lời chúc…' : list.length ? <><b>{list.length}</b> lời chúc đã treo lên cây</> : 'cây đang chờ lời chúc đầu tiên'}
+            </p>
           </div>
+          <ul className="lp-wish-slots">
+            {Array.from({ length: SLOTS }, (_, i) => {
+              const w = slots[i];
+              return w ? <WishTag key={w.id} w={w} fresh={w.id === fresh} /> : <EmptyTag key={`e${i}`} i={i} onPick={pick} />;
+            })}
+          </ul>
+        </div>
+        {loadErr && <p className="lp-hand lp-wish-sub text-center mt-4">Tuyết rơi dày quá, chưa tải được lời chúc. Bạn quay lại sau nhé.</p>}
 
-          <div className="lp-wish-board" aria-live="polite">
-            {wishes === null && <p className="lp-hand text-birch text-lg text-center py-10">đang gỡ lời chúc khỏi tuyết…</p>}
-            {wishes !== null && !wishes.length && (
-              <div className="lp-wish-empty">
-                <svg className="lp-wish-line" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4 Q300 44 600 4" /></svg>
-                <p className="lp-hand text-birch text-lg">{loadErr ? 'Tuyết rơi dày quá, chưa tải được lời chúc. Bạn quay lại sau nhé.' : 'Dây đèn còn trống chỗ cho lời chúc đầu tiên.'}</p>
-              </div>
-            )}
-            {rows.map((r, ri) => (
+        {rest.length > 0 && (
+          <div className="lp-wish-more">
+            {!all ? (
+              <div className="text-center"><button type="button" onClick={() => setAll(true)} className="lp-btn lp-btn-outline lp-btn-sm lp-wish-morebtn">Xem thêm {rest.length} lời chúc</button></div>
+            ) : rows.map((r, ri) => (
               <div key={ri} className="lp-wish-row">
-                <svg className="lp-wish-line" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true">
-                  <path d="M0 4 Q300 44 600 4" />
-                  {Array.from({ length: 9 }, (_, i) => {
-                    const t = (i + 0.5) / 9; const x = t * 600; const y = 4 + 80 * t * (1 - t) * 0.5 * 2;
-                    return <circle key={i} className="lp-twinkle" style={{ animationDelay: `${-(i * 0.6 + ri)}s` }} cx={x} cy={y + 4} r="4" fill={['#ffd27a', '#ff8a7a', '#9fe0b4', '#fff1c4'][(i + ri) % 4]} />;
-                  })}
-                </svg>
-                <ul className="lp-wish-list">
-                  {r.map((w) => <WishTag key={w.id} w={w} fresh={w.id === fresh} />)}
-                </ul>
+                <svg className="lp-wish-line" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4 Q300 44 600 4" /></svg>
+                <ul className="lp-wish-list">{r.map((w) => <WishTag key={w.id} w={w} fresh={w.id === fresh} />)}</ul>
               </div>
             ))}
-            {wishes && wishes.length > SHOW && (
-              <div className="text-center mt-6">
-                <button type="button" onClick={() => setAll((a) => !a)} className="lp-btn lp-btn-outline lp-btn-sm">{all ? 'Thu gọn' : `Xem thêm ${wishes.length - SHOW} lời chúc`}</button>
-              </div>
-            )}
           </div>
-        </div>
+        )}
+
+        <form onSubmit={submit} className="lp-giftcard" aria-label="Viết lời chúc">
+          <span className="lp-giftcard-ribbon" aria-hidden="true" />
+          <svg viewBox="0 0 60 30" className="lp-giftcard-bow" aria-hidden="true"><Bow x={30} y={12} s={1.25} /></svg>
+          <Prop name="mittens-green" className="lp-giftcard-mittens lp-sway lp-sway-slow" />
+          <Prop name="gift-stripe" big className="lp-giftcard-gift" />
+          <Holly className="lp-giftcard-holly" />
+          <p className="lp-hand lp-giftcard-to">Gửi Ngọc &amp; cả nhà gỗ nhỏ,</p>
+          <label className="lp-field mt-3">
+            <span>Lời chúc</span>
+            <textarea id="lp-wish-text" required rows={4} maxLength={WISH_MAX} value={content} onChange={(e) => setContent(e.target.value)} className="lp-lined" placeholder={IDEAS[0]} />
+          </label>
+          <div className="lp-wish-ideas" aria-label="Gợi ý">
+            {IDEAS.map((x) => <button type="button" key={x} onClick={() => setContent(x)} className="lp-wish-idea">{x}</button>)}
+          </div>
+          <label className="lp-field mt-4"><span>Ký tên (không bắt buộc)</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" placeholder="Một người bạn" /></label>
+          <div className="hidden" aria-hidden="true"><input type="text" tabIndex={-1} autoComplete="off" value={website} onChange={(e) => setWebsite(e.target.value)} /></div>
+          <div className="mt-4"><Turnstile ref={ts} onToken={setToken} /></div>
+          <div className="mt-4 flex flex-wrap items-center gap-3 justify-between">
+            <span className="text-xs text-birch">{content.length}/{WISH_MAX}</span>
+            <button type="submit" disabled={busy || !content.trim() || !token} className="lp-btn lp-btn-red disabled:opacity-50 disabled:cursor-not-allowed">{busy ? 'Đang treo…' : 'Treo lời chúc lên cây'}</button>
+          </div>
+          {ok && <p className="lp-hand text-spruce text-lg mt-3" role="status">Lời chúc đã lên cây rồi, cảm ơn bạn nhiều nhé! ✨</p>}
+          {err && <p className="text-lingonberry text-sm mt-3" role="alert">{err}</p>}
+        </form>
       </div>
+      <div className="lp-wish-floor" aria-hidden="true" />
     </section>
   );
 }

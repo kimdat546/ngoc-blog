@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { currentSky, skyLabel } from '../hero/daycycle';
-import { Garland, Stockings } from './xmas';
+import { Garland } from './xmas';
+import { PaintedStockings } from './props';
 
 const AT_HOME = [
   'nướng bánh quế',
@@ -62,7 +63,7 @@ export default function WindowSill() {
   return (
     <section className="lp-sill" aria-label="Bậu cửa sổ">
       <Garland className="lp-garland-top" />
-      <Stockings className="lp-stockings" />
+      <PaintedStockings className="lp-stockings" />
       <div className="container mx-auto px-5 sm:px-6 py-5 flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-8">
         <div className="flex items-center gap-4 min-w-0">
           <Thermometer />

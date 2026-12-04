@@ -2,7 +2,8 @@ import Link from 'next/link';
 import KnitBand from '../home/KnitBand';
 import Snowfall from '../home/Snowfall';
 import { LaplandMark } from '../Logo';
-import { Garland, Village, XmasTree } from '../home/xmas';
+import { Garland } from '../home/xmas';
+import { PaintedTree } from '../home/props';
 
 export default function LaplandFooter() {
   return (
@@ -25,7 +26,7 @@ export default function LaplandFooter() {
           </div>
           <div className="lp-foot-wish">
             <div className="lp-foot-treewrap">
-              <XmasTree className="lp-foot-tree" />
+              <PaintedTree className="lp-foot-tree" size={520} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/images/lapland/cat-closed-160.webp" alt="" aria-hidden="true" className="lp-footer-cat" loading="lazy" />
             </div>
@@ -43,10 +44,13 @@ export default function LaplandFooter() {
           </nav>
         </div>
       </div>
-      <div className="lp-village-wrap">
-        <Village className="lp-village" />
-        <p className="lp-village-copy">© {new Date().getFullYear()} My Forest Blog · Giáng sinh an lành</p>
+      <div className="lp-foot-ground" aria-hidden="true">
+        <svg className="lp-foot-drift" viewBox="0 0 1440 90" preserveAspectRatio="none">
+          <path d="M0 40 Q180 8 380 34 T780 30 T1160 36 T1440 24 V90 H0z" fill="#c9dbe9" />
+          <path d="M0 58 Q240 30 520 52 T1040 50 T1440 44 V90 H0z" fill="#eef4f8" />
+        </svg>
       </div>
+      <p className="lp-foot-copy">© {new Date().getFullYear()} My Forest Blog · Giáng sinh an lành</p>
     </footer>
   );
 }

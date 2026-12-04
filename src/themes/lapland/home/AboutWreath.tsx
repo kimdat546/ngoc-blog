@@ -1,6 +1,7 @@
 import KnitBand from './KnitBand';
 import Snowfall from './Snowfall';
-import { Holly, WreathDecor, XmasTree } from './xmas';
+import { Holly, WreathDecor } from './xmas';
+import { Prop } from './props';
 
 const TAGS = ['Kể chuyện', 'Thiên nhiên', 'Nhật ký nhỏ', 'Ảnh chụp', 'Giáng sinh'];
 
@@ -27,7 +28,8 @@ export default function AboutWreath() {
         </div>
         <div className="lp-about-card">
           <Holly className="lp-about-holly" />
-          <XmasTree className="lp-about-tree" />
+          <Prop name="mittens-red" className="lp-about-mittens lp-sway lp-sway-slow" />
+          <Prop name="gift-stripe" className="lp-about-gift" />
           <p className="lp-label lp-xlabel text-lingonberry">Chủ nhà mùa Noel</p>
           <h2 id="lp-about-h" className="lp-title lp-h2 text-fjord">Về Ngọc</h2>
           <p className="mt-4 text-lg text-ink/85 leading-relaxed">

@@ -2,7 +2,8 @@ import Link from 'next/link';
 import type { Category } from '@/lib/categoryData';
 import Badge from './Badge';
 import Snowfall from './Snowfall';
-import { Bow, Holly, PresentsPile } from './xmas';
+import { Bow, Holly } from './xmas';
+import { Prop } from './props';
 
 const BAUBLES = ['#b3263a', '#d9a63c', '#24563f', '#c0263b', '#e3b14d'];
 
@@ -77,7 +78,7 @@ export default function Signpost({ categories, counts }: { categories: Category[
             </div>
           ))}
           <a href="#wishes" className="lp-wish-sign" aria-label="Tới bức tường lời chúc Giáng sinh">
-            <PresentsPile className="lp-yard-presents" />
+            <span className="lp-yard-presents" aria-hidden="true"><Prop name="gift-gold" className="is-a" /><Prop name="gift-green" className="is-b" /><Prop name="gift-blue" className="is-c" /></span>
             <span className="lp-wishsign-board">
               <svg viewBox="0 0 60 30" className="lp-wish-bow" aria-hidden="true"><Bow x={30} y={14} s={1.1} /></svg>
               <span className="lp-hand">gửi lời chúc</span>
