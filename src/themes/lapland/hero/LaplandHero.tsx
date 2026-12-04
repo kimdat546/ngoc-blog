@@ -27,14 +27,13 @@ export default function LaplandHero() {
     <section id="hero" className="lp-hero">
       <LaplandScene />
       <div className="lp-hero-copy">
-        <p className="lp-label lp-hero-kicker">Tháng Mười Hai · vòng Bắc Cực</p>
-        <h1 className="lp-hero-title">Mùa đông ở Lapland</h1>
-        <p className="lp-hero-sub">
-          Tháng Mười Hai này, Ngọc ở một căn nhà gỗ nhỏ giữa tuyết: cốc ca cao ấm, mấy chú tuần lộc hàng xóm và những đêm cực quang.
-        </p>
+        {/* handwritten title, written on line by line (CSS mask + pen nib; static under reduced motion) */}
+        <h1 className="lp-hero-title" aria-label="Mùa đông ở Lapland">
+          <span className="lp-write" style={{ ['--d' as string]: '0s', ['--t' as string]: '1.5s' }} aria-hidden="true">Mùa đông ở<i className="lp-nib" /></span>
+          <span className="lp-write" style={{ ['--d' as string]: '1.45s', ['--t' as string]: '1.15s' }} aria-hidden="true">Lapland<i className="lp-nib" /></span>
+        </h1>
         <div className="lp-hero-actions">
           <Link href="/posts" className="lp-btn lp-btn-red">Vào nhà đọc bài</Link>
-          <a href="#about" className="lp-btn lp-btn-ghost">Về Ngọc</a>
         </div>
       </div>
       <SnowEdge />

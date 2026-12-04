@@ -471,3 +471,46 @@ html[data-quiet='1'] :is(.lp-twinkle, .lp-sway, .lp-pulse) { animation: none; }
 }
 }
 .lp-footer-cat { z-index: 3; }
+
+/* ================================================================== hero: short handwritten title */
+@layer components {
+.lp-hero-copy { left: max(1.25rem, 6%); top: max(6.5rem, 14%); width: min(30rem, 40%); }
+.lp-hero-copy::before { inset: -2rem -2.4rem; }
+.lp-hero-title {
+  font-family: var(--font-lp-script), 'Dancing Script', cursive !important; font-weight: 700;
+  font-size: clamp(3.4rem, 2rem + 4.6vw, 6.4rem); line-height: 1.12; letter-spacing: 0.005em; margin-top: 0;
+}
+.lp-write { position: relative; display: block; width: max-content; padding: 0.12em 0.18em 0.18em 0.04em; margin: -0.12em -0.18em -0.18em -0.04em; }
+.lp-write + .lp-write { margin-left: 0.9em; }
+.lp-hero-actions { margin-top: 1.4rem; }
+@media (max-aspect-ratio: 85/100) {
+  .lp-hero-copy { left: 1.4rem; right: 1.4rem; width: auto; top: max(5.5rem, 11%); }
+  .lp-hero-title { font-size: clamp(3rem, 1.6rem + 7vw, 4.6rem); }
+}
+/* writing-on: a soft ink edge sweeps left → right, a little nib rides on it */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-quiet='1']) .lp-write {
+    -webkit-mask-image: linear-gradient(90deg, #000 46%, transparent 54%);
+            mask-image: linear-gradient(90deg, #000 46%, transparent 54%);
+    -webkit-mask-size: 220% 100%; mask-size: 220% 100%;
+    -webkit-mask-position: 100% 0; mask-position: 100% 0;
+    animation: lp-write var(--t) cubic-bezier(.45, .05, .55, .95) var(--d) forwards;
+  }
+  html:not([data-quiet='1']) .lp-nib {
+    position: absolute; top: 18%; left: 0; width: 0.16em; height: 0.62em; border-radius: 0.1em 0.1em 50% 50%;
+    background: linear-gradient(#f4c46a, #b98a5e); transform: rotate(28deg); transform-origin: bottom center;
+    box-shadow: 0 0 10px rgba(244, 196, 106, 0.8); opacity: 0;
+    animation: lp-nib var(--t) cubic-bezier(.45, .05, .55, .95) var(--d) forwards;
+  }
+}
+.lp-nib { display: none; }
+@media (prefers-reduced-motion: no-preference) { html:not([data-quiet='1']) .lp-nib { display: block; } }
+@keyframes lp-write { to { -webkit-mask-position: 0 0; mask-position: 0 0; } }
+@keyframes lp-nib {
+  0% { left: 0; opacity: 0; transform: rotate(28deg) translateY(0); }
+  8% { opacity: 1; }
+  25% { transform: rotate(22deg) translateY(-0.12em); } 50% { transform: rotate(32deg) translateY(0.08em); } 75% { transform: rotate(24deg) translateY(-0.1em); }
+  92% { opacity: 1; }
+  100% { left: 100%; opacity: 0; transform: rotate(28deg) translateY(0); }
+}
+}
