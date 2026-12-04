@@ -173,6 +173,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   const src = (key: Key, fw: number) => `${baseOf(key)}/${key}-${pick(key, fw)}.${ext}`;
   const files: Record<string, string> = {
     bg: src('bg-day', L.bg.w), 'bg-night': src('bg-night', L.bg.w), mask: MASK_SRC, ledge: src('ledge', L.ledge.w),
+    'cairn-l': src('cairn-l', L.cairnL.w), 'cairn-r': src('cairn-r', L.cairnR.w), 'cat-open': src('cat-open', L.cat.w), 'cat-closed': src('cat-closed', L.cat.w),
     bike: src('bike', L.bike.w), helmet: src('helmet', L.helmet.w), girl: src('girl', L.girl.w), pup: src('pup', L.pup.w), dragon: src('dragon', L.dragon.w),
   };
   let disposed = false;
@@ -332,7 +333,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   };
 
   let shown = false;
-  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, dragon: false, ripples: 0, strokes: 0 };
+  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, dragon: false, ripples: 0, strokes: 0, blink: 0 };
   (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
 
   const off = (d: number): [number, number] => [-mouse.x * d * 14, -mouse.y * d * 6];
@@ -382,6 +383,22 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     const [x, y] = ropePoint(r, ta, 0);
     free.push({ x, y, vx: rand(60, 120), vy: rand(-50, -15), a: 0, va: rand(-1.2, 1.2), w: r.fw, h: r.fh, col: (i + r.colour0) % 5, ph: rand(0, 9), age: 0, scene: r.scene });
     f.gone = rand(7, 12);
+  };
+
+  // the cat's slow, irregular blink: close ~0.18 s, hold, open ~0.25 s;
+  // every few seconds, now and then a quick double blink
+  let blinkAt = rand(1.5, 4), blinkHold = 0.4, blinkDouble = false;
+  const blinkAmt = () => {
+    const t = clock - blinkAt;
+    if (t < 0) return 0;
+    const c = 0.18, o = 0.25, end = c + blinkHold + o;
+    if (t >= end) {
+      if (blinkDouble) { blinkDouble = false; blinkAt = clock + 0.22; blinkHold = 0.08; }
+      else { blinkAt = clock + rand(2.2, 7.5); blinkHold = rand(0.12, 1.1); blinkDouble = Math.random() < 0.2; }
+      return 0;
+    }
+    const k = t < c ? t / c : t < c + blinkHold ? 1 : 1 - (t - c - blinkHold) / o;
+    return k * k * (3 - 2 * k);
   };
 
   const step = (dt: number) => {
@@ -511,12 +528,22 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       // the lake: the same background, masked to the water (bg-mask R) and run through the Pangong shader
       { tex: 'bg', rect: bgR, depth: 0.04, mode: MODE.lake, far: 0.6, glowK: 0.8 },
       { tex: 'ledge', rect: rectOf(L.ledge), depth: 0.5, mode: MODE.plain, far: 0.3, glowK: 0.4, margin: 16 },
+      { tex: 'cairn-l', rect: rectOf(L.cairnL), depth: 0.5, mode: MODE.plain, far: 0.3, glowK: 0.4 },
+      { tex: 'cairn-r', rect: rectOf(L.cairnR), depth: 0.5, mode: MODE.plain, far: 0.3, glowK: 0.4 },
       { tex: 'bike', rect: rectOf(L.bike), depth: 0.5, mode: MODE.char, far: 0.28, glowK: 0.3 },
+      { tex: 'cat-open', rect: rectOf(L.cat), depth: 0.5, mode: MODE.char, far: 0.28, glowK: 0.3 },
       { tex: 'helmet', rect: rectOf(L.helmet), depth: 0.5, mode: MODE.char, far: 0.26, glowK: 0.3 },
       { tex: 'girl', rect: rectOf(L.girl), depth: 0.55, mode: MODE.char, far: 0.25, glowK: 0.3 },
       { tex: 'pup', rect: pupR, depth: 0.55, mode: MODE.char, far: 0.25, glowK: 0.3, pivot: [0.5, 0.95],
         xf: [0, 0, (wobble(clock * 0.3, 2) * 2.5 + look(pupR[0] + pupR[2] / 2) * 4) * DEG, 1] },
     );
+
+    const blink = blinkAmt();
+    if (blink > 0.01) {
+      const i = draws.findIndex((d) => d.tex === 'cat-open');
+      draws.splice(i + 1, 0, { ...draws[i], tex: 'cat-closed', alpha: blink });
+    }
+    stats.blink = Math.round(blink * 100) / 100;
 
     const { u } = layer;
     gl.useProgram(layer.p);

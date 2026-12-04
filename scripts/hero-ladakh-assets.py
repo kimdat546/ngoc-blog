@@ -5,7 +5,9 @@ Sources (2752x1536 Gemini PNGs, not committed): .local/assets-src/ladakh/
   bg-pangong-day, bg-pangong-night        same composition, bottom ~22% #FF00FF
                                           -> bg-day/bg-night + bg-mask.png (R lake, G sky)
   ledge-cairns-magenta                    gravel ledge + cairns, #FF00FF above
-  girl-ladakh-gaze, pup-ladakh, dragon-ladakh, bike-himalayan-silver, helmet-white
+                                          -> ledge (cairns filled with gravel) + cairn-l / cairn-r
+  ../cat-eyes-open|closed                 forest-hero cat -> cat-open / cat-closed (bike seat)
+  girl-ladakh-gaze, pup-ladakh, dragon-ladakh, helmet-white (bike: colour key, no rembg)
                                           grey background -> rembg isnet-anime
   souvenirs                               leaf, stamp, 4 polaroids on grey
 Output: public/images/hero-ladakh/*.webp|avif + src/components/hero/ladakh/assets.json
@@ -118,17 +120,122 @@ def grey_cutout(src, pad_key=7):
     return H.defringe_grey(rgb, a, tuple(bg)), a
 
 
-def main():
-    build_bg()
+# cairn boxes in the ledge source (x0, y0, x1, y1) + the x shift of the clean
+# gravel copied over them so the ledge stands alone
+CAIRNS = (("cairn-l", (150, 300, 850, 960), 720), ("cairn-r", (1960, 260, 2640, 880), -880))
+
+
+def build_ledge():
+    """Ledge without its cairns + each cairn as its own sprite (GrabCut inside
+    its box; everything non-magenta above the gravel line counts as stone)."""
+    src = H.inpaint_wm(H.load("ledge-cairns-magenta"))
+    a0 = H.magenta_key(src)
+    u8 = src.clip(0, 255).astype(np.uint8)
+    planes = []
+    for key, (x0, y0, x1, y1), dx in CAIRNS:
+        m = np.full(a0.shape, cv2.GC_BGD, np.uint8)
+        m[y0:y1, x0:x1] = cv2.GC_PR_BGD
+        m[a0 < 0.3] = cv2.GC_BGD
+        bgd, fgd = np.zeros((1, 65)), np.zeros((1, 65))
+        cv2.grabCut(u8, m, (x0 + 30, y0, x1 - x0 - 60, y1 - y0 - 40), bgd, fgd, 6, cv2.GC_INIT_WITH_RECT)
+        fg = ((m == 1) | (m == 3)) & (a0 > 0.3)
+        top = np.zeros_like(fg)
+        top[y0:680, x0:x1] = True
+        fg |= top & (a0 > 0.5)
+        fg = ndi.binary_opening(ndi.binary_closing(fg, iterations=12), iterations=3)
+        fg = H.keep_components(fg.astype(np.float32), dilate=6, keep="largest") > 0.5
+        fg = ndi.binary_fill_holes(fg)
+        a = np.minimum(a0, cv2.GaussianBlur(fg.astype(np.float32), (0, 0), 1.0))
+        a = H.erode_alpha(a, 1)
+        if want("cairns"):
+            H.export(key, H.unmix_despill(src, a), a, (120, 200, 320, 480), quality=80)
+        # gravel (and the magenta above it) from a clean stretch on the same rows
+        w = cv2.GaussianBlur(ndi.binary_dilation(fg, iterations=18).astype(np.float32), (0, 0), 8)
+        planes.append((w, np.roll(src, -dx, axis=1)))
     if want("ledge"):
-        rgb = H.inpaint_wm(H.load("ledge-cairns-magenta"))
-        a = H.magenta_key(rgb)
+        # blend keyed + despilled layers, not raw pixels (no pink seams)
+        pm = H.unmix_despill(src, a0) * a0[..., None]  # premultiplied
+        a = a0.copy()
+        for w, s2 in planes:
+            a2 = H.magenta_key(s2)
+            pm = pm * (1 - w[..., None]) + H.unmix_despill(s2, a2) * (a2 * w)[..., None]
+            a = a * (1 - w) + a2 * w
+        filled = pm / np.maximum(a, 1e-3)[..., None]
         a = H.keep_components(a, dilate=3, keep="largest", min_frac=0.0005)
         a = H.erode_alpha(a, 1)
-        H.export("ledge", H.unmix_despill(rgb, a), a, (640, 960, 1280, 1920, 2560), quality=78)
+        H.export("ledge", filled, a, (640, 960, 1280, 1920, 2560), quality=78)
+
+
+# wheel circles (x, y, r) in the bike source, frame px
+BIKE_WHEELS = ((733, 1106, 250), (2143, 1126, 250))
+
+
+def bike_cutout(name):
+    """No rembg (it filled / ate the spokes): the background is flat light grey,
+    so alpha = distance to that colour. Grey reachable from the border is
+    background; enclosed grey pockets (between spokes, inside the frame) are
+    background too when they are big enough and near-uniform."""
+    rgb = H.load(name)
+    bg = np.median(np.concatenate([rgb[:40].reshape(-1, 3), rgb[:, :40].reshape(-1, 3), rgb[:, -40:].reshape(-1, 3)]), axis=0)
+    d = np.sqrt(((rgb - bg) ** 2).sum(-1))
+    near = d < 14
+    # the soft ground shadow would close the gap under the engine: count it as background
+    near[1380:] |= d[1380:] < 45
+    lab, n = ndi.label(near)
+    border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    sizes = ndi.sum(near, lab, range(1, n + 1))
+    sd = ndi.standard_deviation(d, lab, range(1, n + 1))
+    com = ndi.center_of_mass(near, lab, range(1, n + 1))
+    cy, cx = [c[0] for c in com], [c[1] for c in com]
+    # pockets between the spokes, only inside the wheel circles (the silver
+    # tank / screen highlights are the same grey)
+    wheels = BIKE_WHEELS
+    keep = [i + 1 for i in range(n) if (i + 1) in border
+            or (sizes[i] > 60 and sd[i] < 4.5 and any((cx[i] - wx) ** 2 + (cy[i] - wy) ** 2 < r * r for wx, wy, r in wheels))]
+    bgm = np.isin(lab, keep)
+    # soft 1 px edge: ramp on the colour distance next to background pixels
+    ramp = np.clip((d - 8) / 22, 0, 1)
+    edge = ndi.binary_dilation(bgm, iterations=1) & ~bgm
+    a = np.where(bgm, 0.0, np.where(edge, ramp, 1.0)).astype(np.float32)
+    a = cv2.GaussianBlur(a, (0, 0), 0.5)
+    # ground shadow + watermark out
+    a[1370:] = np.where(d[1370:] < 40, 0, a[1370:])
+    a = no_wm(a)
+    a = H.keep_components(a, dilate=6, keep="largest")
+    return H.defringe_grey(rgb, a, tuple(bg)), a
+
+
+def build_cat():
+    """The black cat from the forest hero (eyes open / closed, its log removed),
+    re-exported for the Ladakh scene where it lies on the bike seat."""
+    old = H.SRC
+    H.SRC = SRC.parent
+    rgb_o, a_o = H.cutout("cat-eyes-open")
+    rgb_c, a_c = H.cutout("cat-eyes-closed")
+    H.SRC = old
+    go = cv2.cvtColor(rgb_o.astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    gc = cv2.cvtColor(rgb_c.astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32)
+    (dx, dy), _ = cv2.phaseCorrelate(gc, go)
+    M = np.float32([[1, 0, dx], [0, 1, dy]])
+    rgb_c = cv2.warpAffine(rgb_c, M, (H.W, H.H), borderMode=cv2.BORDER_REPLICATE)
+    a_c = cv2.warpAffine(a_c, M, (H.W, H.H))
+    m = H.cat_mask(rgb_o, a_o) | H.cat_mask(rgb_c, a_c)
+    m = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 0.8)
+    a_o, a_c = a_o * m, a_c * m
+    box = H.bbox(np.maximum(a_o, a_c))
+    H.export("cat-open", H.defringe_grey(rgb_o, a_o), a_o, (120, 200, 300), box=box, quality=80)
+    H.export("cat-closed", H.defringe_grey(rgb_c, a_c), a_c, (120, 200, 300), box=box, quality=80)
+
+
+def main():
+    build_bg()
+    if want("ledge") or want("cairns"):
+        build_ledge()
     if want("bike"):
-        rgb, a = grey_cutout("bike-himalayan-silver")
+        rgb, a = bike_cutout("bike-himalayan-silver")
         H.export("bike", rgb, a, (320, 480, 720, 1080), quality=82)
+    if want("cat"):
+        build_cat()
     if want("helmet"):
         rgb, a = grey_cutout("helmet-white", pad_key=5)
         H.export("helmet", rgb, a, (120, 180, 270, 400), quality=82)

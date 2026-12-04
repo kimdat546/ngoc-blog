@@ -4,8 +4,9 @@ import layout from './layout.json';
 /**
  * Ladakh scene layout in frame px of a 2752×1600 painting: Pangong seen from a
  * high gravel ledge (bg-day / bg-night = cloudless sky, bare ochre mountains,
- * sapphire lake; `ledge` with two cairns covers the bottom), Ngọc sitting at the
- * edge with the pup, her helmet on the gravel and the silver Himalayan behind.
+ * sapphire lake; the gravel `ledge` covers the bottom with two small cairns
+ * toward the sides). Centred group: the silver Himalayan (black cat on the
+ * seat) left of centre, the helmet, Ngọc at the edge and the pup right of it.
  */
 export const FRAME = { w: layout.frame[0], h: layout.frame[1] };
 
@@ -23,7 +24,11 @@ export const rectOf = (p: Placement): [number, number, number, number] => [p.x, 
 export const L = {
   bg: layout.bg as Placement,
   ledge: layout.ledge as Placement,
+  cairnL: layout.cairnL as Placement,
+  cairnR: layout.cairnR as Placement,
   bike: layout.bike as Placement,
+  /** black cat curled on the seat; cat-closed (same crop) is the blink frame */
+  cat: layout.cat as Placement,
   helmet: layout.helmet as Placement,
   girl: layout.girl as Placement,
   pup: layout.pup as Placement,
@@ -34,7 +39,7 @@ export const LAKE_SHORES = layout.lakeShores as [number, number];
 export const MASK_SRC = '/images/hero-ladakh/bg-mask.png';
 
 /** Static (DOM) paint order; the WebGL compositor draws the same order. */
-export const ORDER: (keyof typeof L)[] = ['bg', 'ledge', 'bike', 'helmet', 'girl', 'pup'];
+export const ORDER: (keyof typeof L)[] = ['bg', 'ledge', 'cairnL', 'cairnR', 'bike', 'cat', 'helmet', 'girl', 'pup'];
 
 /** Absolute position inside the stage, in % of the frame. */
 export function boxStyle(p: Placement): React.CSSProperties {
