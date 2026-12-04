@@ -136,6 +136,39 @@ def bbox(a, pad=4, thresh=0.02):
             int(min(xs.max() + pad + 1, a.shape[1])), int(min(ys.max() + pad + 1, a.shape[0])))
 
 
+
+def erase_regions(rgb, a, box, regions):
+    """Paint out baked-in smoke/steam: regions are (u0, v0, u1, v1, mode) in the crop box's uv;
+    mode 'grey' only removes low-saturation light pixels (steam), 'all' removes everything (detached wisps)."""
+    from PIL import ImageFilter
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    m = np.zeros(a.shape, np.float32)
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    mx, mn = np.maximum(np.maximum(r, g), b), np.minimum(np.minimum(r, g), b)
+    # steam: light, low saturation and neutral-to-bluish (the cream jacket is warm: b well below r)
+    grey = ((mx - mn) < 48) & (b >= r - 8) & ((r + g + b) / 3 > 100)
+    # thin: far from the thick body (morphological opening of the alpha), i.e. detached wisps/tails
+    # soft: semi-transparent paint (steam/smoke); jacket, hair and outlines are opaque
+    soft = a < 0.93
+    A = Image.fromarray((a.clip(0, 1) * 255).astype(np.uint8))
+    def thin(k):
+        core = A.filter(ImageFilter.MinFilter(k)).filter(ImageFilter.MaxFilter(k)).filter(ImageFilter.MaxFilter(25))
+        return np.asarray(core, np.float32) < 128
+    for u0, v0, u1, v1, mode in regions:
+        sl = (slice(y0 + int(v0 * h), y0 + int(v1 * h)), slice(x0 + int(u0 * w), x0 + int(u1 * w)))
+        if mode.startswith('round'):  # round off a cut edge: keep only the opened (smoothed) silhouette
+            k = int(mode.split(':')[1])
+            op = np.asarray(A.filter(ImageFilter.MinFilter(k)).filter(ImageFilter.MaxFilter(k)), np.float32) / 255
+            frac = 1 - np.minimum(1, op / np.maximum(a, 1e-3))
+            m[sl] = np.maximum(m[sl], frac[sl])
+            continue
+        sel = grey if mode == 'grey' else soft if mode == 'soft' else thin(int(mode.split(':')[1])) if mode.startswith('thin') else np.ones_like(soft)
+        m[sl] = np.maximum(m[sl], sel[sl])
+    m = np.asarray(Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(1.5)), np.float32) / 255
+    return a * (1 - m)
+
+
 def export(key, rgb, a=None, widths=(), box=None, quality=80, extra=None):
     if box is None:
         box = bbox(a) if a is not None else (0, 0, rgb.shape[1], rgb.shape[0])
@@ -269,11 +302,18 @@ def build_characters():
         cut = {k: keyed(k, dilate=4) for k in ("girl-lapland", "girl-lapland-gaze")}
         boxes = [bbox(a) for _, a in cut.values()]
         box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+        # the painted mug steam floats beside the mug; the engine draws steam from the rim instead
+        steam = {"girl-lapland": [(0.36, 0.22, 0.53, 0.356, 'soft')], "girl-lapland-gaze": [(0.42, 0.36, 0.50, 0.468, 'soft')]}
         for k, (rgb, a) in cut.items():
+            a = erase_regions(rgb, a, box, steam[k])
             export("girl" if k == "girl-lapland" else "girl-gaze", rgb, a, SPRITE, box=box, quality=76)
     if want("poodle"):
         rgb, a = keyed("poodle-lapland", dilate=3)
-        export("poodle", rgb, a, (240, 480), quality=84)
+        box = bbox(a)
+        # cloud-pup smoke curls beside the head (read as breath): paint them out, keep the curly fur + flower
+        a = erase_regions(rgb, a, box, [(0.0, 0.08, 0.178, 0.35, 'all'), (0.0, 0.05, 0.25, 0.36, 'thin:121'), (0.62, 0.22, 1.0, 0.46, 'thin:61')])
+        a = erase_regions(rgb, a, box, [(0.0, 0.12, 0.24, 0.36, 'round:45')])
+        export("poodle", rgb, a, (240, 480), box=box, quality=84)
     if want("cat"):
         rgb = load("cat-window")
         # grey band at the bottom: rows where most pixels are grey (not magenta, low saturation)

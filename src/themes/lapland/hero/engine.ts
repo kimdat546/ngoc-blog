@@ -477,8 +477,21 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       const r = cssRect('girl', x, y - h * br, w, h * (1 + br));
       if (gaze < 0.99) drawSprite({ tex: tex.girl, rect: r, depth: 0.6, warm: 0.6 });
       if (gaze > 0.01) drawSprite({ tex: tex['girl-gaze'], rect: r, alpha: gaze, depth: 0.6, warm: 0.6 });
-      // mug steam: thin pale wisps from the rim only
-      drawPuff(at('girl', 0.468, 0.358), { life: 3.6, rise: 75, drift: -6, size: 5, color: [0.97, 0.98, 1], opacity: 0.22 });
+      // mug steam: 3 curling wisps from the centre of the rim (the mug sits lower in the gaze frame),
+      // rising ~1.5× the mug height; a soft glow pass at night so it reads against the dark
+      const rim = (du: number): [number, number] => {
+        const [nx, ny] = at('girl', 0.498 + du, 0.37);
+        const [gx, gy] = at('girl', 0.486 + du, 0.481);
+        return [mix(nx, gx, gaze), mix(ny, gy, gaze)];
+      };
+      const nightK = skyState.night;
+      ([[-0.011, 0], [0.001, 1.13], [0.012, 2.31]] as const).forEach(([du, dt]) => {
+        const e = rim(du);
+        if (nightK > 0.05) drawPuff(e, { life: 3.2, rise: 34, drift: 3, size: 22, color: [1, 0.96, 0.88], opacity: 0.1 * nightK, time: time + dt });
+        // day: a faint cool grey so white steam still reads over the white snow; night: plain white
+        const c = 1 - nightK;
+        drawPuff(e, { life: 3.2, rise: 34, drift: 3, size: 12, color: [mix(1, 0.8, c), mix(1, 0.84, c), mix(1, 0.92, c)], opacity: 0.42 + 0.18 * c, time: time + dt });
+      });
     }
     // poodle: breathing + hop
     {
@@ -487,7 +500,6 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       const hop = hopT >= 0 ? Math.sin((hopT / 0.6) * Math.PI) * 40 : 0;
       const br = Math.sin(time * 2.4 + 1) * 0.006;
       drawSprite({ tex: tex.poodle, rect: cssRect('poodle', x, y - h * br - hop, w, h * (1 + br)), depth: 0.6, warm: 0.5 });
-      drawPuff(at('poodle', 0.18, 0.28), { life: 6, rise: 20, drift: -30, size: 6, color: [1, 1, 1], opacity: 0.35, burst: 0.25, time: time + 2.1 });
     }
     drawSnow(0.33, 0.67);
     drawLayer('spruceL', { depth: 0.9 });
