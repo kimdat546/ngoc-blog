@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { preload } from 'react-dom';
-import { L, ORDER, FRAME, boxStyle, widths, baseOf, Placement, Key } from './layout';
+import { L, ORDER, FRAME, boxStyle, widths, spriteUrl, Placement, Key } from './layout';
 import { hourParam } from '../gl/core';
 
 /** Photo width hint: ~58vw on desktop, full width on phones. */
@@ -10,7 +10,7 @@ const sizes = (p: Placement) => {
   const f = p.w / FRAME.w;
   return `(min-width: 1024px) ${Math.round(f * 62)}vw, ${Math.round(f * 104)}vw`;
 };
-const srcSet = (key: Key, ext: string) => widths(key).map((w) => `${baseOf(key)}/${key}-${w}.${ext} ${w}w`).join(', ');
+const srcSet = (key: Key, ext: string) => widths(key).map((w) => `${spriteUrl(key, w, ext)} ${w}w`).join(', ');
 
 function Layer({ p, priority, className, lazy }: { p: Placement; priority?: boolean; className?: string; lazy?: boolean }) {
   const ws = widths(p.key);
@@ -19,7 +19,7 @@ function Layer({ p, priority, className, lazy }: { p: Placement; priority?: bool
       <source type="image/avif" srcSet={srcSet(p.key, 'avif')} sizes={sizes(p)} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={`${baseOf(p.key)}/${p.key}-${ws[Math.min(1, ws.length - 1)]}.webp`}
+        src={spriteUrl(p.key, ws[Math.min(1, ws.length - 1)], 'webp')}
         srcSet={srcSet(p.key, 'webp')}
         sizes={sizes(p)}
         alt=""
@@ -78,7 +78,7 @@ export default function LadakhScene() {
     };
   }, []);
 
-  preload(`${baseOf('bg-day')}/bg-day-${widths('bg-day')[2]}.avif`, {
+  preload(spriteUrl('bg-day', widths('bg-day')[2], 'avif'), {
     as: 'image', type: 'image/avif', fetchPriority: 'high', imageSrcSet: srcSet('bg-day', 'avif'), imageSizes: sizes(L.bg),
   });
 

@@ -17,6 +17,14 @@ export interface Placement { key: Key; x: number; y: number; w: number }
 const info = (k: Key) => assets.layers[k] as { box: number[]; widths: number[] };
 
 export const baseOf = (_k: Key) => '/images/hero-ladakh';
+/** Short content version per layer (from its crop box + file sizes in assets.json): sprites are regenerated
+ *  in place under the same file names, so the URL carries this to make browsers refetch changed art. */
+export const ver = (k: Key) => {
+  let h = 2166136261;
+  for (const c of JSON.stringify(assets.layers[k])) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return (h >>> 0).toString(36);
+};
+export const spriteUrl = (k: Key, w: number, ext: string) => `${baseOf(k)}/${k}-${w}.${ext}?v=${ver(k)}`;
 export const aspect = (k: Key) => info(k).box[3] / info(k).box[2];
 export const widths = (k: Key) => info(k).widths;
 export const rectOf = (p: Placement): [number, number, number, number] => [p.x, p.y, p.w, p.w * aspect(p.key)];
