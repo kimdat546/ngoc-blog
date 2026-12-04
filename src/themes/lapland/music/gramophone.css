@@ -1,0 +1,100 @@
+/* Painted gramophone music player — Christmas theme only (fixed bottom-left). */
+.lp-gramo {
+  --gw: 96px;
+  position: fixed;
+  left: 14px;
+  bottom: 12px;
+  z-index: 40;
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+.lp-gramo > * { pointer-events: auto; }
+.lp-gramo-btn {
+  position: relative;
+  width: var(--gw);
+  aspect-ratio: 811 / 1229;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  filter: drop-shadow(0 6px 8px rgb(20 30 50 / 0.35));
+  transition: transform 0.25s ease;
+}
+.lp-gramo-btn:hover { transform: translateY(-2px) rotate(-2deg); }
+.lp-gramo-btn:focus-visible { outline: 2px dashed var(--lp-lantern, #f3c06b); outline-offset: 4px; border-radius: 12px; }
+.lp-gramo-body { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* the record lies on the turntable: a flat ellipse whose inner disc spins */
+.lp-gramo-plate {
+  position: absolute;
+  left: 50.3%;
+  top: 68.6%;
+  width: 46%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%) scaleY(0.29) scale(0.6);
+  opacity: 0;
+  transition: opacity 0.3s ease, transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.lp-gramo-record { width: 100%; height: 100%; display: block; }
+.lp-gramo.is-playing .lp-gramo-plate { opacity: 1; transform: translate(-50%, -50%) scaleY(0.29); }
+.lp-gramo.is-playing .lp-gramo-record { animation: lp-gramo-spin 1.8s linear infinite; }
+@keyframes lp-gramo-spin { to { transform: rotate(360deg); } }
+
+/* notes drift out of the horn mouth (top-left of the painting) */
+.lp-gramo-notes { position: absolute; left: 4%; top: 22%; width: 0; height: 0; }
+.lp-gramo-note { position: absolute; width: calc(var(--gw) * 0.17); height: auto; opacity: 0; }
+.lp-gramo.is-playing .lp-gramo-note { animation: lp-gramo-note 3.6s ease-out infinite; }
+.lp-gramo.is-playing .lp-gramo-note.n2 { animation-delay: 1.2s; }
+.lp-gramo.is-playing .lp-gramo-note.n3 { animation-delay: 2.4s; }
+@keyframes lp-gramo-note {
+  0% { opacity: 0; transform: translate(0, 0) rotate(-10deg) scale(0.6); }
+  15% { opacity: 1; }
+  50% { transform: translate(14px, -38px) rotate(12deg) scale(1); }
+  100% { opacity: 0; transform: translate(4px, -80px) rotate(-8deg) scale(0.9); }
+}
+
+/* label: song name (Itim) + prev/next, volume, credit */
+.lp-gramo-label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  max-width: 220px;
+  margin-bottom: 10px;
+  padding: 4px 8px;
+  border-radius: 14px;
+  background: rgb(253 250 244 / 0.94);
+  color: var(--lp-ink, #1d2a3a);
+  box-shadow: 0 4px 14px rgb(20 30 50 / 0.22);
+  font-family: var(--font-lp-hand), 'Itim', cursive;
+  font-size: 14px;
+  line-height: 1.2;
+  opacity: 0;
+  transform: translateX(-6px);
+  visibility: hidden;
+  transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+}
+.lp-gramo.is-open .lp-gramo-label,
+.lp-gramo:focus-within .lp-gramo-label { opacity: 1; transform: none; visibility: visible; }
+.lp-gramo-title { flex: 1 1 0; min-width: 0; text-align: center; }
+.lp-gramo-step {
+  width: 22px; height: 22px; border: 0; border-radius: 50%;
+  background: var(--lp-lingonberry, #b3262e); color: #fff;
+  font-size: 15px; line-height: 20px; cursor: pointer;
+}
+.lp-gramo-step:hover { background: var(--lp-lingonberry-dark, #8c1c23); }
+.lp-gramo-vol { flex: 1 1 100%; height: 14px; accent-color: var(--lp-lingonberry, #b3262e); }
+.lp-gramo-credit { flex: 1 1 100%; font-family: var(--font-lp-body, sans-serif); font-size: 10px; text-align: right; color: rgb(29 42 58 / 0.6); text-decoration: underline; }
+
+@media (max-width: 640px) {
+  .lp-gramo { --gw: 62px; left: 8px; bottom: 8px; }
+  .lp-gramo-label { max-width: 170px; font-size: 13px; margin-bottom: 4px; }
+  .lp-gramo-vol { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lp-gramo.is-playing .lp-gramo-record,
+  .lp-gramo.is-playing .lp-gramo-note { animation: none; }
+  .lp-gramo.is-playing .lp-gramo-note.n1 { opacity: 1; transform: translate(10px, -30px); }
+  .lp-gramo-plate, .lp-gramo-btn, .lp-gramo-label { transition: none; }
+}

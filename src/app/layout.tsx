@@ -5,6 +5,7 @@ import Header from "@/components/Header";
 import { getMenuCategories } from "@/lib/categoryData";
 import { isChristmas } from "@/lib/seasonalTheme";
 import LaplandHeader from "@/themes/lapland/layout/LaplandHeader";
+import Gramophone from "@/themes/lapland/music/Gramophone";
 import { laplandFontVars } from "@/themes/lapland/fonts";
 
 const baseMetadata: Metadata = {
@@ -67,6 +68,7 @@ export default async function RootLayout({
           <Header menuCategories={await getMenuCategories()} />
         )}
         {children}
+        {xmas && <Gramophone />}
       </body>
     </html>
   );
