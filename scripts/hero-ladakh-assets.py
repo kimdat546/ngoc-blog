@@ -314,9 +314,9 @@ def main():
     if want("helmet"):
         rgb, a = grey_cutout("helmet-white", pad_key=5)
         H.export("helmet", rgb, a, (120, 180, 270, 400), quality=82)
-    if want("girl"):  # back view on her rock, mirrored so she looks right over the lake
+    if want("girl"):  # back view on her rock, as painted: her head turns left over the lake
         rgb, a = flat_cutout("girl-ladakh-back")
-        H.export("girl", rgb[:, ::-1].copy(), a[:, ::-1].copy(), (240, 360, 540, 800), quality=82)
+        H.export("girl", rgb, a, (240, 360, 540, 800), quality=82)
     if want("pup"):
         rgb, a = H.cutout("pup-ladakh")
         a = H.keep_components(a, dilate=8, keep="largest")

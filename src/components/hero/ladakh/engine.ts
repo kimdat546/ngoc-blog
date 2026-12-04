@@ -234,7 +234,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   const inPhoto = (x: number, y: number) => x > ph.l && x < ph.l + ph.w && y > ph.t && y < ph.t + ph.h;
   const addRipple = (x: number, y: number, k: number) => {
     if (!inPhoto(x, y)) return;
-    const [fx, fy] = toFrame(x, y, 0.45);
+    const [fx, fy] = toFrame(x, y, PAR.lake);
     if (fy < LAKE_SHORES[0] + 8 || fy > LAKE_SHORES[1]) return;
     if (fy > LAKE_SHORES[1] - 60) return; // under the ledge
     ripples.push({ x: fx, y: fy, t0: clock, k });
@@ -331,7 +331,9 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, ripples: 0, strokes: 0, blink: 0 };
   (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
 
-  const off = (d: number): [number, number] => [-mouse.x * d * 14, -mouse.y * d * 6];
+  // camera pan: one offset per plane, near moves most (same direction for all)
+  const PAR = { near: 1, lake: 0.42, mount: 0.22, sky: 0.08 };
+  const off = (d: number): [number, number] => [-mouse.x * d * 16, -mouse.y * d * 4];
 
   // ---------- rope geometry + flag instances
   let nFlags = 0;
@@ -493,19 +495,19 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     const look = (cx: number) => (ptr.has ? clamp((ptr.x - (st.l + cx * st.s)) / (W * 0.5), -1, 1) : 0);
     const pupR = rectOf(L.pup), bgR = rectOf(L.bg);
     const draws: Draw[] = [
-      { tex: 'bg', rect: bgR, depth: 0.04, mode: MODE.sky, far: 1, glowK: 1 },
+      { tex: 'bg', rect: bgR, depth: PAR.mount, mode: MODE.sky, far: 1, glowK: 1 },
     ];
     draws.push(
       // the lake: the same background, masked to the water (bg-mask R) and run through the Pangong shader
-      { tex: 'bg', rect: bgR, depth: 0.04, mode: MODE.lake, far: 0.6, glowK: 0.8 },
-      { tex: 'ledge', rect: rectOf(L.ledge), depth: 0.5, mode: MODE.plain, far: 0.3, glowK: 0.4, margin: 16 },
-      { tex: 'cairn-l', rect: rectOf(L.cairnL), depth: 0.5, mode: MODE.plain, far: 0.3, glowK: 0.4 },
-      { tex: 'cairn-r', rect: rectOf(L.cairnR), depth: 0.5, mode: MODE.plain, far: 0.3, glowK: 0.4 },
-      { tex: 'bike', rect: rectOf(L.bike), depth: 0.5, mode: MODE.char, far: 0.28, glowK: 0.3 },
-      { tex: 'cat-open', rect: rectOf(L.cat), depth: 0.5, mode: MODE.char, far: 0.28, glowK: 0.3, outline: -0.55 },
-      { tex: 'helmet', rect: rectOf(L.helmet), depth: 0.5, mode: MODE.char, far: 0.26, glowK: 0.3 },
-      { tex: 'girl', rect: rectOf(L.girl), depth: 0.55, mode: MODE.char, far: 0.25, glowK: 0.3 },
-      { tex: 'pup', rect: pupR, depth: 0.55, mode: MODE.char, far: 0.25, glowK: 0.3, pivot: [0.5, 0.95],
+      { tex: 'bg', rect: bgR, depth: PAR.lake, mode: MODE.lake, far: 0.6, glowK: 0.8 },
+      { tex: 'ledge', rect: rectOf(L.ledge), depth: PAR.near, mode: MODE.plain, far: 0.3, glowK: 0.4, margin: 16 },
+      { tex: 'cairn-l', rect: rectOf(L.cairnL), depth: PAR.near, mode: MODE.plain, far: 0.3, glowK: 0.4 },
+      { tex: 'cairn-r', rect: rectOf(L.cairnR), depth: PAR.near, mode: MODE.plain, far: 0.3, glowK: 0.4 },
+      { tex: 'bike', rect: rectOf(L.bike), depth: PAR.near, mode: MODE.char, far: 0.28, glowK: 0.3 },
+      { tex: 'cat-open', rect: rectOf(L.cat), depth: PAR.near, mode: MODE.char, far: 0.28, glowK: 0.3, outline: -0.55 },
+      { tex: 'helmet', rect: rectOf(L.helmet), depth: PAR.near, mode: MODE.char, far: 0.26, glowK: 0.3 },
+      { tex: 'girl', rect: rectOf(L.girl), depth: PAR.near, mode: MODE.char, far: 0.25, glowK: 0.3 },
+      { tex: 'pup', rect: pupR, depth: PAR.near, mode: MODE.char, far: 0.25, glowK: 0.3, pivot: [0.5, 0.95],
         xf: [0, 0, (wobble(clock * 0.3, 2) * 2.5 + look(pupR[0] + pupR[2] / 2) * 4) * DEG, 1] },
     );
 
@@ -549,6 +551,9 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     for (const d of draws) {
       const [ox, oy] = off(d.depth);
       gl.uniform2f(u('uOff'), ox, oy);
+      // sky pixels of the background lag behind the mountains (frame px, per-pixel via mask G)
+      const [sx, sy] = off(PAR.sky - PAR.mount);
+      gl.uniform2f(u('uSkyShift'), d.mode === MODE.sky ? sx / st.s : 0, d.mode === MODE.sky ? sy / st.s : 0);
       setGrade(u, g, d.far, d.glowK);
       const tx = T[d.tex];
       gl.activeTexture(gl.TEXTURE0);

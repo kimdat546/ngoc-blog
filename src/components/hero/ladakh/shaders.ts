@@ -19,6 +19,7 @@ uniform float uNight;
 uniform sampler2D uNightTex; uniform float uNightMix;
 uniform float uFlip; uniform vec4 uWave; uniform float uOutline;
 uniform vec3 uMoonRim;
+uniform vec2 uSkyShift;        // extra parallax for open-sky pixels (frame px)
 uniform vec4 uRipple[6];        // frame x, y, age (s), strength (0 = off)
 uniform vec2 uLake;             // frame y of the far shore, of the near shore
 uniform float uSpark;           // sun sparkle strength on the water
@@ -90,6 +91,7 @@ void main(){
     }
   }
 
+  if (uMode == 1) dpx += uSkyShift * smoothstep(.3, .9, texture(uMaskTex, vUv).g);
   vec2 uv0 = vUv;
   uv -= dpx / uRect.zw;
   vec4 c = tex(uv, uv0);
