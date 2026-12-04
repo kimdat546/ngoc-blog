@@ -1,6 +1,7 @@
 import { compile, createContext, frameLoop, loadTextures, Tex, LoopStats } from '@/components/hero/gl/core';
 import { LAYOUT, Mode, LayerId, Key, ORDER, DEPTH, rectOf, info, pickWidth, spriteUrl, aspect, widths, PORTRAIT_BELOW, BASE } from './layout';
 import { currentSky, gradeAt } from './daycycle';
+import { createEve } from './eve';
 import { uploadTexture } from '@/components/hero/gl/core';
 import { FULL_VS, SKY_FS, SPRITE_VS, SPRITE_FS, SNOW_VS, SNOW_FS, PUFF_VS, PUFF_FS } from './shaders';
 
@@ -101,6 +102,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   const spr = compile(gl, SPRITE_VS, SPRITE_FS);
   const snow = compile(gl, SNOW_VS, SNOW_FS);
   const puff = compile(gl, PUFF_VS, PUFF_FS);
+  const eve = createEve(gl, params.get('eve') === '1'); // Christmas Eve bursts + fairy-light chase
 
   const vaoFull = gl.createVertexArray()!;
   gl.bindVertexArray(vaoFull);
@@ -235,6 +237,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     gl.uniform1f(spr.u('uLights'), skyState.lights);
     gl.uniform1f(spr.u('uWarm'), o.warm ?? 0);
     gl.uniform1f(spr.u('uShore'), shoreQ);
+    gl.uniform1f(spr.u('uChase'), eve.chase);
     commonAurora(spr);
     bindTex(0, o.tex, spr, 'uTex');
     gl.uniform1f(spr.u('uMaskOn'), o.lit ? 1 : 0);
@@ -586,6 +589,11 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     bindTex(1, tex[nightKey(sp.key)], sky, 'uNightTex');
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
+    // Christmas Eve: golden bursts over the fells (behind them, so the sparks settle out of sight)
+    const eveInfo = { xmas: skyState.xmas, hour: skyState.hour, toCss: cssPt, fw: fw(), fh: fh(), scale: s, W, H };
+    eve.step(dt, eveInfo);
+    eve.draw(eveInfo);
+
     // dragon + Santa's sleigh through the sky (behind the fells)
     if (dragon) drawDragon(dragon);
     drawBits();
@@ -658,6 +666,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     stats.hour = Math.round(skyState.hour * 100) / 100;
     stats.xmas = skyState.xmas;
     stats.spirit = Math.round(spT * 10) / 10;
+    stats.eve = eve.active;
   };
 
   const loop = frameLoop({

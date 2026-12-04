@@ -149,6 +149,7 @@ in vec2 vPx;
 out vec4 o;
 uniform sampler2D uTex, uLit, uMask, uIce;
 uniform float uAlpha, uLights, uMaskOn, uIceOn, uNight, uWarm, uFh, uShore;
+uniform float uChase;   // Christmas Eve: fairy lights run a chase (eve.ts)
 uniform vec3 uMul, uAdd;
 uniform vec4 uMap;
 ${NOISE}
@@ -167,6 +168,8 @@ void main(){
     vec4 lit = texture(uLit, vUv);
     vec3 m = texture(uMask, vUv).rgb;
     float tw = 0.3 + 0.7 * (0.5 + 0.5 * sin(uTime * (2.2 + m.b * 2.5) + m.b * 40.0));
+    float run = 0.5 + 0.5 * sin(vUv.x * 48.0 - uTime * 7.0);   // a light running along the garland
+    tw = mix(tw, 0.15 + 0.85 * run * run, uChase);
     float k = clamp(m.r + m.g * tw, 0.0, 1.0) * uLights;
     g = mix(g, lit.rgb * (1.0 + 0.25 * uNight), k);
     float halo = textureLod(uMask, vUv, 4.5).r + textureLod(uMask, vUv, 3.0).g * 0.6;
