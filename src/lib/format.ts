@@ -1,9 +1,11 @@
+// Always in Vietnam time: the server (Vercel, UTC) and the browser must print the same
+// day, otherwise posts published near midnight cause a hydration mismatch.
+const VN_DATE = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric" });
+
 export function formatDateVN(iso: string): string {
   const d = new Date(iso);
-  const dd = String(d.getDate()).padStart(2, "0");
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const yyyy = d.getFullYear();
-  return `${dd}/${mm}/${yyyy}`;
+  if (Number.isNaN(d.getTime())) return "";
+  return VN_DATE.format(d);
 }
 
 // "ngocmy@gmail.com" -> "ng****@gmail.com"
