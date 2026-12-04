@@ -106,10 +106,15 @@ def build_bg():
     """Pangong day/night (same composition, bottom ~22% magenta, later covered by
     the ledge): opaque layers cropped above the key + a mask texture
     (R = lake, G = open sky) for the lake shader and the sky grading."""
-    day = H.inpaint_wm(H.load("bg-pangong-snow-day"))
-    if (SRC / "bg-pangong-snow-night.png").exists():
+    range_sky = None
+    if (SRC / "bg-range-day.png").exists():  # old snow range composited in (hero-ladakh-range.py)
+        day, night = H.load("bg-range-day"), H.load("bg-range-night")
+        range_sky = np.asarray(Image.open(SRC / "bg-range-sky.png").convert("L")) > 127
+    elif (SRC / "bg-pangong-snow-night.png").exists():
+        day = H.inpaint_wm(H.load("bg-pangong-snow-day"))
         night = H.inpaint_wm(H.load("bg-pangong-snow-night"))
     else:
+        day = H.inpaint_wm(H.load("bg-pangong-snow-day"))
         night = derive_night(day, H.inpaint_wm(H.load("bg-pangong-night")), H.inpaint_wm(H.load("bg-pangong-day")))
     y0 = min(magenta_rows(day), magenta_rows(night)) - 2
     # repeat the last clean rows of lake 90 px down so the ledge can sit lower
@@ -136,6 +141,8 @@ def build_bg():
         lake[y0:y1] = lake[y0 - 1]
         sky = np.isin(lab, list(top))
         sky = top_run(ndi.binary_fill_holes(ndi.binary_closing(sky, iterations=3)))
+        if range_sky is not None:
+            sky = range_sky.copy()
         lk = cv2.GaussianBlur(lake.astype(np.float32), (0, 0), 1.5)
         sk = cv2.GaussianBlur(sky.astype(np.float32), (0, 0), 3)
         m = np.dstack([lk, sk, np.zeros_like(lk)])[:y1]
@@ -186,6 +193,8 @@ def build_ledge():
         fg = ndi.binary_fill_holes(fg)
         a = np.minimum(a0, cv2.GaussianBlur(fg.astype(np.float32), (0, 0), 1.0))
         a = H.erode_alpha(a, 1)
+        if want("cairns"):
+            H.export(key, H.unmix_despill(src, a), a, (120, 200, 320, 480), quality=80)
         # gravel (and the magenta above it) from a clean stretch on the same rows
         w = cv2.GaussianBlur(ndi.binary_dilation(fg, iterations=18).astype(np.float32), (0, 0), 8)
         planes.append((w, np.roll(src, -dx, axis=1)))
@@ -302,10 +311,8 @@ def build_cat():
 
 def main():
     build_bg()
-    if want("ledge"):
+    if want("ledge") or want("cairns"):
         build_ledge()
-    if want("cairns"):
-        build_cairns()
     if want("bike"):
         rgb, a = bike_cutout("bike-himalayan-silver")
         H.export("bike", rgb, a, (320, 480, 720, 1080), quality=82)
