@@ -366,8 +366,38 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     const h1 = dragonAt(d, d.t, 0.40, 0.80), h2 = dragonAt(d, d.t, 0.47, 0.82);
     drawRein(h2, [sl.rx, sl.ry - 2], 10, Math.min(p.alpha, sl.alpha), 3.2);
     drawSprite({ tex: tex.dragon, rect: cssRect(null, p.x, p.y, p.dw, p.dh, 6), flip: d.dir < 0, wave: [DRAGON_WAVE[0] * s, DRAGON_WAVE[1], DRAGON_WAVE[2]], alpha: p.alpha, depth: 0, warm: 0 });
+    drawScarfTail(d, p.dh, p.alpha);
+    drawHatScarf(d, p.dh, p.alpha);
     drawSprite({ tex: tex[asleep ? 'sleigh-sleep' : 'sleigh-drop'], rect: cssRect(null, sl.x, sl.y, sl.sw, sl.sh, 6), flip: d.dir < 0, pivot: [d.dir < 0 ? 1 - 0.83 : 0.83, 0.52], angle: sl.tilt, alpha: sl.alpha, depth: 0, warm: 0 });
     drawRein(h1, [sl.rx, sl.ry + 2], 14, Math.min(p.alpha, sl.alpha), 3.2);
+  };
+  // Santa hat + knitted scarf (code-painted textures), pinned to the head / neck through dragonAt so they
+  // ride the body wave and mirror on right-to-left passes
+  const drawHatScarf = (d: Dragon, dh: number, alpha: number) => {
+    const fl = d.dir < 0;
+    // scarf wrap around the neck, just behind the cheek fur
+    const [nx, ny] = dragonAt(d, d.t, 0.858, 0.45);
+    const ww = dh * 0.24, wh = dh * 0.36;
+    drawSprite({ tex: tex.scarfWrap, rect: cssRect(null, nx - ww / 2, ny - wh / 2, ww, wh, 6), pivot: [0.5, 0.5], angle: -d.dir * 0.42, flip: fl, alpha, depth: 0, warm: 0 });
+    // hat on the crown between antlers and ear, tip flopping back; a little bounce
+    const [hx, hy] = dragonAt(d, d.t, 0.915, 0.31);
+    const hw = dh * 0.62, hh = hw;
+    drawSprite({ tex: tex.hat, rect: cssRect(null, hx - hw * (fl ? 0.38 : 0.62), hy - hh * 0.86, hw, hh, 6), pivot: [fl ? 0.38 : 0.62, 0.86], angle: -d.dir * (0.08 + Math.sin(time * 3.1) * 0.04), flip: fl, alpha, depth: 0, warm: 0 });
+    stats.head = cssPt(hx, hy);
+  };
+  const drawScarfTail = (d: Dragon, dh: number, alpha: number) => {
+    // two knitted ends streaming back in the wind, each a chain of short pieces with a travelling flutter
+    for (const [v0, ph, len] of [[0.47, 0, 1], [0.52, 1.7, 0.75]] as const) {
+      let [x, y] = dragonAt(d, d.t, 0.85, v0);
+      const N = 6, seg = dh * 0.12 * len, th = dh * 0.13;
+      for (let i = 0; i < N; i++) {
+        const k = i / (N - 1);
+        const ang = (d.dir > 0 ? Math.PI : 0) + d.dir * (0.22 + Math.sin(time * 7 - i * 0.9 + ph) * 0.24 * (0.3 + k));
+        const last = i === N - 1;
+        drawSprite({ tex: last ? tex.scarfEnd : tex.scarfSeg, rect: cssRect(null, x, y - th / 2, seg * (last ? 1.25 : 1.08), th, 6), pivot: [0, 0.5], angle: ang, alpha, depth: 0, warm: 0 });
+        x += Math.cos(ang) * seg; y += Math.sin(ang) * seg;
+      }
+    }
   };
   const drawBits = () => {
     for (const b of bits) {
@@ -683,6 +713,55 @@ function makeSleighBits(gl: WebGL2RenderingContext) {
     c.strokeStyle = '#3a2418'; c.lineWidth = 2.5; c.strokeRect(8, 16, 48, 40);
     c.beginPath(); c.ellipse(24, 12, 9, 6, -0.5, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.ellipse(40, 12, 9, 6, 0.5, 0, Math.PI * 2); c.stroke();
   };
+  const INK = '#2f3340';
+  // Santa hat: soft gouache red cone flopping back (tip up-left), white fur brim, pompom; brim centre ≈ (0.62, 0.86)
+  out.hat = mk(128, 128, (c) => {
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    const g = c.createLinearGradient(30, 20, 100, 100); g.addColorStop(0, '#d8394a'); g.addColorStop(0.6, '#b8243a'); g.addColorStop(1, '#8f1a2c');
+    c.beginPath(); c.moveTo(44, 104); c.bezierCurveTo(46, 70, 52, 40, 30, 26); c.bezierCurveTo(22, 20, 14, 26, 16, 34);
+    c.bezierCurveTo(40, 30, 70, 50, 108, 104); c.closePath();
+    c.fillStyle = g; c.fill(); c.strokeStyle = INK; c.lineWidth = 3; c.stroke();
+    c.strokeStyle = 'rgba(255,190,190,0.45)'; c.lineWidth = 4; c.beginPath(); c.moveTo(58, 92); c.bezierCurveTo(60, 70, 52, 50, 36, 36); c.stroke();
+    // fur brim: bumpy white band
+    c.beginPath(); c.moveTo(38, 100);
+    for (let x = 38; x <= 114; x += 8) c.quadraticCurveTo(x + 4, 92 + (x % 16 ? 2 : -2), x + 8, 98);
+    c.lineTo(116, 112);
+    for (let x = 116; x >= 36; x -= 8) c.quadraticCurveTo(x - 4, 120 + (x % 16 ? 1 : -2), x - 8, 114);
+    c.closePath(); c.fillStyle = '#f6f3ec'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke();
+    c.fillStyle = 'rgba(169,199,221,0.55)'; c.fillRect(40, 109, 72, 4);
+    // pompom
+    c.beginPath(); c.arc(18, 30, 11, 0, Math.PI * 2); c.fillStyle = '#f6f3ec'; c.fill(); c.strokeStyle = INK; c.lineWidth = 2.5; c.stroke();
+    c.fillStyle = 'rgba(169,199,221,0.6)'; c.beginPath(); c.arc(21, 34, 5, 0, Math.PI * 2); c.fill();
+  });
+  // knit pattern (red with a cream Nordic band and green edge stripes) shared by wrap and tail
+  const knit = (c: CanvasRenderingContext2D, w: number, h: number, vertical: boolean) => {
+    c.fillStyle = '#b8283a'; c.fillRect(0, 0, w, h);
+    const L = vertical ? h : w, S = vertical ? w : h;
+    const R = (a: number, b: number, la: number, lb: number) => vertical ? c.fillRect(b, a, lb, la) : c.fillRect(a, b, la, lb);
+    c.fillStyle = '#2f6b4a'; R(0, S * 0.1, L, S * 0.1); R(0, S * 0.8, L, S * 0.1);
+    c.fillStyle = '#f3ead8'; R(0, S * 0.32, L, S * 0.36);
+    c.fillStyle = '#b8283a';
+    for (let a = 4; a < L; a += 12) { R(a, S * 0.44, 4, 4); R(a + 6, S * 0.38, 3, 3); R(a + 6, S * 0.56, 3, 3); }
+    c.strokeStyle = 'rgba(0,0,0,0.12)'; c.lineWidth = 1;
+    for (let a = 0; a < L; a += 5) { c.beginPath(); vertical ? (c.moveTo(0, a), c.lineTo(w, a)) : (c.moveTo(a, 0), c.lineTo(a, h)); c.stroke(); }
+  };
+  out.scarfWrap = mk(64, 96, (c) => {
+    // puffy wrapped band (rows run around the neck) with a knot bulging at the front
+    const shape = () => { c.beginPath(); c.moveTo(12, 8); c.bezierCurveTo(30, 0, 44, 2, 52, 10); c.bezierCurveTo(60, 34, 60, 62, 52, 86); c.bezierCurveTo(40, 96, 22, 96, 12, 88); c.bezierCurveTo(4, 62, 4, 34, 12, 8); c.closePath(); };
+    c.save(); shape(); c.clip(); knit(c, 64, 96, true);
+    c.fillStyle = 'rgba(0,0,0,0.18)'; c.fillRect(0, 0, 10, 96); c.fillStyle = 'rgba(255,255,255,0.14)'; c.fillRect(40, 0, 10, 96); c.restore();
+    c.strokeStyle = INK; c.lineWidth = 2.5; shape(); c.stroke();
+    c.strokeStyle = 'rgba(0,0,0,0.3)'; c.lineWidth = 2; c.beginPath(); c.moveTo(12, 48); c.quadraticCurveTo(32, 56, 54, 46); c.stroke();
+  });
+  out.scarfSeg = mk(48, 24, (c) => {
+    knit(c, 48, 24, false);
+    c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 1.5); c.lineTo(48, 1.5); c.moveTo(0, 22.5); c.lineTo(48, 22.5); c.stroke();
+  });
+  out.scarfEnd = mk(64, 24, (c) => {
+    knit(c, 44, 24, false);
+    c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 1.5); c.lineTo(44, 1.5); c.lineTo(44, 22.5); c.lineTo(0, 22.5); c.stroke();
+    c.strokeStyle = '#f3ead8'; c.lineWidth = 2.5; for (let y = 4; y < 22; y += 4) { c.beginPath(); c.moveTo(45, y); c.lineTo(60, y + 1); c.stroke(); }
+  });
   out.gift1 = mk(64, 64, gift('#c8323f', '#3f8f6a', '#f0c24a'));
   out.gift2 = mk(64, 64, gift('#e3a93c', null, '#b3263a'));
   out.gift3 = mk(64, 64, gift('#f3efe6', '#d24a5a', '#2f6b4a'));
