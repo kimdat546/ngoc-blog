@@ -38,7 +38,7 @@ export const LAKE_SHORES = layout.lakeShores as [number, number];
 export const MASK_SRC = '/images/hero-ladakh/bg-mask.png';
 
 /** Static (DOM) paint order; the WebGL compositor draws the same order. */
-export const ORDER: (keyof typeof L)[] = ['bg', 'ledge', 'cairnL', 'cairnR', 'bike', 'cat', 'helmet', 'girl', 'pup'];
+export const ORDER: (keyof typeof L)[] = ['bg', 'ledge', 'cairnL', 'cairnR', 'bike', 'cat', 'girl', 'helmet', 'pup'];
 
 /** Absolute position inside the stage, in % of the frame. */
 export function boxStyle(p: Placement): React.CSSProperties {

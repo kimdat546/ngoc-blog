@@ -97,6 +97,8 @@ export const IDLE_MS = 8000;
 export function frameLoop(o: FrameLoopOpts) {
   let raf = 0, running = false, last = 0, due = 0, cap = 60, slowFor = 0, lowPower = false, disposed = false;
   let quality = 1, qualityCooldown = 0, goodFor = 0, fpsAcc = 0, fpsN = 0;
+  // dev: ?q=1 pins full resolution (sharp screenshots on slow/headless runs)
+  const pinQ = new URLSearchParams(window.location.search).get('q') === '1';
   let lastInput = performance.now();
   const frameTimes: number[] = [];
   const s = o.stats;
@@ -122,7 +124,7 @@ export function frameLoop(o: FrameLoopOpts) {
     fpsAcc += dtMs; fpsN++;
     if (fpsAcc > 1000) { s.fps = Math.round((fpsN * 1000) / fpsAcc); fpsAcc = 0; fpsN = 0; }
     qualityCooldown -= dt;
-    if (frameTimes.length === 30 && qualityCooldown <= 0) {
+    if (!pinQ && frameTimes.length === 30 && qualityCooldown <= 0) {
       const med = [...frameTimes].sort((a, b) => a - b)[15];
       s.ms = Math.round(med * 10) / 10;
       // can't hold 60 even at minimum resolution → stay at 30 (Low Power / weak GPU)

@@ -28,6 +28,25 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
+/** Soft elliptical contact shadow (black, alpha falls off radially) as a data-URL texture. */
+function contactShadow() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 32;
+  const x = c.getContext('2d')!;
+  x.setTransform(1, 0, 0, 0.25, 0, 0);
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(0,0,0,0.85)'); g.addColorStop(0.55, 'rgba(0,0,0,0.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  return c.toDataURL('image/png');
+}
+
+/** Shadow rect under a placed object (frame px): a bit wider than it, centred on its base. */
+function shadowRect(p: Placement): [number, number, number, number] {
+  const [, , , h] = rectOf(p);
+  const w = p.w * 1.25;
+  return [p.x + p.w / 2 - w / 2, p.y + h - w * 0.13, w, w * 0.22];
+}
+
 interface Draw {
   tex: string; rect: [number, number, number, number]; depth: number; mode: number; far: number; glowK: number;
   margin?: number; pivot?: [number, number]; xf?: [number, number, number, number]; flip?: boolean; alpha?: number; outline?: number;
@@ -175,6 +194,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     bg: src('bg-day', L.bg.w), 'bg-night': src('bg-night', L.bg.w), mask: MASK_SRC, ledge: src('ledge', L.ledge.w),
     'cairn-l': src('cairn-l', L.cairnL.w), 'cairn-r': src('cairn-r', L.cairnR.w), 'cat-open': src('cat-open', L.cat.w), 'cat-closed': src('cat-closed', L.cat.w),
     bike: src('bike', L.bike.w), helmet: src('helmet', L.helmet.w), girl: src('girl', L.girl.w), pup: src('pup', L.pup.w),
+    shadow: contactShadow(),
   };
   let disposed = false;
   let texs: Record<string, Tex> | null;
@@ -505,8 +525,10 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       { tex: 'cairn-r', rect: rectOf(L.cairnR), depth: PAR.near, mode: MODE.plain, far: 0.3, glowK: 0.4 },
       { tex: 'bike', rect: rectOf(L.bike), depth: PAR.near, mode: MODE.char, far: 0.28, glowK: 0.3 },
       { tex: 'cat-open', rect: rectOf(L.cat), depth: PAR.near, mode: MODE.char, far: 0.28, glowK: 0.3, outline: -0.55 },
-      { tex: 'helmet', rect: rectOf(L.helmet), depth: PAR.near, mode: MODE.char, far: 0.26, glowK: 0.3 },
       { tex: 'girl', rect: rectOf(L.girl), depth: PAR.near, mode: MODE.char, far: 0.25, glowK: 0.3 },
+      // the helmet sits on the gravel in front of her rock: soft contact shadow under it
+      { tex: 'shadow', rect: shadowRect(L.helmet), depth: PAR.near, mode: MODE.plain, far: 0.26, glowK: 0, alpha: 0.55 },
+      { tex: 'helmet', rect: rectOf(L.helmet), depth: PAR.near, mode: MODE.char, far: 0.26, glowK: 0.3 },
       { tex: 'pup', rect: pupR, depth: PAR.near, mode: MODE.char, far: 0.25, glowK: 0.3, pivot: [0.5, 0.95],
         xf: [0, 0, (wobble(clock * 0.3, 2) * 2.5 + look(pupR[0] + pupR[2] / 2) * 4) * DEG, 1] },
     );
