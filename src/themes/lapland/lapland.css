@@ -192,8 +192,6 @@ html[data-theme='lapland'] .btn-forest {
   background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 37px), linear-gradient(var(--lp-wood), var(--lp-wood-dark));
   box-shadow: 0 3px 0 rgba(122, 86, 56, 0.25);
 }
-.lp-quiet-toggle { font-size: 0.85rem; padding: 0.45rem 0.9rem; border-radius: 999px; border: 1px dashed var(--lp-glacier); color: var(--lp-fjord); }
-.lp-quiet-toggle:hover { border-color: var(--lp-fjord); }
 
 .lp-advent { background: var(--lp-frost); }
 .lp-advent-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 0.6rem; }
@@ -362,11 +360,6 @@ html[data-theme='lapland'] .btn-forest {
 .lp-footer-cat { position: absolute; right: 0.5rem; top: -4.6rem; width: 92px; height: auto; transform: scaleX(-1); filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4)); }
 
 /* quiet mode + reduced motion: no decorative motion */
-html[data-quiet='1'] .lp-night-snow,
-html[data-quiet='1'] .lp-fallback-fx,
-html[data-quiet='1'] .lp-sled-lane { display: none; }
-html[data-quiet='1'] .lp-night-aurora i,
-html[data-quiet='1'] .lp-advent-win.is-today { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .lp-night-snow, .lp-fallback-fx, .lp-sled-lane { display: none; }
   .lp-night-aurora i, .lp-advent-win.is-today, .lp-css-aurora { animation: none; }
@@ -471,7 +464,6 @@ html[data-quiet='1'] .lp-advent-win.is-today { animation: none; }
 .lp-garland-footer { position: relative; top: 0; height: 80px; margin-bottom: -60px; }
 
 /* quiet mode + reduced motion: decorations stay, motion stops */
-html[data-quiet='1'] :is(.lp-twinkle, .lp-sway, .lp-pulse) { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .lp-twinkle, .lp-sway, .lp-pulse { animation: none; }
 }
@@ -713,8 +705,6 @@ html[data-lp-sky='night'] .lp-wishes .lp-btn-outline { border-color: #fff; color
   .lp-footer .lp-footer-cat { right: -46px; width: 52px; }
 }
 
-html[data-quiet='1'] :is(.lp-snowfall, .lp-holy-forest + .lp-sled-lane) { display: none; }
-html[data-quiet='1'] :is(.lp-ornament, .lp-wish, .lp-board-bauble, .lp-wish-arrow) { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .lp-snowfall { display: none; }
   .lp-ornament, .lp-wish, .lp-board-bauble, .lp-wish-arrow, .lp-wish.is-fresh .lp-wish-tag { animation: none; }
@@ -732,6 +722,7 @@ html[data-quiet='1'] :is(.lp-ornament, .lp-wish, .lp-board-bauble, .lp-wish-arro
 .lp-pstockings .lp-prop:nth-child(3) { margin-top: 6px; }
 .lp-stockings.lp-pstockings { bottom: -50px; width: 128px; z-index: 4; }
 .lp-stockings.lp-pstockings .lp-prop { width: 38px; }
+@media (max-width: 1023px) { .lp-stockings.lp-pstockings { display: none; } }
 
 /* yard: painted presents next to the wish sign */
 .lp-yard-presents { position: relative; display: block; width: 130px; height: 74px; margin-bottom: -0.4rem; }
@@ -902,5 +893,4 @@ html[data-lp-sky='night'] .lp-sp-pole { filter: brightness(0.86) drop-shadow(0 0
   .lp-yard .lp-signyard { display: block; margin-top: 1.8rem; }
 }
 @media (prefers-reduced-motion: reduce) { .lp-sb:hover, .lp-sb:focus-within { animation: none; } .lp-sb { transition: none; } }
-html[data-quiet='1'] .lp-sb:hover, html[data-quiet='1'] .lp-sb:focus-within { animation: none; }
 }

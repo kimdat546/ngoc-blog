@@ -1,4 +1,4 @@
-/** Cheap CSS snow for a section (n flakes, deterministic so SSR == client). Hidden in quiet / reduced-motion mode. */
+/** Cheap CSS snow for a section (n flakes, deterministic so SSR == client). Hidden under reduced motion. */
 export default function Snowfall({ n = 18, className = '' }: { n?: number; className?: string }) {
   return (
     <div className={`lp-snowfall ${className}`} aria-hidden="true">

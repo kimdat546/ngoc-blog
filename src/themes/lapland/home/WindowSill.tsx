@@ -31,7 +31,6 @@ function Thermometer() {
 /** "Bậu cửa sổ": thin wooden sill under the hero — outside temperature, Vietnam time, sky, today at home. */
 export default function WindowSill() {
   const [now, setNow] = useState<{ time: string; sky: string; todo: string; temp: number } | null>(null);
-  const [quiet, setQuiet] = useState(false);
 
   useEffect(() => {
     const upd = () => {
@@ -44,21 +43,9 @@ export default function WindowSill() {
       setNow({ time: tq ? `${tq[1].padStart(2, '0')}:${tq[2]}` : t, sky: skyLabel(s), todo: AT_HOME[(day + Math.floor(s.hour / 6)) % AT_HOME.length], temp });
     };
     upd();
-    const q0 = localStorage.getItem('lp-quiet') === '1';
-    setQuiet(q0);
-    document.documentElement.dataset.quiet = q0 ? '1' : '0';
     const id = window.setInterval(upd, 30_000);
     return () => window.clearInterval(id);
   }, []);
-
-  const toggleQuiet = () => {
-    const q = !quiet;
-    setQuiet(q);
-    localStorage.setItem('lp-quiet', q ? '1' : '0');
-    document.documentElement.dataset.quiet = q ? '1' : '0';
-    if (q) window.dispatchEvent(new Event('lp-quiet'));
-    else window.location.reload();
-  };
 
   return (
     <section className="lp-sill" aria-label="Bậu cửa sổ">
@@ -78,9 +65,6 @@ export default function WindowSill() {
         <div className="flex flex-wrap items-center gap-3 lg:ml-auto">
           <Link href="/posts" className="lp-btn lp-btn-red">Vào nhà đọc bài</Link>
           <a href="#about" className="lp-btn lp-btn-outline">Về Ngọc</a>
-          <button type="button" onClick={toggleQuiet} className="lp-quiet-toggle" aria-pressed={quiet}>
-            {quiet ? 'Bật tuyết' : 'Tắt tuyết'}
-          </button>
         </div>
       </div>
     </section>

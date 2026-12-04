@@ -1,7 +1,7 @@
 /**
  * Christmas decorations for the Lapland home (hand-drawn SVG, no images).
  * Motion is CSS only (.lp-twinkle / .lp-sway / .lp-pulse) and is switched off by
- * reduced motion and the quiet mode in lapland.css.
+ * reduced motion in lapland.css.
  */
 
 const INK = '#23382c';
