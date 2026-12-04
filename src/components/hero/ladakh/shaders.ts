@@ -21,6 +21,12 @@ uniform vec3 uMoonRim;
 uniform vec4 uRipple[6];        // frame x, y, age (s), strength (0 = off)
 uniform vec2 uLake;             // frame y of the far shore, of the near shore
 uniform float uSpark;           // sun sparkle strength on the water
+// lake reflection: the sky (+ night sky) and hills mirrored about the far shore,
+// the shore (foreground) alpha for foam / wet edge
+uniform sampler2D uSkyTex, uHillTex, uFgTex;
+uniform vec4 uSkyRect, uHillRect, uFgRect; // frame px
+uniform vec2 uFgShift;          // foreground parallax relative to the lake (frame px)
+uniform float uRefNight;        // night-sky cross-fade for the reflection
 ${NOISE}
 ${GRADE}
 out vec4 o;
@@ -39,6 +45,25 @@ float stars(vec2 css, float cellPx, float thresh, float t){
   float d = length(css - sc);
   float tw = pow(.5 + .5*sin(t*(.8 + fract(h*37.)*2.2) + h*91.), 2.);
   return exp(-d*d/(2.*sz*sz)) * (.35 + .9*tw);
+}
+
+// thin drifting cirrus in frame px (sky + its reflection share it)
+float wisps(vec2 f, float t){
+  vec2 q = vec2(f.x * .0011 - t * .006, f.y * .0042);
+  float n = vnoise(q) * .55 + vnoise(q * 2.3 + 7.1) * .3 + vnoise(q * 5.1 - 3.7) * .15;
+  return smoothstep(.56, .82, n);
+}
+vec4 rect(sampler2D s, vec4 r, vec2 f){
+  vec2 u = (f - r.xy) / r.zw;
+  vec4 c = textureLod(s, u, 0.);
+  float in_ = step(0., u.x) * step(u.x, 1.) * step(0., u.y) * step(u.y, 1.);
+  return c * in_;
+}
+// slow fine water height in lake-plane coordinates (x across, z away)
+float wh(vec2 p, float t){
+  return vnoise(p * vec2(5., 9.) + vec2(t * .05, t * .22)) * .6
+       + vnoise(p * vec2(13., 22.) + vec2(-t * .09, t * .4)) * .3
+       + vnoise(p * vec2(31., 50.) + vec2(t * .15, t * .7)) * .1;
 }
 
 void main(){
@@ -65,7 +90,7 @@ void main(){
     float t = uTime;
     float sh = vnoise(vec2(vFrame.x*.0045 - t*.18, vFrame.y*.03 - t*.55)) - .5;
     float sh2 = vnoise(vec2(vFrame.x*.011 + t*.25, vFrame.y*.06 + t*.3)) - .5;
-    dpx += vec2(sh2 * 2.5, sh * 5.) * k * (.7 + .3*uWind);
+    dpx += vec2(sh2 * .8, sh * 1.4) * k;
     for (int i = 0; i < 6; i++) {
       vec4 r = uRipple[i];
       if (r.w <= 0.) continue;
@@ -75,7 +100,7 @@ void main(){
       float ring = exp(-pow((dist - front) / 55., 2.)) * exp(-r.z * 1.1) * r.w;
       float wave = sin(dist * .075 - r.z * 7.);
       dpx += normalize(d + 1e-3) * vec2(1., .3) * wave * ring * 9.;
-      lakeLight += wave * ring * .18;
+      lakeLight += wave * ring * .14;
     }
   }
 
@@ -108,21 +133,94 @@ void main(){
     float sky = 1. - smoothstep(.55, .85, l) * smoothstep(.35, .6, vUv.y);
     rgb = mix(rgb, g * (.45 + .75*l), uSkyMix * sky);
     if (uNight > .01) add += vec3(.85, .9, 1.) * stars(vCss, 14., .975, uTime) * uNight * (1. - smoothstep(.5, .7, vUv.y));
+    float cl = wisps(vFrame, uTime) * (1. - smoothstep(.5, .66, vUv.y)) * (1. - smoothstep(.6, .9, l));
+    rgb = mix(rgb, vec3(.97, .97, .98), cl * .32 * (1. - .7 * uNight));
   }
   if (uMode == 2) {
-    float near = smoothstep(uLake.x, uLake.y, vFrame.y);
-    // sun glitter: short-lived bright points on the wave crests
-    vec2 cell = floor(vCss / vec2(5., 3.));
-    float h = hash12(cell + floor(uTime * 3.));
-    float crest = smoothstep(.55, .8, vnoise(vec2(vFrame.x*.02 - uTime*.4, vFrame.y*.09 + uTime*.7)));
-    float glit = step(.985 - near*.01, h) * crest;
-    add += vec3(1., .97, .9) * glit * uSpark * (1. - uNight);
-    // night: reflected stars, wobbling with the water
-    if (uNight > .01) {
-      vec2 sp = vCss + vec2(sin(uTime*1.3 + vCss.y*.3)*1.2, 0.);
-      add += vec3(.8, .88, 1.) * stars(sp, 12., .982, uTime*1.3) * uNight * (1. - near*.6) * .8;
+    // Pangong as a near-mirror: the sky + hills reflected about the far shore,
+    // distorted by fine slow ripples that shrink with distance; turquoise
+    // shallows to deep blue, Fresnel-ish mix, glints only along the sun/moon path,
+    // wavelets lapping on the pebble shore.
+    vec2 f = vFrame;
+    float hz = uLake.x;
+    float yy = max(f.y - hz, 1.5);
+    float near = smoothstep(uLake.x, uLake.y, f.y);
+    float t = uTime;
+    // lake-plane coords: x / depth, z = 1/depth (perspective)
+    vec2 P = vec2((f.x - 1376.) / yy, 700. / yy) * .02;
+    float fine = smoothstep(2., 14., yy);              // far rows: ripples below a pixel fade out
+    float e = .004;
+    float h0 = wh(P, t);
+    vec2 n = vec2(wh(P + vec2(e, 0.), t) - h0, wh(P + vec2(0., e), t) - h0) / e;
+    n *= fine * (.8 + .4 * uWind);
+    // touch ripples bend the mirror too
+    for (int i = 0; i < 6; i++) {
+      vec4 r = uRipple[i];
+      if (r.w <= 0.) continue;
+      vec2 d = (f - r.xy) * vec2(1., 3.4);
+      float dist = length(d);
+      float ring = exp(-pow((dist - r.z * 230.) / 55., 2.)) * exp(-r.z * 1.1) * r.w;
+      n += normalize(d + 1e-3) * cos(dist * .075 - r.z * 7.) * ring * 1.6;
     }
-    rgb += lakeLight;
+    // reflection lookup: mirrored row + small offsets, larger toward the viewer
+    float amp = mix(.5, 8., near * near);
+    vec2 rf = vec2(f.x + n.x * amp * .6, 2. * hz - f.y - n.y * amp - 4.);
+    vec4 hc = rect(uHillTex, uHillRect, rf);
+    vec4 sc = rect(uSkyTex, uSkyRect, rf);
+    vec3 sky = sc.rgb / max(sc.a, .001);
+    vec2 su = (rf - uSkyRect.xy) / uSkyRect.zw;
+    float rcss = uStage.y + rf.y * uStage.z;
+    {
+      float tt = clamp((rcss - uSkyBand.x) / (uSkyBand.y - uSkyBand.x), 0., 1.);
+      vec3 gcol = mix(uSkyTop, uSkyHor, tt*tt*(3.-2.*tt));
+      float l = dot(sky, vec3(.299,.587,.114));
+      float open = 1. - smoothstep(.55, .85, l) * smoothstep(.35, .6, su.y);
+      sky = mix(sky, gcol * (.45 + .75*l), uSkyMix * open);
+      float cl = wisps(rf, t) * (1. - smoothstep(.5, .66, su.y)) * (1. - smoothstep(.6, .9, l));
+      sky = mix(sky, vec3(.97, .97, .98), cl * .32 * (1. - .7 * uNight));
+    }
+    if (uRefNight > 0.) {
+      vec4 nc = rect(uNightTex, uSkyRect, rf);
+      sky = mix(sky, nc.rgb / max(nc.a, .001), uRefNight);
+    }
+    vec3 refl = mix(sky, hc.rgb / max(hc.a, .001), hc.a);
+    // water body: painted lake pulled toward turquoise shallows / deep blue
+    vec3 deep = vec3(.06, .24, .5), shallow = vec3(.17, .6, .64);
+    vec3 body = mix(rgb, mix(deep, shallow, pow(near, 1.1)), .55);
+    float fres = mix(.8, .16, pow(near, .6));
+    vec3 water = mix(body, refl * vec3(.8, .88, .97), fres);
+    // the shimmer: tilted facets catch a bit more sky / a bit more depth
+    water *= 1. + (n.y * .05 + n.x * .02) * mix(.4, 1., near);
+    // glints only along the sun (day) / moon (night) path
+    float sx = (uSun.x - uStage.x) / uStage.z;
+    float path = exp(-pow((f.x - sx) / mix(60., 260., near), 2.));
+    float crest = smoothstep(.62, .95, h0 + n.y * .04);
+    vec2 cell = floor(vCss / vec2(3., 2.));
+    float fl = step(.93, hash12(cell + floor(t * 2.5)));
+    float spark = crest * fl * path * fine;
+    vec3 glCol = mix(vec3(1., .95, .82), vec3(.75, .85, 1.), uNight);
+    add += glCol * spark * uSpark * mix(1., .5, uNight);
+    water += glCol * path * crest * .06 * uSpark * fine;
+    // night: reflected stars, wobbling with the ripples
+    if (uNight > .01) {
+      vec2 scss = vec2(vCss.x + n.x * amp * .6 * uStage.z, rcss);
+      add += vec3(.8, .88, 1.) * stars(scss, 14., .975, t) * uNight * (1. - smoothstep(.5, .7, su.y)) * (1. - near * .5) * .75;
+    }
+    // shore: distance (frame px) down to the pebble beach, from the foreground alpha
+    vec2 fs = f - uFgShift;
+    float dsh = 60.;
+    for (int i = 6; i >= 1; i--) {
+      float k = float(i) * float(i) * 1.6;
+      if (rect(uFgTex, uFgRect, fs + vec2(0., k)).a > .5) dsh = k;
+    }
+    float lap = 7. + 6. * sin(t * .75 + f.x * .0035 + vnoise(vec2(f.x * .01, t * .2)) * 2.);
+    float shore = 1. - smoothstep(0., 46., dsh);
+    float foamN = vnoise(vec2(f.x * .06, dsh * .25 - t * .6));
+    float foam = smoothstep(lap + 3., lap - 2., dsh) * smoothstep(.35, .7, foamN);
+    float wavelet = smoothstep(.75, 1., sin(dsh * .45 - t * 1.6 + vnoise(vec2(f.x * .02, t * .1)) * 3.)) * shore * .5;
+    water = mix(water, water * vec3(.82, .9, .92) + vec3(.02, .05, .05), shore * .5); // wet, shallow edge
+    water += vec3(.9, .95, .95) * (foam * .55 + wavelet * .18) * (1. - .55 * uNight);
+    rgb = water + lakeLight;
   }
   rgb = grade(rgb, 1., vCss);
   if (uMode == 1 && uNightMix > 0.) {

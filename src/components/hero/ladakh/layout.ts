@@ -28,6 +28,7 @@ export const L = {
   hills: layout.hills as Placement,
   lake: layout.lake as Placement,
   foreground: layout.foreground as Placement,
+  bike: layout.bike as Placement,
   girl: layout.girl as Placement,
   pup: layout.pup as Placement,
   cat: layout.cat as Placement,
@@ -35,11 +36,12 @@ export const L = {
   dragon: layout.dragon as Placement,
 };
 export const CHORTEN_TIP = layout.chortenTip as [number, number];
+/** Short Lungta string: chorten tip → apricot tree (no longer across the scene). */
 export const ROPE_END = layout.ropeEnd as [number, number];
 export const LAKE_SHORES = layout.lakeShores as [number, number];
 
 /** Static (DOM) paint order; the WebGL compositor draws the same order. */
-export const ORDER: (keyof typeof L)[] = ['sky', 'hills', 'lake', 'spirit', 'foreground', 'cat', 'girl', 'pup'];
+export const ORDER: (keyof typeof L)[] = ['sky', 'hills', 'lake', 'spirit', 'foreground', 'cat', 'bike', 'girl', 'pup'];
 
 /** Absolute position inside the stage, in % of the frame. */
 export function boxStyle(p: Placement): React.CSSProperties {

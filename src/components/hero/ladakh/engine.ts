@@ -145,7 +145,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   const src = (key: Key, fw: number) => `${baseOf(key)}/${key}-${pick(key, fw)}.${ext}`;
   const files: Record<string, string> = {
     sky: src('sky-day', L.sky.w), 'sky-night': src('sky-night', L.sky.w), hills: src('hills', L.hills.w), lake: src('lake', L.lake.w),
-    foreground: src('foreground', L.foreground.w), girl: src('girl', L.girl.w), pup: src('pup', L.pup.w), dragon: src('dragon', L.dragon.w),
+    foreground: src('foreground', L.foreground.w), girl: src('girl', L.girl.w), bike: src('bike', L.bike.w), pup: src('pup', L.pup.w), dragon: src('dragon', L.dragon.w),
     'cat-open': src('cat-open', L.cat.w), 'cat-closed': src('cat-closed', L.cat.w), spirit: src('spirit', L.spirit.w),
   };
   let disposed = false;
@@ -177,10 +177,10 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     pageRope.fw = fw; pageRope.fh = fw * 1.15; pageRope.gap = fw * 0.42;
     pageRope.a = [-12, headerB + 6]; pageRope.b = [W + 12, headerB + 14];
     pageRope.sag = W < 640 ? 14 : clamp(H * 0.05, 18, 46);
-    // painting: from the chorten tip down to the lake shore
+    // painting: a short string from the chorten tip to the apricot tree
     const cssF = (x: number, y: number): [number, number] => [st.l + x * st.s, st.t + y * st.s];
     sceneRope.a = cssF(...CHORTEN_TIP); sceneRope.b = cssF(...ROPE_END);
-    sceneRope.fw = 46 * st.s; sceneRope.fh = 54 * st.s; sceneRope.gap = 18 * st.s; sceneRope.sag = 70 * st.s;
+    sceneRope.fw = 30 * st.s; sceneRope.fh = 36 * st.s; sceneRope.gap = 12 * st.s; sceneRope.sag = 26 * st.s;
     for (const r of ropes) {
       const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
       const n = Math.max(2, Math.floor(len / (r.fw + r.gap)));
@@ -213,7 +213,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     if (!inPhoto(x, y)) return;
     const [fx, fy] = toFrame(x, y, 0.45);
     if (fy < LAKE_SHORES[0] + 8 || fy > LAKE_SHORES[1]) return;
-    if (fx < 1250 && fy > 1150) return; // behind the mani wall / girl
+    if (fx < 1290 && fy > 1150) return; // behind the mani wall / bike / girl
     ripples.push({ x: fx, y: fy, t0: clock, k });
     if (ripples.length > 6) ripples.shift();
   };
@@ -310,7 +310,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   };
 
   const releaseOne = () => {
-    const r = Math.random() < 0.75 || !inView() ? pageRope : sceneRope;
+    const r = Math.random() < 0.88 || !inView() ? pageRope : sceneRope;
     const cands = r.flags.map((f, i) => [f, i] as const).filter(([f]) => f.gone <= 0 && f.back >= 1);
     if (!cands.length) return;
     const [f, i] = cands[Math.floor(Math.random() * cands.length)];
@@ -447,6 +447,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       { tex: 'foreground', rect: rectOf(L.foreground), depth: 0.5, mode: MODE.fg, far: 0.35, glowK: 0.4, margin: 16 },
       { tex: clock < blinkUntil ? 'cat-closed' : 'cat-open', rect: catR, depth: 0.5, mode: MODE.char, far: 0.3, glowK: 0.3,
         pivot: [640 / 1183, 375 / 1037], xf: [0, 0, (look(catR[0] + catR[2] * 0.8) * 3 + wobble(clock * 0.2, 6)) * DEG, 1] },
+      { tex: 'bike', rect: rectOf(L.bike), depth: 0.52, mode: MODE.char, far: 0.28, glowK: 0.3 },
       { tex: 'girl', rect: rectOf(L.girl), depth: 0.55, mode: MODE.char, far: 0.25, glowK: 0.3 },
       { tex: 'pup', rect: pupR, depth: 0.55, mode: MODE.char, far: 0.25, glowK: 0.3, pivot: [0.5, 0.95],
         xf: [0, 0, (wobble(clock * 0.3, 2) * 2.5 + look(pupR[0] + pupR[2] / 2) * 4) * DEG, 1] },
@@ -473,6 +474,20 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, T['sky-night'].t);
     gl.uniform1i(u('uNightTex'), 1);
+    // lake reflection sources: sky, hills, shore alpha
+    ([['uSkyTex', 'sky', 2], ['uHillTex', 'hills', 3], ['uFgTex', 'foreground', 4]] as const).forEach(([name, key, unit]) => {
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, T[key].t);
+      gl.uniform1i(u(name), unit);
+    });
+    gl.uniform4fv(u('uSkyRect'), rectOf(L.sky));
+    gl.uniform4fv(u('uHillRect'), rectOf(L.hills));
+    gl.uniform4fv(u('uFgRect'), rectOf(L.foreground));
+    {
+      const [ax, ay] = off(0.5), [bx, by] = off(0.3);
+      gl.uniform2f(u('uFgShift'), (ax - bx) / st.s, (ay - by) / st.s);
+    }
+    gl.uniform1f(u('uRefNight'), nightMix(g));
     const [mx0, my0] = sunCss(g);
     for (const d of draws) {
       const [ox, oy] = off(d.depth);

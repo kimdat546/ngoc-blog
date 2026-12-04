@@ -1,6 +1,5 @@
 import LadakhScene from './hero/ladakh/LadakhScene';
 import { Souvenir, souvenirAspect, widths } from './hero/ladakh/layout';
-import { ABOUT_HREF } from '@/lib/siteConfig';
 
 // Homepage hero, theme "Sổ tay": the first page of the notebook opens on the
 // Ladakh trip — a painted scene taped onto the paper, the things a traveller
@@ -80,31 +79,23 @@ export default function HeroLadakh() {
           </div>
           <span className="washi lk-tape-tl" aria-hidden="true" />
           <span className="washi lk-tape-br" aria-hidden="true" />
-          {/* polaroids pinned around the bottom of the painting (desktop) */}
-          <div className="pointer-events-none absolute inset-0 hidden lg:block" aria-hidden="true">
-            <div className="lk-pinned pointer-events-auto absolute -bottom-14 left-[6%] w-[16%] -rotate-6"><span className="pin" /><Keepsake k="pol-stupa" w={130} /></div>
-            <div className="lk-pinned pointer-events-auto absolute -bottom-16 left-[26%] w-[15%] rotate-3"><span className="pin" /><Keepsake k="pol-tea" w={120} /></div>
-            <div className="lk-pinned pointer-events-auto absolute -bottom-12 right-[4%] w-[15%] rotate-[5deg]"><span className="pin" /><Keepsake k="pol-stars" w={120} /></div>
+          {/* polaroids pinned on the paper under the painting (desktop), never over it */}
+          <div className="mt-5 hidden items-start justify-end gap-6 pr-4 lg:flex" aria-hidden="true">
+            <div className="lk-pinned w-[13%] -rotate-6"><span className="pin" /><Keepsake k="pol-stupa" w={120} /></div>
+            <div className="lk-pinned mt-3 w-[12%] rotate-3"><span className="pin" /><Keepsake k="pol-tea" w={110} /></div>
+            <div className="lk-pinned w-[12%] rotate-[5deg]"><span className="pin" /><Keepsake k="pol-stars" w={110} /></div>
           </div>
         </figure>
 
         {/* the words, left page */}
         <div className="relative z-20 order-2 lg:order-1 lg:pt-8">
-          <p className="mb-2 font-hand text-xl text-page-accent sm:text-2xl">Chào bạn, mình là Ngọc ^^</p>
-          <h1 className="text-page mb-5 text-[2.1rem] font-bold leading-tight sm:text-5xl xl:text-[3.4rem]">
-            Khu rừng nhỏ
-            <span className="mt-1 block font-hand text-[2.2rem] font-normal text-page-accent sm:text-[3.1rem] xl:text-[3.5rem]">của những điều dịu dàng</span>
+          <p className="mb-3 font-hand text-[2.3rem] leading-tight text-page-accent sm:text-5xl xl:text-[3.2rem]">Chào bạn, mình là <span className="whitespace-nowrap">Ngọc ^^</span></p>
+          <h1 className="text-page mb-7 max-w-sm text-xl font-bold leading-snug sm:text-2xl xl:text-[1.7rem]">
+            Khu rừng nhỏ của những điều dịu dàng
           </h1>
-          <p className="text-page-muted mb-7 max-w-md text-base leading-relaxed sm:text-lg">
-            Nơi mình ghi lại gió, trăng, hoa tử đằng, những chuyến đi và những
-            ngày học cách thương lấy chính mình. Cứ từ từ thôi, rồi sẽ tới mà.
-          </p>
-          <div className="flex flex-row flex-wrap gap-4">
-            <a href="#blog" className="lk-btn lk-btn-main">
-              Đọc chuyện của mình <span aria-hidden="true">→</span>
-            </a>
-            <a href={ABOUT_HREF} className="lk-btn">Về mình</a>
-          </div>
+          <a href="#blog" className="lk-btn lk-btn-main">
+            Đọc chuyện của mình <span aria-hidden="true">→</span>
+          </a>
 
           {/* keepsakes under the words (desktop), in a row below everything (mobile) */}
           <div className="lk-keepsakes" aria-hidden="true">

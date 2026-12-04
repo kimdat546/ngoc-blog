@@ -72,11 +72,32 @@ def main():
         a = H.keep_components(a, dilate=3, keep="largest", min_frac=0.0005)
         a = H.erode_alpha(a, 1)
         H.export("foreground", H.unmix_despill(rgb, a), a, (640, 960, 1280, 1920, 2560), quality=76)
-    for key, src, ws in (("girl", "girl-ladakh", (240, 360, 540, 800)), ("pup", "pup-ladakh", (160, 240, 360))):
+    for key, src, ws in (("girl", "girl-ladakh-gaze", (240, 360, 540, 800)), ("pup", "pup-ladakh", (160, 240, 360))):
         if want(key):
             rgb, a = H.cutout(src)
             a = H.keep_components(a, dilate=8, keep="largest")
+            if key == "girl":
+                # rembg leaves the beige poncho half transparent and keeps grey gaps
+                # by the hair: inside its (dilated) silhouette, key on the distance
+                # to the flat grey background instead
+                bg = np.median(rgb[:40].reshape(-1, 3), axis=0)
+                k = np.clip((np.abs(rgb - bg).max(-1) - 8) / 14, 0, 1)
+                region = ndi.binary_dilation(a > 0.08, iterations=6)
+                a = np.where(region, np.maximum(k, np.where(a > 0.97, 1.0, 0.0)), 0.0)
+                a = H.keep_components(cv2.GaussianBlur(a, (0, 0), 0.7), dilate=4, keep="largest")
+                a = H.erode_alpha(a, 1)  # no pale grey rim around the hair
             H.export(key, H.defringe_grey(rgb, a), a, ws, quality=82)
+    if want("bike"):
+        # rembg finds the silhouette; the flat grey between the spokes / under
+        # the frame is cut with a distance-to-background key so wheels read open
+        rgb, a = H.cutout("bike-himalayan")
+        bg = np.median(np.concatenate([rgb[:40].reshape(-1, 3), rgb[:, :40].reshape(-1, 3)]), axis=0)
+        d = np.abs(rgb - bg).max(-1)
+        key = np.clip((d - 7) / 16, 0, 1)
+        key = np.maximum(key, ndi.binary_erosion(key > 0.5, iterations=1).astype(np.float32))
+        a = np.minimum(a, cv2.GaussianBlur(key, (0, 0), 0.7))
+        a = H.keep_components(a, dilate=10, keep="largest")
+        H.export("bike", H.defringe_grey(rgb, a, tuple(bg)), a, (320, 480, 720, 1080), quality=82)
     if want("dragon"):
         rgb, a = H.cutout("dragon-ladakh")
         # drop the cast shadow (dark, low-saturation blob under the body) + smoke puffs
