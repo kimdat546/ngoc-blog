@@ -78,15 +78,15 @@ export default function LadakhScene() {
     };
   }, []);
 
-  preload(`${baseOf('sky-day')}/sky-day-${widths('sky-day')[2]}.avif`, {
-    as: 'image', type: 'image/avif', fetchPriority: 'high', imageSrcSet: srcSet('sky-day', 'avif'), imageSizes: sizes(L.sky),
+  preload(`${baseOf('bg-day')}/bg-day-${widths('bg-day')[2]}.avif`, {
+    as: 'image', type: 'image/avif', fetchPriority: 'high', imageSrcSet: srcSet('bg-day', 'avif'), imageSizes: sizes(L.bg),
   });
 
   return (
     <div ref={stageRef} className="lk-stage" aria-hidden="true">
       {ORDER.map((k) => (
-        <Layer key={k} p={L[k]} priority={k === 'sky'} />
-      )).flatMap((el, i) => (ORDER[i] === 'sky' ? [el, <Layer key="sky-night" p={{ ...L.sky, key: 'sky-night' }} className="lk-night" lazy />] : [el]))}
+        <Layer key={k} p={L[k]} priority={k === 'bg'} />
+      )).flatMap((el, i) => (ORDER[i] === 'bg' ? [el, <Layer key="bg-night" p={{ ...L.bg, key: 'bg-night' }} className="lk-night" lazy />] : [el]))}
     </div>
   );
 }

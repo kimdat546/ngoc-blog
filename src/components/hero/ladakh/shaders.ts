@@ -1,5 +1,6 @@
 /* GLSL for the Ladakh hero. Layers are positioned in frame px of the
-   2752×1600 painting (uStage maps to CSS px, uOff adds parallax); prayer flags
+   2752×1600 painting (the background is drawn twice: as sky/mountains and,
+   masked to the water by bg-mask R, as the Pangong lake) (uStage maps to CSS px, uOff adds parallax); prayer flags
    are instanced cloth quads in CSS px. Shared chunks come from the forest hero. */
 import { NOISE, MAP, GRADE, LAYER_VS } from '../gl/shaders';
 
@@ -9,7 +10,7 @@ export const LAYER_FS = /* glsl */ `#version 300 es
 precision highp float;
 in vec2 vUv; in vec2 vFrame; in vec2 vCss;
 uniform sampler2D uTex;
-uniform int uMode;      // 0 plain, 1 sky, 2 lake, 3 foreground (apricot tree sways), 4 dragon, 5 character
+uniform int uMode;      // 0 plain, 1 sky (background), 2 lake (background, masked), 4 dragon, 5 character
 uniform vec2 uTexel;
 uniform float uTime; uniform float uWind; // 0 calm … ~2 strong
 uniform vec3 uSkyTop, uSkyHor; uniform float uSkyMix; uniform vec2 uSkyBand;
@@ -21,11 +22,10 @@ uniform vec3 uMoonRim;
 uniform vec4 uRipple[6];        // frame x, y, age (s), strength (0 = off)
 uniform vec2 uLake;             // frame y of the far shore, of the near shore
 uniform float uSpark;           // sun sparkle strength on the water
-// lake reflection: the sky (+ night sky) and hills mirrored about the far shore,
-// the shore (foreground) alpha for foam / wet edge
-uniform sampler2D uSkyTex, uHillTex, uFgTex;
-uniform vec4 uSkyRect, uHillRect, uFgRect; // frame px
-uniform vec2 uFgShift;          // foreground parallax relative to the lake (frame px)
+// lake reflection: the background (mountains + sky, + night version) mirrored
+// about the far shore; mask R = lake, G = open sky (same rect as the background)
+uniform sampler2D uSkyTex, uMaskTex;
+uniform vec4 uSkyRect;          // frame px
 uniform float uRefNight;        // night-sky cross-fade for the reflection
 ${NOISE}
 ${GRADE}
@@ -47,12 +47,6 @@ float stars(vec2 css, float cellPx, float thresh, float t){
   return exp(-d*d/(2.*sz*sz)) * (.35 + .9*tw);
 }
 
-// thin drifting cirrus in frame px (sky + its reflection share it)
-float wisps(vec2 f, float t){
-  vec2 q = vec2(f.x * .0011 - t * .006, f.y * .0042);
-  float n = vnoise(q) * .55 + vnoise(q * 2.3 + 7.1) * .3 + vnoise(q * 5.1 - 3.7) * .15;
-  return smoothstep(.56, .82, n);
-}
 vec4 rect(sampler2D s, vec4 r, vec2 f){
   vec2 u = (f - r.xy) / r.zw;
   vec4 c = textureLod(s, u, 0.);
@@ -76,14 +70,6 @@ void main(){
     float fromHead = abs(uv.x - uWave.w);
     float wgt = smoothstep(.06, .7, fromHead);
     dpx.y += sin(fromHead * uWave.y * 6.2832 - uTime * uWave.z) * uWave.x * wgt;
-  } else if (uMode == 3) { // apricot tree crown sways; trunk, chorten, rocks stay put
-    vec2 f = vFrame;
-    float crown = smoothstep(2275., 2330., f.x) * (1. - smoothstep(2690., 2740., f.x))
-                * smoothstep(830., 880., f.y) * (1. - smoothstep(1060., 1170., f.y));
-    crown *= mix(1., smoothstep(10., 70., abs(f.x - 2455.)), smoothstep(980., 1080., f.y)); // keep the trunk
-    float w = (vnoise(vec2(f.x*.006 - uTime*.8, f.y*.005)) - .5) * 1.4 + .35 * uWind;
-    dpx.x += w * 7. * crown;
-    dpx.y += (vnoise(vec2(f.x*.012, uTime*1.1)) - .5) * 2.2 * crown;
   } else if (uMode == 2) { // Pangong: shimmer + touch ripples, bigger toward the viewer
     float near = smoothstep(uLake.x, uLake.y, vFrame.y);
     float k = .25 + near;
@@ -107,6 +93,8 @@ void main(){
   vec2 uv0 = vUv;
   uv -= dpx / uRect.zw;
   vec4 c = tex(uv, uv0);
+  vec4 msk = uMode <= 2 ? texture(uMaskTex, uv0) : vec4(0);
+  if (uMode == 2) c *= msk.r;
   if (uMode == 4 && uOutline > 0.) {
     float an = 0.;
     for (int i = 0; i < 8; i++) {
@@ -129,18 +117,19 @@ void main(){
     float t = clamp((vCss.y - uSkyBand.x) / (uSkyBand.y - uSkyBand.x), 0., 1.);
     vec3 g = mix(uSkyTop, uSkyHor, t*t*(3.-2.*t));
     float l = dot(rgb, vec3(.299,.587,.114));
-    // only the open sky takes the gradient; snow peaks (bright, low in the frame) keep their paint
-    float sky = 1. - smoothstep(.55, .85, l) * smoothstep(.35, .6, vUv.y);
-    rgb = mix(rgb, g * (.45 + .75*l), uSkyMix * sky);
-    if (uNight > .01) add += vec3(.85, .9, 1.) * stars(vCss, 14., .975, uTime) * uNight * (1. - smoothstep(.5, .7, vUv.y));
-    float cl = wisps(vFrame, uTime) * (1. - smoothstep(.5, .66, vUv.y)) * (1. - smoothstep(.6, .9, l));
-    rgb = mix(rgb, vec3(.97, .97, .98), cl * .32 * (1. - .7 * uNight));
+    // only the open sky (mask G) takes the gradient; mountains keep their paint
+    rgb = mix(rgb, g * (.45 + .75*l), uSkyMix * msk.g);
+    if (uNight > .01) add += vec3(.85, .9, 1.) * stars(vCss, 14., .975, uTime) * uNight * msk.g * .6;
   }
   if (uMode == 2) {
     // Pangong as a near-mirror: the sky + hills reflected about the far shore,
     // distorted by fine slow ripples that shrink with distance; turquoise
     // shallows to deep blue, Fresnel-ish mix, glints only along the sun/moon path,
     // wavelets lapping on the pebble shore.
+    if (uNightMix > 0.) {
+      vec4 nb = textureGrad(uNightTex, uv, dFdx(uv0), dFdy(uv0));
+      rgb = mix(rgb, nb.rgb, uNightMix);
+    }
     vec2 f = vFrame;
     float hz = uLake.x;
     float yy = max(f.y - hz, 1.5);
@@ -165,7 +154,6 @@ void main(){
     // reflection lookup: mirrored row + small offsets, larger toward the viewer
     float amp = mix(.5, 8., near * near);
     vec2 rf = vec2(f.x + n.x * amp * .6, 2. * hz - f.y - n.y * amp - 4.);
-    vec4 hc = rect(uHillTex, uHillRect, rf);
     vec4 sc = rect(uSkyTex, uSkyRect, rf);
     vec3 sky = sc.rgb / max(sc.a, .001);
     vec2 su = (rf - uSkyRect.xy) / uSkyRect.zw;
@@ -174,21 +162,20 @@ void main(){
       float tt = clamp((rcss - uSkyBand.x) / (uSkyBand.y - uSkyBand.x), 0., 1.);
       vec3 gcol = mix(uSkyTop, uSkyHor, tt*tt*(3.-2.*tt));
       float l = dot(sky, vec3(.299,.587,.114));
-      float open = 1. - smoothstep(.55, .85, l) * smoothstep(.35, .6, su.y);
+      float open = rect(uMaskTex, uSkyRect, rf).g;
       sky = mix(sky, gcol * (.45 + .75*l), uSkyMix * open);
-      float cl = wisps(rf, t) * (1. - smoothstep(.5, .66, su.y)) * (1. - smoothstep(.6, .9, l));
-      sky = mix(sky, vec3(.97, .97, .98), cl * .32 * (1. - .7 * uNight));
     }
     if (uRefNight > 0.) {
       vec4 nc = rect(uNightTex, uSkyRect, rf);
       sky = mix(sky, nc.rgb / max(nc.a, .001), uRefNight);
     }
-    vec3 refl = mix(sky, hc.rgb / max(hc.a, .001), hc.a);
+    vec3 refl = sky;
     // water body: painted lake pulled toward turquoise shallows / deep blue
     vec3 deep = vec3(.06, .24, .5), shallow = vec3(.17, .6, .64);
-    vec3 body = mix(rgb, mix(deep, shallow, pow(near, 1.1)), .55);
-    float fres = mix(.8, .16, pow(near, .6));
-    vec3 water = mix(body, refl * vec3(.8, .88, .97), fres);
+    // keep the painted sapphire: only a light pull to deep / shallow, a faint mirror
+    vec3 body = mix(rgb, mix(deep, shallow, pow(near, 1.1)), .15);
+    float fres = mix(.3, .06, pow(near, .6));
+    vec3 water = mix(body, mix(refl, body, .35) * vec3(.78, .88, 1.), fres);
     // the shimmer: tilted facets catch a bit more sky / a bit more depth
     water *= 1. + (n.y * .05 + n.x * .02) * mix(.4, 1., near);
     // glints only along the sun (day) / moon (night) path
@@ -204,14 +191,13 @@ void main(){
     // night: reflected stars, wobbling with the ripples
     if (uNight > .01) {
       vec2 scss = vec2(vCss.x + n.x * amp * .6 * uStage.z, rcss);
-      add += vec3(.8, .88, 1.) * stars(scss, 14., .975, t) * uNight * (1. - smoothstep(.5, .7, su.y)) * (1. - near * .5) * .75;
+      add += vec3(.8, .88, 1.) * stars(scss, 14., .975, t) * uNight * rect(uMaskTex, uSkyRect, rf).g * (1. - near * .5) * .5;
     }
-    // shore: distance (frame px) down to the pebble beach, from the foreground alpha
-    vec2 fs = f - uFgShift;
+    // shore: distance (frame px) down to the beach, from the lake mask
     float dsh = 60.;
     for (int i = 6; i >= 1; i--) {
       float k = float(i) * float(i) * 1.6;
-      if (rect(uFgTex, uFgRect, fs + vec2(0., k)).a > .5) dsh = k;
+      if (rect(uMaskTex, uSkyRect, f + vec2(0., k)).r < .5) dsh = k;
     }
     float lap = 7. + 6. * sin(t * .75 + f.x * .0035 + vnoise(vec2(f.x * .01, t * .2)) * 2.);
     float shore = 1. - smoothstep(0., 46., dsh);
@@ -307,3 +293,39 @@ out vec4 o;
 void main(){ o = vec4(uCol.rgb * uCol.a, uCol.a); }`;
 
 export { MAP };
+
+
+/* Hand-drawn wind: a thin pen line along a CPU-built strip (CSS px). uSpan =
+   (head, tail) in arc length: drawn on from the start, erased from the start. */
+export const STROKE_VS = /* glsl */ `#version 300 es
+in vec2 aPos; in vec2 aS; // arc length 0…1, signed half-width (px)
+uniform vec2 uRes;
+out vec2 vS;
+void main(){ vS = aS; vec2 c = aPos / uRes * 2. - 1.; gl_Position = vec4(c.x, -c.y, 0., 1.); }`;
+export const STROKE_FS = /* glsl */ `#version 300 es
+precision highp float;
+in vec2 vS;
+uniform vec2 uSpan; uniform vec4 uCol; uniform float uW;
+out vec4 o;
+void main(){
+  float s = vS.x;
+  float on = smoothstep(uSpan.y, uSpan.y + .06, s) * (1. - smoothstep(uSpan.x - .015, uSpan.x, s));
+  float taper = smoothstep(0., .12, s) * (1. - smoothstep(.8, 1., s)) * .7 + .3; // thin ends
+  // vS.y runs ±half-width across the strip: fade out over the last px (AA)
+  float edge = uW * .5 * taper;
+  float a = on * clamp(edge - abs(vS.y) + .5, 0., 1.) * uCol.a;
+  if (a < .003) discard;
+  o = vec4(uCol.rgb * a, a);
+}`;
+
+/* Snow / dust specks: soft round points. */
+export const SPECK_VS = /* glsl */ `#version 300 es
+in vec4 aP; // x, y (css), size (css px), alpha
+uniform vec2 uRes; uniform float uPr;
+out float vA;
+void main(){ vec2 c = aP.xy / uRes * 2. - 1.; gl_Position = vec4(c.x, -c.y, 0., 1.); gl_PointSize = aP.z * uPr + 1.; vA = aP.w; }`;
+export const SPECK_FS = /* glsl */ `#version 300 es
+precision highp float;
+in float vA; uniform vec3 uCol;
+out vec4 o;
+void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = (1. - smoothstep(.4, 1., d)) * vA; if (a < .003) discard; o = vec4(uCol * a, a); }`;

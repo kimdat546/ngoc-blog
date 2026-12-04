@@ -2,12 +2,13 @@
 """Build the Ladakh homepage hero assets (sibling of hero-assets.py, same helpers).
 
 Sources (2752x1536 Gemini PNGs, not committed): .local/assets-src/ladakh/
-  sky-day-peaks, sky-night-peaks          opaque, same composition
-  hills-magenta, lake-magenta, foreground-magenta   #FF00FF chroma key
-  girl-ladakh, pup-ladakh, dragon-ladakh  grey background -> rembg isnet-anime
+  bg-pangong-day, bg-pangong-night        same composition, bottom ~22% #FF00FF
+                                          -> bg-day/bg-night + bg-mask.png (R lake, G sky)
+  ledge-cairns-magenta                    gravel ledge + cairns, #FF00FF above
+  girl-ladakh-gaze, pup-ladakh, dragon-ladakh, bike-himalayan-silver, helmet-white
+                                          grey background -> rembg isnet-anime
   souvenirs                               leaf, stamp, 4 polaroids on grey
 Output: public/images/hero-ladakh/*.webp|avif + src/components/hero/ladakh/assets.json
-The cat and the spirit reuse the forest hero files in public/images/hero/.
 
 Run with the venv from hero-assets.py:
   .local/venv/bin/python scripts/hero-ladakh-assets.py [--src DIR] [--preview] [--only key]
@@ -18,6 +19,7 @@ import sys
 from pathlib import Path
 
 import cv2
+from PIL import Image
 import numpy as np
 from scipy import ndimage as ndi
 
@@ -55,23 +57,81 @@ def keyed(name, lo=70.0, hi=190.0):
     return H.unmix_despill(rgb, a), a
 
 
+def magenta_rows(rgb):
+    """First row (from the top) where the frame turns into the magenta key."""
+    mag = (rgb[..., 0] > 200) & (rgb[..., 1] < 70) & (rgb[..., 2] > 200)
+    rows = np.where(mag.mean(1) > 0.9)[0]
+    return int(rows.min()) if len(rows) else H.H
+
+
+def build_bg():
+    """Pangong day/night (same composition, bottom ~22% magenta, later covered by
+    the ledge): opaque layers cropped above the key + a mask texture
+    (R = lake, G = open sky) for the lake shader and the sky grading."""
+    day = H.inpaint_wm(H.load("bg-pangong-day"))
+    night = H.inpaint_wm(H.load("bg-pangong-night"))
+    y0 = min(magenta_rows(day), magenta_rows(night)) - 2
+    # repeat the last clean rows of lake 90 px down so the ledge can sit lower
+    y1 = y0 + 90
+    for im in (day, night):
+        im[y0 - 8:y1] = im[y0 - 18:y0 - 10].mean(0, keepdims=True)
+        im[y0 - 8:y1] = cv2.GaussianBlur(im[y0 - 8:y1].astype(np.float32), (0, 0), sigmaX=10, sigmaY=4)
+    box = (0, 0, H.W, y1)
+    if want("bg-day"):
+        H.export("bg-day", day, None, SKY_W, box=box, quality=76, avif_quality=44)
+    if want("bg-night"):
+        H.export("bg-night", night, None, SKY_W, box=box, quality=72, avif_quality=40)
+    if want("bg-mask"):
+        hsv = cv2.cvtColor(day.clip(0, 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
+        blue = (hsv[..., 0] > 95) & (hsv[..., 0] < 125) & (hsv[..., 1] > 90)
+        blue[y0:] = False
+        lab, _ = ndi.label(ndi.binary_opening(blue, iterations=2))
+        # sky = blue component touching the top, lake = biggest one touching the key line
+        top = set(np.unique(lab[2])) - {0}
+        low = lab[y0 - 4]
+        cand = [l for l in np.unique(low) if l and l not in top]
+        lake = np.isin(lab, [max(cand, key=lambda l: (lab == l).sum())]) if cand else np.zeros_like(blue)
+        lake = ndi.binary_fill_holes(ndi.binary_closing(lake, iterations=4))
+        lake[y0:y1] = lake[y0 - 1]
+        sky = np.isin(lab, list(top))
+        sky = ndi.binary_fill_holes(ndi.binary_closing(sky, iterations=3))
+        lk = cv2.GaussianBlur(lake.astype(np.float32), (0, 0), 1.5)
+        sk = cv2.GaussianBlur(sky.astype(np.float32), (0, 0), 3)
+        m = np.dstack([lk, sk, np.zeros_like(lk)])[:y1]
+        ys = np.where(lake.any(1))[0]
+        print("lake rows", ys.min(), ys.max(), "bg h", y1)
+        img = Image.fromarray((m * 255).astype(np.uint8), "RGB").resize((1376, round(y1 / 2)), Image.LANCZOS)
+        img.save(H.OUT / "bg-mask.png", optimize=True)
+        H.manifest["layers"]["bg-mask"] = {"box": [0, 0, H.W, y1], "widths": [1376], "lake": [int(ys.min()), int(ys.max())]}
+
+
+def grey_cutout(src, pad_key=7):
+    """rembg silhouette, then a distance-to-grey key so gaps read open."""
+    rgb, a = H.cutout(src)
+    bg = np.median(np.concatenate([rgb[:40].reshape(-1, 3), rgb[:, :40].reshape(-1, 3)]), axis=0)
+    d = np.abs(rgb - bg).max(-1)
+    key = np.clip((d - pad_key) / 16, 0, 1)
+    key = np.maximum(key, ndi.binary_erosion(key > 0.5, iterations=1).astype(np.float32))
+    a = np.minimum(a, cv2.GaussianBlur(key, (0, 0), 0.7))
+    a = no_wm(a)
+    a = H.keep_components(a, dilate=10, keep="largest")
+    return H.defringe_grey(rgb, a, tuple(bg)), a
+
+
 def main():
-    if want("sky-day"):
-        H.export("sky-day", H.inpaint_wm(H.load("sky-day-peaks")), None, SKY_W, quality=74, avif_quality=42)
-    if want("sky-night"):
-        H.export("sky-night", H.inpaint_wm(H.load("sky-night-peaks")), None, SKY_W, quality=72, avif_quality=40)
-    if want("hills"):
-        rgb, a = keyed("hills-magenta")
-        H.export("hills", rgb, a, (640, 960, 1280, 1920, 2560), quality=74)
-    if want("lake"):
-        rgb, a = keyed("lake-magenta")
-        H.export("lake", rgb, a, (640, 960, 1280, 1920, 2560), quality=76)
-    if want("foreground"):
-        rgb = H.inpaint_wm(H.load("foreground-magenta"))
+    build_bg()
+    if want("ledge"):
+        rgb = H.inpaint_wm(H.load("ledge-cairns-magenta"))
         a = H.magenta_key(rgb)
         a = H.keep_components(a, dilate=3, keep="largest", min_frac=0.0005)
         a = H.erode_alpha(a, 1)
-        H.export("foreground", H.unmix_despill(rgb, a), a, (640, 960, 1280, 1920, 2560), quality=76)
+        H.export("ledge", H.unmix_despill(rgb, a), a, (640, 960, 1280, 1920, 2560), quality=78)
+    if want("bike"):
+        rgb, a = grey_cutout("bike-himalayan-silver")
+        H.export("bike", rgb, a, (320, 480, 720, 1080), quality=82)
+    if want("helmet"):
+        rgb, a = grey_cutout("helmet-white", pad_key=5)
+        H.export("helmet", rgb, a, (120, 180, 270, 400), quality=82)
     for key, src, ws in (("girl", "girl-ladakh-gaze", (240, 360, 540, 800)), ("pup", "pup-ladakh", (160, 240, 360))):
         if want(key):
             rgb, a = H.cutout(src)
@@ -87,17 +147,6 @@ def main():
                 a = H.keep_components(cv2.GaussianBlur(a, (0, 0), 0.7), dilate=4, keep="largest")
                 a = H.erode_alpha(a, 1)  # no pale grey rim around the hair
             H.export(key, H.defringe_grey(rgb, a), a, ws, quality=82)
-    if want("bike"):
-        # rembg finds the silhouette; the flat grey between the spokes / under
-        # the frame is cut with a distance-to-background key so wheels read open
-        rgb, a = H.cutout("bike-himalayan")
-        bg = np.median(np.concatenate([rgb[:40].reshape(-1, 3), rgb[:, :40].reshape(-1, 3)]), axis=0)
-        d = np.abs(rgb - bg).max(-1)
-        key = np.clip((d - 7) / 16, 0, 1)
-        key = np.maximum(key, ndi.binary_erosion(key > 0.5, iterations=1).astype(np.float32))
-        a = np.minimum(a, cv2.GaussianBlur(key, (0, 0), 0.7))
-        a = H.keep_components(a, dilate=10, keep="largest")
-        H.export("bike", H.defringe_grey(rgb, a, tuple(bg)), a, (320, 480, 720, 1080), quality=82)
     if want("dragon"):
         rgb, a = H.cutout("dragon-ladakh")
         # drop the cast shadow (dark, low-saturation blob under the body) + smoke puffs
