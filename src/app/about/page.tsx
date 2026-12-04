@@ -11,7 +11,7 @@ import { SHOW_ABOUT_PAGE } from "@/lib/siteConfig";
 // About — version B: a full page. Toggle with NEXT_PUBLIC_ABOUT_MODE (see src/lib/siteConfig.ts).
 export const metadata: Metadata = {
   title: "Về mình",
-  description: "Đôi dòng về Ngọc và khu rừng nhỏ My Forest Blog: chậm rãi, dịu dàng, yêu trăng sao, tử đằng, gió và matcha.",
+  description: "Đôi dòng về Ngọc và cuốn nhật ký đường xa My Forest Blog: chậm rãi, dịu dàng, yêu trăng sao, tử đằng, gió và matcha.",
   alternates: { canonical: "/about" },
 };
 
@@ -50,7 +50,7 @@ export default function AboutPage() {
                 “từ từ rồi sẽ được mà”. Có lúc mình cũng muốn mạnh mẽ, dữ dằn lên một chút, mà thử hoài không được, vì đó đâu phải là mình =))
               </p>
               <p className="mt-4">
-                My Forest Blog là khu rừng nhỏ mình tự trồng. Ở đây mình kể chuyện những chuyến đi xa, những buổi chiều bình thường,
+                My Forest Blog là cuốn nhật ký đường xa mình tự viết. Ở đây mình kể chuyện những chuyến đi xa, những buổi chiều bình thường,
                 những điều mình học được trên hành trình chữa lành và thương lấy chính mình. Không cần hoàn hảo, chỉ cần thật.
               </p>
               <p className="mt-4">
@@ -58,7 +58,7 @@ export default function AboutPage() {
                 dành ra một ngày để tự hẹn hò với chính mình: đi xe buýt, ngồi quán quen, nhấm nháp ly trà và nhìn mây.
               </p>
               <p className="mt-4">
-                Nếu bạn đang mệt, cứ ngồi lại đây một chút nha. Khu rừng này không vội, gió vẫn thổi, trăng vẫn lên, và mọi thứ rồi sẽ ổn.
+                Nếu bạn đang mệt, cứ ngồi lại đây một chút nha. Cuốn nhật ký này không vội, gió vẫn thổi, trăng vẫn lên, và mọi thứ rồi sẽ ổn.
               </p>
               <Signature className="mt-8" />
             </div>

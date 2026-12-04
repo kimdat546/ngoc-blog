@@ -91,7 +91,7 @@ export default function HeroLadakh() {
         <div className="relative z-20 order-2 lg:order-1 lg:pt-8">
           <p className="mb-3 font-hand text-[2.3rem] leading-tight text-page-accent sm:text-5xl xl:text-[3.2rem]">Chào bạn, mình là <span className="whitespace-nowrap">Ngọc ^^</span></p>
           <h1 className="text-page mb-7 max-w-sm text-xl font-bold leading-snug sm:text-2xl xl:text-[1.7rem]">
-            Khu rừng nhỏ của những điều dịu dàng
+            Nhật ký đường xa của những điều dịu dàng
           </h1>
           <a href="#blog" className="lk-btn lk-btn-main">
             Đọc chuyện của mình <span aria-hidden="true">→</span>

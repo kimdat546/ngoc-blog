@@ -193,7 +193,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   const files: Record<string, string> = {
     bg: src('bg-day', L.bg.w), 'bg-night': src('bg-night', L.bg.w), mask: MASK_SRC, ledge: src('ledge', L.ledge.w),
     'cairn-l': src('cairn-l', L.cairnL.w), 'cairn-r': src('cairn-r', L.cairnR.w), 'cat-open': src('cat-open', L.cat.w), 'cat-closed': src('cat-closed', L.cat.w),
-    bike: src('bike', L.bike.w), helmet: src('helmet', L.helmet.w), girl: src('girl', L.girl.w), pup: src('pup', L.pup.w),
+    bike: src('bike', L.bike.w), helmet: src('helmet', L.helmet.w), girl: src('girl', L.girl.w), pup: src('pup', L.pup.w), dragon: src('dragon', L.dragon.w),
     shadow: contactShadow(),
   };
   let disposed = false;
@@ -348,11 +348,17 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   };
 
   let shown = false;
-  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, ripples: 0, strokes: 0, blink: 0 };
+  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, dragon: false, ripples: 0, strokes: 0, blink: 0 };
   (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
 
   // camera pan: one offset per plane, near moves most (same direction for all)
   const PAR = { near: 1, lake: 0.42, mount: 0.22, sky: 0.08 };
+
+  // ---------- dragon: rare, small (distant) fly-bys through the open sky above the snow range
+  const forceDragon = new URLSearchParams(window.location.search).get('dragon');
+  let nextDragon = forceDragon ? 1.5 : rand(12, 25);
+  let dragon: { t0: number; dur: number; x0: number; x1: number; y0: number; y1: number; dir: number; ph: number } | null = null;
+  const SKY_FLOOR = 520; // frame y: below this the peaks start (bg-mask G); the shader also masks to G
   const off = (d: number): [number, number] => [-mouse.x * d * 16, -mouse.y * d * 4];
 
   // ---------- rope geometry + flag instances
@@ -474,6 +480,17 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
 
     stats.hour = Math.round((((hour % 24) + 24) % 24) * 100) / 100;
     stats.night = Math.round(g.night * 100) / 100;
+    if (!dragon && clock >= nextDragon) {
+      const dir = forceDragon === 'l' ? -1 : forceDragon === 'r' ? 1 : Math.random() < 0.5 ? -1 : 1;
+      const top = Math.max((ph.t - st.t) / st.s, 0) + 90;
+      const y0 = rand(Math.min(top, SKY_FLOOR - 60), SKY_FLOOR - 40);
+      const half = L.dragon.w / 2 + 60;
+      const a = visR() + half, b = visL() - half;
+      const [x0, x1] = dir < 0 ? [a, b] : [b, a];
+      dragon = { t0: clock, dur: clamp(Math.abs(x1 - x0) / 120, 14, 24), x0, x1, y0, y1: clamp(y0 + rand(-50, 30), top - 40, SKY_FLOOR - 40), dir, ph: rand(0, 10) };
+      nextDragon = clock + (forceDragon ? rand(6, 10) : 0) + rand(45, 90);
+    }
+    stats.dragon = !!dragon;
     stats.free = free.length; stats.ripples = ripples.length; stats.strokes = strokes.length;
     draw(g, dt);
 
@@ -517,6 +534,19 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     const draws: Draw[] = [
       { tex: 'bg', rect: bgR, depth: PAR.mount, mode: MODE.sky, far: 1, glowK: 1 },
     ];
+    if (dragon) {
+      const u = (clock - dragon.t0) / dragon.dur;
+      if (u >= 1) dragon = null;
+      else {
+        const x = lerp(dragon.x0, dragon.x1, u);
+        const y = lerp(dragon.y0, dragon.y1, u) + Math.sin(clock * 0.5 + dragon.ph) * 10 + wobble(clock * 0.3, 3) * 6;
+        const vy = (dragon.y1 - dragon.y0) / (dragon.x1 - dragon.x0) + Math.cos(clock * 0.5 + dragon.ph) * 0.003;
+        const r = rectOf(L.dragon);
+        const fade = clamp(u / 0.08, 0, 1) * clamp((1 - u) / 0.08, 0, 1);
+        draws.push({ tex: 'dragon', rect: [x - r[2] / 2, y - r[3] / 2, r[2], r[3]], depth: PAR.sky, mode: MODE.dragon, far: lerp(0.75, 0.3, g.night), glowK: 0.8,
+          pivot: [0.5, 0.5], xf: [0, 0, clamp(Math.atan(vy) * 0.6, -0.1, 0.1), 1], flip: dragon.dir < 0, margin: 20, alpha: 0.85 * fade, outline: 0.35 });
+      }
+    }
     draws.push(
       // the lake: the same background, masked to the water (bg-mask R) and run through the Pangong shader
       { tex: 'bg', rect: bgR, depth: PAR.lake, mode: MODE.lake, far: 0.6, glowK: 0.8 },
@@ -701,7 +731,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   loop = frameLoop({
     observe: hero,
     step,
-    idle: () => free.length === 0 && ripples.length === 0 && introT >= INTRO,
+    idle: () => !dragon && free.length === 0 && ripples.length === 0 && introT >= INTRO,
     onQuality: (q) => { quality = q; resizeCanvas(); },
     stats: stats as unknown as LoopStats,
   });

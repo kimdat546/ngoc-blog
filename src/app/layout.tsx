@@ -8,7 +8,7 @@ import { getMenuCategories } from "@/lib/categoryData";
 // preview, same as the hero) + remembered reading mode. Client-side, so pages stay static.
 const TONE_SCRIPT = `(function(){try{var d=document.documentElement,q=new URLSearchParams(location.search).get("t"),h;if(q&&/^\\d{1,2}(:\\d{2})?$/.test(q)){h=+q.split(":")[0]}else{h=+new Intl.DateTimeFormat("en-GB",{hour:"numeric",hourCycle:"h23",timeZone:"Asia/Ho_Chi_Minh"}).format(new Date())}d.dataset.tod=(h>=18||h<6)?"night":"day";if(localStorage.getItem("quiet")==="1")d.dataset.quiet="1"}catch(e){}})()`;
 
-const TITLE = "My Forest Blog — sổ tay trong rừng của Ngọc";
+const TITLE = "My Forest Blog — nhật ký trên đường của Ngọc";
 const DESCRIPTION =
   "Góc nhỏ của Ngọc: những câu chuyện chậm rãi về gió, trăng, hoa tử đằng, những chuyến đi và hành trình thương lấy chính mình.";
 

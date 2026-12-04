@@ -32,6 +32,8 @@ export const L = {
   helmet: layout.helmet as Placement,
   girl: layout.girl as Placement,
   pup: layout.pup as Placement,
+  /** distant dragon fly-bys in the sky above the snow range (GL only, w = size) */
+  dragon: layout.dragon as Placement,
 };
 /** Frame y of the far and near lake shore (the lake mask lives in bg-mask.png: R lake, G sky). */
 export const LAKE_SHORES = layout.lakeShores as [number, number];

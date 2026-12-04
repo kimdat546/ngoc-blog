@@ -16,7 +16,7 @@ export default function Footer() {
           <div className="grid gap-8 pl-6 sm:grid-cols-[1.4fr_1fr]">
             <div>
               <p className="text-lg leading-relaxed text-ink">
-                Cảm ơn bạn đã ghé khu rừng nhỏ này. Cứ đi chậm thôi nha, từ từ rồi sẽ tới mà ^^
+                Cảm ơn bạn đã ghé cuốn nhật ký đường xa này. Cứ đi chậm thôi nha, từ từ rồi sẽ tới mà ^^
               </p>
               <Signature className="mt-5" />
             </div>

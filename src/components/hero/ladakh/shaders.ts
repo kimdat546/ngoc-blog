@@ -96,6 +96,7 @@ void main(){
   uv -= dpx / uRect.zw;
   vec4 c = tex(uv, uv0);
   vec4 msk = uMode <= 2 ? texture(uMaskTex, uv0) : vec4(0);
+  if (uMode == 4) c *= smoothstep(.35, .85, texture(uMaskTex, clamp((vFrame - uSkyRect.xy) / uSkyRect.zw, 0., 1.)).g); // only over open sky
   if (uMode == 2) c *= msk.r;
   if (uOutline != 0.) {  // > 0: dark ink outline, < 0: pale rim (black cat on the dark bike)
     float an = 0.;

@@ -45,10 +45,10 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
     >
       <nav className="container mx-auto flex items-center justify-between gap-4 px-5 py-3 sm:px-6" aria-label="Điều hướng chính">
         <Link href="/" className="flex shrink-0 items-center gap-2">
-          <Image src="/logo.svg" alt="" width={36} height={36} className={`size-9 ${overHero ? 'drop-shadow-md' : ''}`} />
+          <Image src="/logo-ladakh.svg" alt="" width={36} height={36} className={`size-9 ${overHero ? 'drop-shadow-md' : ''}`} />
           <span className={`text-lg font-semibold ${text}`}>
             My Forest Blog
-            <span className="block font-hand text-sm font-normal leading-none opacity-90">sổ tay trong rừng của Ngọc</span>
+            <span className="block font-hand text-sm font-normal leading-none opacity-90">nhật ký trên đường của Ngọc</span>
           </span>
         </Link>
 

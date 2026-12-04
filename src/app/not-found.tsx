@@ -11,7 +11,7 @@ export default function NotFound() {
         <div className="sheet sheet-ruled relative mx-auto max-w-xl px-8 pb-10 pt-12 text-center sm:px-12" style={{ ["--tilt" as string]: "-0.8deg" }}>
           <span className="washi washi-top" aria-hidden="true" />
           <p className="font-hand text-6xl text-wisteria">404</p>
-          <h1 className="mt-2 text-3xl font-semibold text-ink">Trang này đi lạc trong rừng rồi :(</h1>
+          <h1 className="mt-2 text-3xl font-semibold text-ink">Trang này lạc mất trên đường rồi :(</h1>
           <p className="mt-4 text-lg leading-relaxed text-ink">
             Có thể bài viết đã đổi chỗ, hoặc gió thổi bay mất trang giấy. Không sao đâu, mình cùng quay lại lối mòn nha ^^
           </p>

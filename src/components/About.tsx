@@ -26,7 +26,7 @@ export default function About() {
               <h2 id="about-title" className="text-3xl font-semibold text-ink">Chào bạn, mình là Ngọc</h2>
               <p className="mt-4 text-[1.05rem] leading-8 text-ink">
                 Một cô gái chậm rãi, hơi ngố và hay cười. Mình thích ngắm trăng sao, mê hoa tử đằng, nhớ những lá cờ Lungta bay trong gió,
-                và hay tự thưởng cho mình một ly matcha latte. Khu rừng nhỏ này là nơi mình ngồi tâm tình với chính mình, và với bạn nữa.
+                và hay tự thưởng cho mình một ly matcha latte. Cuốn nhật ký nhỏ này là nơi mình ngồi tâm tình với chính mình, và với bạn nữa.
               </p>
               <p className="mt-3 text-[1.05rem] leading-8 text-ink">Câu mình hay nói nhất: “từ từ rồi sẽ được mà” ^^</p>
               <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
