@@ -2,7 +2,30 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { LAYOUT, ORDER, Mode, boxStyle, spriteUrl, widths, Key, Placement } from './layout';
-import { currentSky } from './daycycle';
+import { currentSky, skyAt } from './daycycle';
+
+/** Ngọc looks up at the sky when the night is this deep (same rule as the GL engine). */
+export const GAZE_NIGHT = 0.6;
+/** Hours (VN) with the gaze frame, as [from, to) ranges at minute resolution, for the pre-paint script. */
+const GAZE_RANGES: [number, number][] = (() => {
+  const out: [number, number][] = [];
+  let start = -1;
+  for (let m = 0; m <= 1440; m++) {
+    const on = m < 1440 && skyAt(m / 60).night > GAZE_NIGHT;
+    if (on && start < 0) start = m;
+    if (!on && start >= 0) { out.push([start / 60, m / 60]); start = -1; }
+  }
+  return out;
+})();
+/**
+ * Runs while the HTML is parsed (before first paint, before hydration): picks the girl frame for
+ * the current VN hour (honours ?t=) so the static stage never switches heads right after load.
+ * It only adds a <style> to <head> (React tolerates extra head nodes); LaplandScene removes it
+ * once it owns #hero[data-gaze].
+ */
+const GAZE_PRE = `(function(){try{var R=${JSON.stringify(GAZE_RANGES)},t=new URLSearchParams(location.search).get('t'),h,m=t&&t.match(/(\d{1,2}):(\d{2})$/);
+if(m)h=+m[1]+m[2]/60;else{var p={};new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date()).forEach(function(x){p[x.type]=x.value});h=+p.hour+p.minute/60}
+for(var i=0;i<R.length;i++)if(h>=R[i][0]&&h<R[i][1]){var s=document.createElement('style');s.id='lp-gaze-pre';s.textContent='.lp-girl-normal{visibility:hidden}.lp-girl-gaze{display:block}';document.head.appendChild(s);break}}catch(e){}})()`;
 
 const srcSet = (k: Key) => widths(k).map((w) => `${spriteUrl(k, w)} ${w}w`).join(', ');
 
@@ -63,7 +86,15 @@ function Stage({ mode, night, lit }: { mode: Mode; night: boolean; lit: boolean 
             lit ? <Layer key="cabin" mode={mode} p={p} className="lp-only-lit" /> : null,
           ];
         }
-        return <Layer key={id} mode={mode} p={p} priority={id === 'lake' || id === 'girl'} className="lp-shade" />;
+        if (id === 'girl') {
+          // both frames: the night 'gaze' one is display:none by day (so lazy = never fetched) and
+          // replaces the normal frame outright at night (never both: the heads sit differently)
+          return [
+            <Layer key="girl" mode={mode} p={p} priority className="lp-shade lp-girl-normal" />,
+            <Layer key="girl-gaze" mode={mode} p={{ ...p, key: 'girl-gaze' }} className="lp-shade lp-girl-gaze" />,
+          ];
+        }
+        return <Layer key={id} mode={mode} p={p} priority={id === 'lake'} className="lp-shade" />;
       })}
     </div>
   );
@@ -91,6 +122,8 @@ export default function LaplandScene() {
       hero.style.setProperty('--lp-lights', String(s.lights));
       hero.style.setProperty('--lp-blue', String(s.blue));
       hero.dataset.aurora = s.aurora > 0.3 ? 'on' : 'off';
+      hero.dataset.gaze = s.night > GAZE_NIGHT ? '1' : '0';
+      document.getElementById('lp-gaze-pre')?.remove();
       setNeed({ night: s.night > 0.02, lit: s.lights > 0.3 });
     };
     apply();
@@ -139,6 +172,7 @@ export default function LaplandScene() {
 
   return (
     <div ref={ref} className="lp-scene" aria-hidden="true">
+      <script dangerouslySetInnerHTML={{ __html: GAZE_PRE }} />
       <Stage mode="land" night={need.night} lit={need.lit} />
       <Stage mode="port" night={need.night} lit={need.lit} />
       {fallbackFx && (

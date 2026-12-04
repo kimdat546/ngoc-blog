@@ -132,6 +132,9 @@ html[data-theme='lapland'] .btn-forest {
 .lp-hero { --lp-night: 0; --lp-lights: 0.12; --lp-blue: 0; }
 .lp-shade { filter: brightness(calc(1 - var(--lp-night) * 0.58 - var(--lp-blue) * 0.15)) saturate(calc(1 - var(--lp-night) * 0.3)) hue-rotate(calc(var(--lp-night) * 12deg)); }
 .lp-only-night { opacity: var(--lp-night); }
+.lp-girl-gaze { display: none; }
+#hero[data-gaze='1'] .lp-girl-gaze { display: block; }
+#hero[data-gaze='1'] .lp-girl-normal { visibility: hidden; }
 .lp-only-lit { opacity: var(--lp-lights); filter: brightness(calc(1 - var(--lp-night) * 0.35)); }
 
 .lp-hero-copy {

@@ -162,8 +162,10 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   const fh = () => LAYOUT[mode].frame[1];
   const fw = () => LAYOUT[mode].frame[0];
 
-  // girl gaze: always at night, otherwise a few seconds every ~25 s
-  let gaze = 0, gazeT = 0, nextGaze = 8 + Math.random() * 10;
+  // girl gaze: always at night, otherwise a few seconds every ~25 s. The two frames hold the head
+  // in different places, so they swap outright (never blended: a cross-fade shows two heads);
+  // starts in the frame the static DOM stage already shows (LaplandScene, same night > 0.6 rule)
+  let gaze = skyState.night > 0.6 ? 1 : 0, gazeT = 0, nextGaze = 8 + Math.random() * 10;
   // cat blink
   let blinkUntil = 0, nextBlink = 2 + Math.random() * 3;
   // poodle hop
@@ -512,7 +514,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       if (nextGaze <= 0) { gazeT = 4.5; nextGaze = 22 + Math.random() * 12; }
     }
     const gazeTarget = night || gazeT > 0 ? 1 : 0;
-    gaze += (gazeTarget - gaze) * Math.min(1, dt * 4);
+    gaze = gazeTarget;
     nextBlink -= dt;
     if (nextBlink <= 0) { blinkUntil = time + 0.16; nextBlink = 2.5 + Math.random() * 4.5; }
     if (hopT >= 0) { hopT += dt; if (hopT > 0.6) hopT = -1; }
@@ -606,8 +608,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       const [x, y, w, h] = rectOf(p);
       const br = Math.sin(time * 1.6) * 0.004;
       const r = cssRect('girl', x, y - h * br, w, h * (1 + br));
-      if (gaze < 0.99) drawSprite({ tex: tex.girl, rect: r, depth: 0.6, warm: 0.6 });
-      if (gaze > 0.01) drawSprite({ tex: tex['girl-gaze'], rect: r, alpha: gaze, depth: 0.6, warm: 0.6 });
+      drawSprite({ tex: gaze ? tex['girl-gaze'] : tex.girl, rect: r, depth: 0.6, warm: 0.6 });
       // mug steam: 3 curling wisps from the centre of the rim (the mug sits lower in the gaze frame),
       // rising ~1.5× the mug height; a soft glow pass at night so it reads against the dark
       const rim = (du: number): [number, number] => {
@@ -638,11 +639,19 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     drawLayer('snowbank', { depth: 0.85 });
     drawSnow(0.67, 1.01);
 
+    // handoff: the canvas sits above the DOM stage and fades in over it once a full frame (same girl
+    // frame, sky, cabin) is on screen; the DOM stage stays opaque underneath and is hidden only after
+    // the fade, so nothing is ever drawn twice at half opacity
     if (firstFrame) {
       firstFrame = false;
-      canvas.style.opacity = '1';
-      domStage.style.opacity = '0';
-      hero.dataset.gl = 'on';
+      requestAnimationFrame(() => {
+        if (!alive) return;
+        canvas.style.opacity = '1';
+        hero.dataset.gl = 'on';
+        const hide = () => { if (alive) domStage.style.visibility = 'hidden'; };
+        canvas.addEventListener('transitionend', hide, { once: true });
+        window.setTimeout(hide, 900);
+      });
     }
     stats.mode = mode;
     stats.renderer = renderer;
@@ -662,7 +671,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   (window as unknown as { __heroGL: unknown }).__heroGL = stats;
 
   canvas.style.opacity = '0';
-  hero.prepend(canvas);
+  domStage.after(canvas); // above the static stage (same z-index, later in the DOM)
   loop.start();
 
   return {
@@ -674,7 +683,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       hero.removeEventListener('pointerdown', onDown);
       window.removeEventListener('scroll', onScroll);
       canvas.remove();
-      domStage.style.opacity = '';
+      domStage.style.visibility = '';
       delete hero.dataset.gl;
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
