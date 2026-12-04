@@ -63,6 +63,38 @@ float wh(vec2 p, float t){
 }
 
 void main(){
+  if (uMode == 7) { // teleport magic (additive, ungraded: stays bright at night), clipped off the open sky
+    vec2 q = vUv * 2. - 1.;
+    float r = length(q), a = 0.;
+    vec3 col = vec3(.25, .95, .9);
+    if (uWave.x < .5) { // magic circle (quad already squashed into the snow plane)
+      float ang = atan(q.y, q.x);
+      float ring = exp(-pow((r - .93) / .03, 2.)) + .8 * exp(-pow((r - .7) / .022, 2.));
+      float ra = ang + uWave.y;                       // rune band rotates
+      float cell = fract(ra * 18. / 6.2832);
+      float runes = smoothstep(.04, 0., abs(r - .815) - .045) * step(.25, cell) * step(cell, .75)
+                  * (.55 + .45 * step(.5, fract(floor(ra * 18. / 6.2832) * .37)));
+      float star = 0.;
+      for (int i = 0; i < 6; i++) {
+        float th = float(i) * 1.0472 - uWave.y * .6;
+        star = max(star, exp(-pow((dot(q, vec2(cos(th), sin(th))) - .35) / .02, 2.)));
+      }
+      star *= step(r, .7);
+      a = ring + runes * .85 + star * .6 + exp(-r * r * 5.) * .35 + uWave.z * exp(-r * r * 2.5);
+    } else if (uWave.x < 1.5) { // light column, bright at the foot, fading upward
+      a = exp(-q.x * q.x * 7.) * pow(vUv.y, 1.6) * 1.3 + exp(-q.x * q.x * 60.) * vUv.y * .8;
+    } else { // sparkle: soft dot + 4-point glint
+      float c = cos(uWave.y), s = sin(uWave.y);
+      vec2 p = mat2(c, -s, s, c) * q;
+      a = exp(-r * r * 9.) + .7 * (exp(-abs(p.x) * 14.) + exp(-abs(p.y) * 14.)) * max(0., 1. - r);
+    }
+    a *= 1. - smoothstep(.12, .5, texture(uMaskTex, clamp((vFrame - uSkyRect.xy) / uSkyRect.zw, 0., 1.)).g);
+    a *= uAlpha;
+    if (a <= .002) discard;
+    vec3 rgb = mix(col, vec3(1), clamp(a - .8, 0., 1.) * .7) * min(a, 1.8);
+    o = vec4(rgb, min(a, 1.) * .35); // a little cover so the teal reads on white snow, rest additive
+    return;
+  }
   vec2 uv = vUv;
   vec2 dpx = vec2(0);
   float lakeLight = 0.;

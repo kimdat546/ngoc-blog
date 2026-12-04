@@ -22,7 +22,7 @@ export interface LadakhGLOptions {
 }
 
 type V3 = [number, number, number];
-const MODE = { plain: 0, sky: 1, lake: 2, dragon: 4, char: 5, ski: 6 } as const;
+const MODE = { plain: 0, sky: 1, lake: 2, dragon: 4, char: 5, ski: 6, glow: 7 } as const;
 const DEG = Math.PI / 180;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -67,6 +67,8 @@ function shadowRect(p: Placement): [number, number, number, number] {
 interface Draw {
   tex: string; rect: [number, number, number, number]; depth: number; mode: number; far: number; glowK: number;
   margin?: number; pivot?: [number, number]; xf?: [number, number, number, number]; flip?: boolean; alpha?: number; hair?: [number, number]; outline?: number;
+  /** MODE.glow: [kind 0 circle | 1 column | 2 sparkle, rotation, flash, 0] */
+  wave?: [number, number, number, number];
 }
 
 /** One flag string: endpoints + sag are recomputed every frame (CSS px). */
@@ -376,7 +378,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   };
 
   let shown = false;
-  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, dragon: false, ripples: 0, strokes: 0, blink: 0, ski: false, skiRuns: 0 };
+  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, dragon: false, ripples: 0, strokes: 0, blink: 0, ski: false, skiRuns: 0, skiAt: [0, 0] as number[], skiPhase: '' };
   (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
 
   // camera pan: one offset per plane, near moves most (same direction for all)
@@ -386,16 +388,28 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   const forceDragon = new URLSearchParams(window.location.search).get('dragon');
   let nextDragon = forceDragon ? 1.5 : rand(12, 25);
   // ---------- little spirit skiing down the snow faces of the far range (mountain plane, clipped off the sky)
-  // zigzag runs down the snow couloir between the two big peaks above the bike (frame px):
-  // turn points alternate left/right; the path between them is a Catmull-Rom S-curve
-  const SKI_PATHS: [number, number][][] = [
-    [[1128, 652], [1078, 690], [1156, 724], [1088, 760], [1164, 796], [1112, 832]],
-    [[1112, 660], [1170, 694], [1092, 730], [1158, 764], [1086, 800], [1140, 834]],
-    [[1140, 648], [1084, 682], [1150, 716], [1080, 750], [1150, 786], [1096, 822]],
-  ];
+  // centre line of the snow couloir between the two big peaks above the bike (frame px),
+  // traced on bg-range-day between the rock rib (left) and the shaded face (right)
+  const SKI_CENTRE: [number, number][] = [[1138, 652], [1124, 678], [1134, 704], [1156, 730], [1164, 752], [1150, 778], [1152, 802], [1170, 826]];
+  const centreAt = (y: number) => {
+    const C = SKI_CENTRE;
+    if (y <= C[0][1]) return C[0][0];
+    for (let i = 1; i < C.length; i++) if (y <= C[i][1]) return lerp(C[i - 1][0], C[i][0], (y - C[i - 1][1]) / (C[i][1] - C[i - 1][1]));
+    return C[C.length - 1][0];
+  };
+  /** small zigzag around the centre line (turn points alternate ±amp), ends on the centre line */
+  const skiPath = (): [number, number][] => {
+    const n = 7, y0 = SKI_CENTRE[0][1], y1 = SKI_CENTRE[SKI_CENTRE.length - 1][1] - 6, amp = rand(7, 10), sgn = Math.random() < 0.5 ? -1 : 1;
+    return Array.from({ length: n }, (_, i) => {
+      const y = lerp(y0, y1, i / (n - 1));
+      const o = i === 0 || i === n - 1 ? 0 : (i % 2 ? sgn : -sgn) * amp;
+      return [centreAt(y) + o, y] as [number, number];
+    });
+  };
+  const SKI_STOP = 2, TP = 1.15; // stand still, then the teleport (s)
   const forceSki = new URLSearchParams(window.location.search).has('ski');
   let nextSki = forceSki ? 1 : rand(6, 12);
-  let ski: { t0: number; dur: number; path: [number, number][]; ph: number; turn: number } | null = null;
+  let ski: { t0: number; dur: number; path: [number, number][]; ph: number; turn: number; rot: number; sparks: { x: number; v: number; d: number; s: number }[] } | null = null;
   const skiTrail: { x: number; y: number; t: number; big?: number }[] = [];
   const cr = (p0: number, p1: number, p2: number, p3: number, t: number) =>
     0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
@@ -542,8 +556,8 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     }
     stats.dragon = !!dragon;
     if (!ski && clock >= nextSki) {
-      const path = forceSki && !stats.skiRuns ? SKI_PATHS[0] : SKI_PATHS[Math.floor(Math.random() * SKI_PATHS.length)];
-      ski = { t0: clock, dur: rand(7.5, 9.5), path, ph: rand(0, 10), turn: 0 };
+      ski = { t0: clock, dur: rand(7.5, 9.5), path: skiPath(), ph: rand(0, 10), turn: 0, rot: rand(0, 6),
+        sparks: Array.from({ length: 14 }, () => ({ x: rand(-18, 18), v: rand(25, 60), d: rand(0, 0.35), s: rand(5, 10) })) };
       stats.skiRuns++;
     }
     stats.ski = !!ski;
@@ -604,25 +618,59 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       }
     }
     if (ski) {
-      const u = (clock - ski.t0) / ski.dur;
-      if (u >= 1) { ski = null; nextSki = clock + (forceSki ? rand(3, 5) : rand(12, 20)); }
+      const tRun = clock - ski.t0, u = Math.min(1, tRun / ski.dur);
+      const tEnd = tRun - ski.dur - SKI_STOP; // > 0: teleporting
+      if (tEnd >= TP) { ski = null; nextSki = clock + (forceSki ? rand(3, 5) : rand(12, 20)); }
       else {
-        const e = u * u * (3 - 2 * u) * 0.25 + u * 0.75;
-        const [x, y, vx, vy] = along(ski.path, e);
-        const seg = Math.floor(clamp(e, 0, 0.9999) * (ski.path.length - 1));
-        if (seg !== ski.turn) { // carving a turn: powder burst
-          ski.turn = seg;
-          for (let j = 0; j < 10; j++) skiTrail.push({ x: x + rand(-8, 8), y: y + rand(-4, 2), t: clock - rand(0, 0.2), big: rand(0.8, 1.3) });
+        // ease out into the stop at the bottom of the couloir
+        const e = u < 1 ? u * 0.82 + (1 - (1 - u) * (1 - u)) * 0.18 : 1;
+        const [x, y, vx, vy] = along(ski.path, Math.min(e, 0.9999));
+        const moving = u < 1;
+        if (moving) {
+          const seg = Math.floor(clamp(e, 0, 0.9999) * (ski.path.length - 1));
+          if (seg !== ski.turn) { // carving a turn: powder burst
+            ski.turn = seg;
+            for (let j = 0; j < 8; j++) skiTrail.push({ x: x + rand(-6, 6), y: y + rand(-3, 2), t: clock - rand(0, 0.2), big: rand(0.6, 1) });
+          }
+          const last = skiTrail[skiTrail.length - 1];
+          if (!last || Math.hypot(last.x - x, last.y - y) > 3) skiTrail.push({ x, y: y - 1, t: clock });
         }
-        const bob = Math.sin(clock * 7 + ski.ph) * 1.2;
-        const fade = clamp(u / 0.08, 0, 1) * clamp((1 - u) / 0.12, 0, 1);
-        const last = skiTrail[skiTrail.length - 1];
-        if (!last || Math.hypot(last.x - x, last.y - y) > 3) skiTrail.push({ x, y: y - 1, t: clock });
+        const bob = moving ? Math.sin(clock * 7 + ski.ph) * 0.9 : Math.sin(clock * 3.2) * 0.5 - 0.3; // idle: tiny breathing bob
+        const fadeIn = clamp(tRun / (ski.dur * 0.08), 0, 1);
         const r = rectOf(L.spirit);
-        const right = vx > 0; // sprite faces left natively: mirror when carving to the right
-        const slope = Math.atan2(vy, Math.abs(vx) + 1e-3); // nose-down angle of the traverse
-        draws.push({ tex: 'spirit', rect: [x - r[2] / 2, y - r[3] + 4 + bob, r[2], r[3]], depth: PAR.mount, mode: MODE.ski, far: 0.85, glowK: 0.9,
-          pivot: [0.5, 0.95], flip: right, xf: [0, 0, (right ? 1 : -1) * clamp(slope * 0.45, 0, 0.32), 1], alpha: fade });
+        if (moving) ski.rot = vx > 0 ? 1 : -1; // last carving direction, kept while standing
+        const right = ski.rot > 0; // sprite faces left natively: mirror when carving to the right
+        const slope = moving ? Math.atan2(vy, Math.abs(vx) + 1e-3) : 0;
+        // teleport timeline (s after the stop): circle 0–0.25 expand, flash ~0.2, column 0.15–0.6,
+        // spirit shrinks/fades upward 0.2–0.6, sparkles rise, circle fades 0.6–1.1
+        const tp = tEnd;
+        stats.skiAt = [st.l + x * st.s, st.t + y * st.s]; // hero-relative CSS px (screenshots)
+        stats.skiPhase = moving ? 'run' : tp < 0 ? 'stop' : 'tp';
+        const shrink = tp > 0.2 ? clamp((tp - 0.2) / 0.4, 0, 1) : 0;
+        const sAlpha = fadeIn * (1 - shrink * shrink);
+        const glowBase = { depth: PAR.mount, mode: MODE.glow, far: 0.85, glowK: 0 } as const;
+        const cy = y + 3; // snow under its feet
+        if (tp > -0.15) {
+          const grow = clamp((tp + 0.15) / 0.4, 0, 1), ease = 1 - (1 - grow) ** 3;
+          const cw = 64 * (0.25 + 0.75 * ease), fade = tp < 0.6 ? 1 : clamp(1 - (tp - 0.6) / 0.5, 0, 1);
+          const flash = Math.exp(-(((tp - 0.22) / 0.08) ** 2)) * 1.6;
+          draws.push({ ...glowBase, tex: 'puff', rect: [x - cw / 2, cy - cw * 0.17, cw, cw * 0.34], alpha: fade * Math.min(1, grow * 1.5), wave: [0, clock * 1.6, flash, 0] });
+        }
+        if (sAlpha > 0.01) {
+          draws.push({ tex: 'spirit', rect: [x - r[2] / 2, y - r[3] + 3 + bob - shrink * 26, r[2], r[3]], depth: PAR.mount, mode: MODE.ski, far: 0.85, glowK: 0.9,
+            pivot: [0.5, 0.95], flip: right, xf: [0, 0, (right ? 1 : -1) * clamp(slope * 0.45, 0, 0.32), 1 - shrink * 0.85], alpha: sAlpha });
+        }
+        if (tp > 0.12 && tp < 0.75) { // vertical light column
+          const k = Math.sin(Math.PI * clamp((tp - 0.12) / 0.63, 0, 1));
+          const ch = 120 * (0.6 + 0.4 * k);
+          draws.push({ ...glowBase, tex: 'puff', rect: [x - 11, cy - ch, 22, ch], alpha: k, wave: [1, 0, 0, 0] });
+        }
+        if (tp > 0.15) for (const p of ski.sparks) { // sparkles rising
+          const a = tp - 0.15 - p.d;
+          if (a <= 0 || a > 0.8) continue;
+          const sz = p.s * (1 - a / 0.8 * 0.5);
+          draws.push({ ...glowBase, tex: 'puff', rect: [x + p.x * (1 + a) - sz / 2, cy - 6 - p.v * a - sz / 2, sz, sz], alpha: Math.sin(Math.PI * a / 0.8), wave: [2, a * 6, 0, 0] });
+        }
       }
     }
     for (let i = skiTrail.length - 1; i >= 0; i--) {
@@ -711,6 +759,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       gl.uniform1f(u('uFlip'), d.flip ? 1 : 0);
       gl.uniform1f(u('uNightMix'), d.mode === MODE.sky || d.mode === MODE.lake ? nightMix(g) : 0);
       gl.uniform1f(u('uOutline'), d.outline ?? 0);
+      gl.uniform4fv(u('uWave'), d.wave ?? [9, 1.4, 4.2, 0.96]);
       gl.uniform2fv(u('uHair'), d.hair ?? [0, 0]);
       const cx = st.l + (d.rect[0] + d.rect[2] / 2) * st.s, cy = st.t + (d.rect[1] + d.rect[3] / 2) * st.s;
       const ml = Math.hypot(mx0 - cx, my0 - cy) || 1;

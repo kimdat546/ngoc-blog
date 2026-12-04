@@ -42,7 +42,7 @@ export const L = {
   pup: layout.pup as Placement,
   /** distant dragon fly-bys in the sky above the snow range (GL only, w = size) */
   dragon: layout.dragon as Placement,
-  /** little skiing spirit on the far snow range (GL only, x/y unused: runs follow SKI_PATHS in the engine) */
+  /** little skiing spirit on the far snow range (GL only, x/y unused: w = sprite width; runs follow SKI_CENTRE in the engine) */
   spirit: layout.spirit as Placement,
 };
 /** Frame y of the far and near lake shore (the lake mask lives in bg-mask.png: R lake, G sky). */
