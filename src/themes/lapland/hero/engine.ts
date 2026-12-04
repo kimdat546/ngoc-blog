@@ -502,6 +502,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     if (skyCheck <= 0) { skyState = currentSky(); skyCheck = 30; }
     par.x += (par.tx - par.x) * Math.min(1, dt * 3);
     par.y += (par.ty - par.y) * Math.min(1, dt * 3);
+    stats.parX = par.x; stats.parY = par.y; // read by the gramophone overlay (music/HeroGramophone)
 
     // timers
     const night = skyState.night > 0.6;
