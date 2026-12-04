@@ -8,18 +8,21 @@ const srcSet = (k: Key) => widths(k).map((w) => `${spriteUrl(k, w)} ${w}w`).join
 
 function Layer({ mode, p, className, priority }: { mode: Mode; p: Placement; className?: string; priority?: boolean }) {
   const [fw] = LAYOUT[mode].frame;
-  const vw = Math.max(8, Math.round((p.w / fw) * (mode === 'land' ? 100 : 180)));
+  // share of the viewport width the layer covers (portrait stage shows ~1070 of 1300 frame px)
+  const vw = Math.max(8, Math.round((p.w / (mode === 'land' ? fw : 1070)) * 100));
   const ws = widths(p.key);
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={spriteUrl(p.key, ws[0])}
       srcSet={srcSet(p.key)}
-      sizes={`${vw}vw`}
+      // high-dpr phones: ask for ~1.5x (soft painted layers), not 2-3x
+      sizes={`(min-resolution: 2.5dppx) ${Math.round(vw * 0.5)}vw, (min-resolution: 1.75dppx) ${Math.round(vw * 0.75)}vw, ${vw}vw`}
       alt=""
       draggable={false}
       fetchPriority={priority ? 'high' : 'low'}
-      loading={priority ? 'eager' : 'lazy'}
+      // lazy everywhere: the stage hidden by the media query (land vs port) then never downloads
+      loading="lazy"
       decoding="async"
       style={boxStyle(mode, p)}
       className={`select-none ${className ?? ''}`}
@@ -27,7 +30,7 @@ function Layer({ mode, p, className, priority }: { mode: Mode; p: Placement; cla
   );
 }
 
-function Stage({ mode }: { mode: Mode }) {
+function Stage({ mode, night, lit }: { mode: Mode; night: boolean; lit: boolean }) {
   const lay = LAYOUT[mode].layers;
   return (
     <div className={`lp-stage lp-stage-${mode}`} data-mode={mode}>
@@ -36,13 +39,13 @@ function Stage({ mode }: { mode: Mode }) {
         if (id === 'sky') {
           return [
             <Layer key="sky" mode={mode} p={p} priority />,
-            <Layer key="sky-night" mode={mode} p={{ ...p, key: 'sky-night' }} className="lp-only-night" />,
+            night ? <Layer key="sky-night" mode={mode} p={{ ...p, key: 'sky-night' }} className="lp-only-night" /> : null,
           ];
         }
         if (id === 'cabin') {
           return [
             <Layer key="cabin-dark" mode={mode} p={{ ...p, key: 'cabin-dark' }} className="lp-shade" />,
-            <Layer key="cabin" mode={mode} p={p} className="lp-only-lit" />,
+            lit ? <Layer key="cabin" mode={mode} p={p} className="lp-only-lit" /> : null,
           ];
         }
         return <Layer key={id} mode={mode} p={p} priority={id === 'lake' || id === 'girl'} className="lp-shade" />;
@@ -59,6 +62,8 @@ function Stage({ mode }: { mode: Mode }) {
 export default function LaplandScene() {
   const ref = useRef<HTMLDivElement>(null);
   const [fallbackFx, setFallbackFx] = useState(false);
+  // night sky / lit cabin only load when the hour needs them (not in daytime first load)
+  const [need, setNeed] = useState({ night: false, lit: false });
 
   useEffect(() => {
     const root = ref.current;
@@ -71,6 +76,7 @@ export default function LaplandScene() {
       hero.style.setProperty('--lp-lights', String(s.lights));
       hero.style.setProperty('--lp-blue', String(s.blue));
       hero.dataset.aurora = s.aurora > 0.3 ? 'on' : 'off';
+      setNeed({ night: s.night > 0.02, lit: s.lights > 0.3 });
     };
     apply();
     const tick = window.setInterval(apply, 60_000);
@@ -118,8 +124,8 @@ export default function LaplandScene() {
 
   return (
     <div ref={ref} className="lp-scene" aria-hidden="true">
-      <Stage mode="land" />
-      <Stage mode="port" />
+      <Stage mode="land" night={need.night} lit={need.lit} />
+      <Stage mode="port" night={need.night} lit={need.lit} />
       {fallbackFx && (
         <div className="lp-fallback-fx">
           <div className="lp-css-aurora" />

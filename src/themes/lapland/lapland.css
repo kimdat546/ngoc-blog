@@ -50,7 +50,6 @@ html[data-theme='lapland'] body {
 
 :where(html[data-theme='lapland']) :where(h1, h2, h3) {
   font-family: var(--font-lp-title), Georgia, serif;
-  font-variation-settings: 'SOFT' 80, 'WONK' 0;
   color: var(--lp-fjord);
   font-weight: 600;
 }
@@ -66,11 +65,11 @@ html[data-theme='lapland'] .btn-forest {
   color: #fff;
 }
 /* ------------------------------------------------------------------ type */
-.lp-title { font-family: var(--font-lp-title), Georgia, serif; font-variation-settings: 'SOFT' 80, 'WONK' 0; font-weight: 600; }
+.lp-title { font-family: var(--font-lp-title), Georgia, serif; font-weight: 600; }
 .lp-h2 { font-size: clamp(2rem, 1.4rem + 2.2vw, 3.1rem); line-height: 1.1; }
 .lp-hand { font-family: var(--font-lp-hand), 'Itim', cursive; }
 .lp-label { font-family: var(--font-lp-body), sans-serif; font-weight: 600; font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; }
-.lp-brand { font-family: var(--font-lp-title), Georgia, serif; font-weight: 600; font-size: 1.3rem; font-variation-settings: 'SOFT' 100, 'WONK' 1; letter-spacing: 0.005em; }
+.lp-brand { font-family: var(--font-lp-title), Georgia, serif; font-weight: 600; font-size: 1.3rem; letter-spacing: 0.005em; }
 
 /* ------------------------------------------------------------------ buttons */
 .lp-btn {
@@ -96,7 +95,7 @@ html[data-theme='lapland'] .btn-forest {
 .lp-header.is-over .lp-brand { color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
 .lp-header.is-solid { background: rgba(251, 250, 246, 0.94); backdrop-filter: blur(8px); box-shadow: 0 2px 0 var(--lp-frost), 0 8px 24px rgba(14, 27, 46, 0.08); }
 .lp-header.is-solid .lp-brand { color: var(--lp-fjord); }
-.lp-nav-item { color: var(--lp-fjord); font-weight: 500; transition: color 0.2s; cursor: pointer; }
+.lp-nav-item { color: var(--lp-fjord); font-weight: 400; transition: color 0.2s; cursor: pointer; }
 .lp-nav-item:hover { color: var(--lp-lingonberry); }
 .lp-nav-item.is-over { color: #fff; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
 .lp-nav-item.is-over:hover { color: #fff; text-decoration: underline; text-underline-offset: 8px; text-decoration-color: var(--lp-aurora); }
@@ -148,7 +147,7 @@ html[data-theme='lapland'] .btn-forest {
 }
 .lp-hero-kicker { color: var(--lp-frost); opacity: 0.95; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
 .lp-hero-title {
-  font-family: var(--font-lp-title), Georgia, serif; font-variation-settings: 'SOFT' 100, 'WONK' 1;
+  font-family: var(--font-lp-title), Georgia, serif;
   font-weight: 600; font-size: clamp(2.6rem, 1.6rem + 3.6vw, 5rem); line-height: 1.02;
   color: #fff !important; margin-top: 0.4rem;
   text-shadow: 0 2px 18px rgba(14, 27, 46, 0.55), 0 1px 2px rgba(14, 27, 46, 0.5);

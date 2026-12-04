@@ -163,8 +163,8 @@ def export(key, rgb, a=None, widths=(), box=None, quality=80, extra=None):
     return im
 
 
-BAND = (1376, 2752)
-SPRITE = (360, 720)
+BAND = (640, 960, 1440, 2048)
+SPRITE = (240, 360, 540, 720)
 
 
 def build_skies():
@@ -197,7 +197,7 @@ def build_bands():
             m = cv2.GaussianBlur(ice.astype(np.float32), (0, 0), 3)
             x0, y0, x1, y1 = box
             Image.fromarray((m[y0:y1, x0:x1] * 255).astype(np.uint8), "L").resize(((x1 - x0) // 4, (y1 - y0) // 4), Image.LANCZOS).save(OUT / "lake-ice.png", optimize=True)
-            export(k, rgb, a, BAND, box=box, quality=78)
+            export(k, rgb, a, BAND, box=box, quality=68)
             continue
         if k == "forest-far":
             # the mist wall has a hard keyed top: feather it (and the treetips) vertically
@@ -208,9 +208,9 @@ def build_bands():
             gap = cols[np.argmax(np.diff(cols))]
             for kk, (x0, x1) in (("spruce-l", (0, gap + 2)), ("spruce-r", (cols[np.argmax(np.diff(cols)) + 1] - 2, W))):
                 ai = a.copy(); ai[:, :x0] = 0; ai[:, x1:] = 0
-                export(kk, rgb, ai, (700, 1400), quality=78)
+                export(kk, rgb, ai, (360, 540, 800, 1100), quality=58)
             continue
-        export(k, rgb, a, BAND, quality=78, extra=extra)
+        export(k, rgb, a, BAND, quality=68, extra=extra)
 
 
 def build_cabin():
@@ -246,8 +246,8 @@ def build_cabin():
     wins = sorted([[int(sl[1].start - box[0]), int(sl[0].start - box[1]), int(sl[1].stop - sl[1].start), int(sl[0].stop - sl[0].start)]
                    for sl in ndi.find_objects(wl)], key=lambda r: r[0])
     print("windows (in cabin box px)", wins)
-    export("cabin", lit_rgb, a, SPRITE + (1100,), box=box, quality=82, extra={"windows": wins})
-    export("cabin-dark", dark_rgb, a, SPRITE + (1100,), box=box, quality=82)
+    export("cabin", lit_rgb, a, SPRITE, box=box, quality=74, extra={"windows": wins})
+    export("cabin-dark", dark_rgb, a, SPRITE, box=box, quality=74)
     x0, y0, x1, y1 = box
     mask = np.dstack([win.clip(0, 1), bulbs.clip(0, 1) * 1.5, ids]).clip(0, 1)[y0:y1, x0:x1]
     Image.fromarray((mask * 255).astype(np.uint8), "RGB").resize(((x1 - x0) // 2, (y1 - y0) // 2), Image.LANCZOS).save(OUT / "cabin-lights.png", optimize=True)
@@ -270,7 +270,7 @@ def build_characters():
         boxes = [bbox(a) for _, a in cut.values()]
         box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
         for k, (rgb, a) in cut.items():
-            export("girl" if k == "girl-lapland" else "girl-gaze", rgb, a, SPRITE + (1000,), box=box, quality=84)
+            export("girl" if k == "girl-lapland" else "girl-gaze", rgb, a, SPRITE, box=box, quality=76)
     if want("poodle"):
         rgb, a = keyed("poodle-lapland", dilate=3)
         export("poodle", rgb, a, (240, 480), quality=84)

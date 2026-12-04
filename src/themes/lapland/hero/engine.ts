@@ -60,7 +60,8 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
 
   // ---------------------------------------------------------------- textures
   const L = () => LAYOUT[mode].layers;
-  const screenW = (k: Key, w: number) => w * s * Math.min(window.devicePixelRatio || 1, 2);
+  // textures sized for ≤1.5 dpr (painted layers stay soft anyway; ?q=1 → up to 2)
+  const screenW = (k: Key, w: number) => w * s * Math.min(window.devicePixelRatio || 1, pinQ ? 2 : 1.5);
   const files: Record<string, string> = {};
   const want = (k: Key, framePxW: number) => { files[k] = spriteUrl(k, pickWidth(k, screenW(k, framePxW))); };
   const lay = L();
