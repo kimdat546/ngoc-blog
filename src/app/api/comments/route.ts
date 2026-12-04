@@ -8,6 +8,7 @@ import {
   sendNotification,
 } from "@/lib/comments";
 
+const WISH_PREFIX = "xmas-wishes-";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NAME_MAX = 80;
 const EMAIL_MAX = 254;
@@ -117,11 +118,17 @@ export async function POST(request: Request) {
   // Notify the author (best-effort, do not block the response on failure)
   try {
     const isAnon = !trimmedName && !trimmedEmail;
-    const title = typeof postTitle === "string" && postTitle ? postTitle : postSlug;
-    const subject = isAnon
-      ? `[Forest Blog] Bình luận ẩn danh mới trên "${title}"`
-      : `[Forest Blog] ${trimmedName || trimmedEmail} bình luận trên "${title}"`;
-    const postUrl = `${SITE_URL}/post/${postSlug}`;
+    // The Christmas wishes wall stores wishes as comments on a fixed thread (xmas-wishes-<year>).
+    const isWish = postSlug.startsWith(WISH_PREFIX);
+    const title = isWish
+      ? "Lời chúc Giáng sinh"
+      : typeof postTitle === "string" && postTitle ? postTitle : postSlug;
+    const subject = isWish
+      ? `[Forest Blog] Lời chúc Giáng sinh mới từ ${trimmedName || trimmedEmail || "một người bạn"}`
+      : isAnon
+        ? `[Forest Blog] Bình luận ẩn danh mới trên "${title}"`
+        : `[Forest Blog] ${trimmedName || trimmedEmail} bình luận trên "${title}"`;
+    const postUrl = isWish ? `${SITE_URL}/#wishes` : `${SITE_URL}/post/${postSlug}`;
 
     const lines: string[] = [];
     lines.push(

@@ -7,7 +7,8 @@ import FramedPosts from './FramedPosts';
 import Signpost from './Signpost';
 import AuroraNight from './AuroraNight';
 import AboutWreath from './AboutWreath';
-import MailboxContact from './MailboxContact';
+import WishesWall from './WishesWall';
+import SkyPhase from './SkyPhase';
 import KnitBand from './KnitBand';
 import LaplandFooter from '../layout/LaplandFooter';
 
@@ -26,6 +27,7 @@ export default function LaplandHome({ posts, categories }: { posts: PostSummary[
   }
   return (
     <main className="lp-home">
+      <SkyPhase />
       <LaplandHero />
       <WindowSill />
       <AdventStrip />
@@ -34,7 +36,7 @@ export default function LaplandHome({ posts, categories }: { posts: PostSummary[
       <Signpost categories={categories} counts={counts} />
       <AuroraNight posts={favs} />
       <AboutWreath />
-      <MailboxContact />
+      <WishesWall />
       <LaplandFooter />
     </main>
   );

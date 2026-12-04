@@ -1,16 +1,33 @@
-import { WreathDecor, XmasTree } from './xmas';
+import KnitBand from './KnitBand';
+import Snowfall from './Snowfall';
+import { Holly, WreathDecor, XmasTree } from './xmas';
 
-/** "Về Ngọc": portrait in a round knitted wreath, a short intro, spruce tags on frost. */
+const TAGS = ['Kể chuyện', 'Thiên nhiên', 'Nhật ký nhỏ', 'Ảnh chụp', 'Giáng sinh'];
+
+/** "Về Ngọc": the painted Ngọc + poodle on their snowy bench inside a round spruce wreath (warm porch light at night), the intro on a Christmas card. */
 export default function AboutWreath() {
   return (
-    <section id="about" className="lp-section lp-paper" aria-labelledby="lp-about-h">
-      <div className="container mx-auto px-5 sm:px-6 grid gap-10 lg:grid-cols-[minmax(0,340px)_1fr_220px] items-center max-w-6xl">
-        <div className="lp-wreath mx-auto">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/chibi.png" alt="Ngọc" className="lp-wreath-img" loading="lazy" />
+    <section id="about" className="lp-section lp-about" aria-labelledby="lp-about-h">
+      <KnitBand className="lp-about-knit text-lingonberry/70" />
+      <div className="container mx-auto px-5 sm:px-6 grid gap-12 lg:grid-cols-[minmax(0,400px)_1fr] items-center max-w-6xl relative z-[1]">
+        <div className="lp-wreath lp-wreath-scene mx-auto">
+          <div className="lp-wreath-window" aria-hidden="true">
+            <span className="lp-ww-sky" />
+            <Snowfall n={12} className="lp-ww-snow" />
+            <span className="lp-ww-ground" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/lapland/poodle-240.webp" alt="" className="lp-ww-poodle" loading="lazy" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/lapland/girl-360.webp" alt="" className="lp-ww-girl is-day" loading="lazy" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/lapland/girl-gaze-360.webp" alt="" className="lp-ww-girl is-night" loading="lazy" />
+          </div>
+          <span className="sr-only">Ngọc ngồi trên ghế gỗ trong tuyết, ôm cốc ca cao, bé cún mặc áo len bên cạnh</span>
           <WreathDecor />
         </div>
-        <div>
+        <div className="lp-about-card">
+          <Holly className="lp-about-holly" />
+          <XmasTree className="lp-about-tree" />
           <p className="lp-label lp-xlabel text-lingonberry">Chủ nhà mùa Noel</p>
           <h2 id="lp-about-h" className="lp-title lp-h2 text-fjord">Về Ngọc</h2>
           <p className="mt-4 text-lg text-ink/85 leading-relaxed">
@@ -18,14 +35,14 @@ export default function AboutWreath() {
             và giữ lại vài khoảnh khắc đẹp của thiên nhiên.
           </p>
           <p className="mt-3 text-lg text-ink/85 leading-relaxed">
-            Tháng Mười Hai này, căn nhà của blog khoác áo Giáng sinh: tuyết, dây đèn lấp lánh, cây thông nhỏ với mấy món quà dưới gốc, và những đêm ngồi ngoài hiên chờ cực quang.
-            Cứ tự nhiên như ở nhà nhé.
+            Tháng Mười Hai này, căn nhà của blog khoác áo Giáng sinh: tuyết, dây đèn lấp lánh, cây thông nhỏ với mấy món quà dưới gốc,
+            và những đêm ngồi ngoài hiên với cốc ca cao chờ cực quang. Cứ tự nhiên như ở nhà nhé.
           </p>
-          <ul className="mt-6 flex flex-wrap gap-2">
-            {['Kể chuyện', 'Thiên nhiên', 'Nhật ký nhỏ', 'Ảnh chụp', 'Giáng sinh'].map((t) => <li key={t} className="lp-tag">{t}</li>)}
+          <p className="lp-hand text-birch text-xl mt-5">— Ngọc &amp; bé cún, ôm bạn thật ấm ♥</p>
+          <ul className="mt-6 flex flex-wrap gap-3">
+            {TAGS.map((t, i) => <li key={t} className="lp-gift-tag" style={{ ['--r' as string]: `${((i % 3) - 1) * 1.5}deg` }}>{t}</li>)}
           </ul>
         </div>
-        <XmasTree className="lp-about-tree" />
       </div>
     </section>
   );

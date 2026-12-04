@@ -70,7 +70,7 @@ export default function LaplandHeader({ menuCategories }: { menuCategories: Menu
             ),
           )}
           <button onClick={() => go('blog')} className={item}>Bài mới</button>
-          <button onClick={() => go('contact')} className={item}>Hộp thư</button>
+          <button onClick={() => go('wishes')} className={item}>Lời chúc</button>
         </div>
 
         <Link href="/posts" className="hidden md:inline-flex lp-btn lp-btn-red lp-btn-sm">Tất cả bài</Link>
@@ -104,7 +104,7 @@ export default function LaplandHeader({ menuCategories }: { menuCategories: Menu
               </div>
             ))}
             <button onClick={() => go('blog')} className="lp-nav-item text-left">Bài mới</button>
-            <button onClick={() => go('contact')} className="lp-nav-item text-left">Hộp thư</button>
+            <button onClick={() => go('wishes')} className="lp-nav-item text-left">Lời chúc</button>
             <Link href="/posts" onClick={() => setOpen(false)} className="lp-btn lp-btn-red text-center">Tất cả bài</Link>
           </div>
         </div>
