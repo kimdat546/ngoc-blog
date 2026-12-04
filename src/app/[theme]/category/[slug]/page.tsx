@@ -9,6 +9,10 @@ import LaplandFooter from "@/themes/lapland/layout/LaplandFooter";
 
 // Prebuilt at deploy, refreshed at most every 10 minutes (and via /api/revalidate).
 export const revalidate = 600;
+// Overrides the [theme] layout's dynamicParams=false: slugs published after the build
+// (and legacy /post/<sys.id> redirects) must render on first visit. Unknown
+// themes are still rejected by the layout's isTheme() guard.
+export const dynamicParams = true;
 
 export async function generateStaticParams() {
   const categories = await getCategories();
