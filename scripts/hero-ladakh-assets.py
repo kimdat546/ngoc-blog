@@ -7,7 +7,7 @@ Sources (2752x1536 Gemini PNGs, not committed): .local/assets-src/ladakh/
                                           -> bg-day/bg-night + bg-mask.png (R lake, G sky)
   ledge-cairns-magenta                    gravel ledge + cairns, #FF00FF above
                                           -> ledge (cairns filled with gravel) + cairn-l / cairn-r
-  ../cat-eyes-open|closed                 forest-hero cat -> cat-open / cat-closed (bike seat)
+  cat-curled[-closed] (flat grey key)     curled loaf cat -> cat-open / cat-closed (bike seat)
   girl-ladakh-back (flat key), pup-ladakh, dragon-ladakh, helmet-white (bike: colour key, no rembg)
                                           grey background -> rembg isnet-anime
   souvenirs                               leaf, stamp, 4 polaroids on grey
@@ -287,26 +287,57 @@ def flat_cutout(name, tol=14):
     return H.defringe_grey(rgb, a, tuple(bg)), a
 
 
+def _closed_eyes(rgb, a):
+    """Synthetic blink frame: green irises painted over with the surrounding
+    fur colour (inpaint), then a short curved dark closed-eye line on each."""
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    green = (g > r + 25) & (g > b + 10) & (a > 0.5)
+    lab, n = ndi.label(ndi.binary_closing(green, iterations=3))
+    sizes = ndi.sum(green, lab, range(1, n + 1))
+    eyes = [i + 1 for i in np.argsort(sizes)[::-1][:2]]
+    out = rgb.copy()
+    m = np.zeros(a.shape, np.uint8)
+    for e in eyes:
+        m |= ndi.binary_fill_holes(ndi.binary_dilation(lab == e, iterations=7)).astype(np.uint8)
+    out = cv2.inpaint(np.clip(out, 0, 255).astype(np.uint8), m * 255, 9, cv2.INPAINT_TELEA).astype(np.float32)
+    # keep fur texture flat-dark like the surroundings
+    ring = ndi.binary_dilation(m > 0, iterations=10) & ~(ndi.binary_dilation(m > 0, iterations=3))
+    fur = np.median(rgb[ring], axis=0)
+    soft = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 2.0)[..., None]
+    out = out * (1 - soft) + fur * soft
+    for e in eyes:
+        ys, xs = np.where(lab == e)
+        cx, cy, w = xs.mean(), ys.mean(), (xs.max() - xs.min())
+        pts = np.array([[cx + t * w * 0.55, cy + w * 0.12 - (1 - t * t) * w * 0.18 + w * 0.1] for t in np.linspace(-1, 1, 24)])
+        pts[:, 1] = cy + w * 0.05 + (pts[:, 0] - cx) ** 2 / (w * 0.55) ** 2 * (-w * 0.15) + w * 0.1
+        img = np.clip(out, 0, 255).astype(np.uint8).copy()
+        cv2.polylines(img, [np.round(pts * 4).astype(np.int32)], False, (40, 26, 22), max(3, int(w * 0.09)), cv2.LINE_AA, shift=2)
+        out = img.astype(np.float32)
+    return out
+
+
 def build_cat():
-    """The black cat from the forest hero (eyes open / closed, its log removed),
-    re-exported for the Ladakh scene where it lies on the bike seat."""
-    old = H.SRC
-    H.SRC = SRC.parent
-    rgb_o, a_o = H.cutout("cat-eyes-open")
-    rgb_c, a_c = H.cutout("cat-eyes-closed")
-    H.SRC = old
-    go = cv2.cvtColor(rgb_o.astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32)
-    gc = cv2.cvtColor(rgb_c.astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32)
-    (dx, dy), _ = cv2.phaseCorrelate(gc, go)
-    M = np.float32([[1, 0, dx], [0, 1, dy]])
-    rgb_c = cv2.warpAffine(rgb_c, M, (H.W, H.H), borderMode=cv2.BORDER_REPLICATE)
-    a_c = cv2.warpAffine(a_c, M, (H.W, H.H))
-    m = H.cat_mask(rgb_o, a_o) | H.cat_mask(rgb_c, a_c)
-    m = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 0.8)
-    a_o, a_c = a_o * m, a_c * m
+    """Curled loaf cat (flat light-grey bg, colour key + border flood fill like
+    the bike, whiskers kept), facing right = toward the handlebars. Blink frame:
+    cat-curled-closed registered on the body silhouette, else painted shut."""
+    rgb_o, a_o = flat_cutout("cat-curled", tol=12)
+    if (SRC / "cat-curled-closed.png").exists():
+        rgb_c, a_c = flat_cutout("cat-curled-closed", tol=12)
+        (dx, dy), _ = cv2.phaseCorrelate((a_c > 0.5).astype(np.float32), (a_o > 0.5).astype(np.float32))
+        M = np.float32([[1, 0, -dx], [0, 1, -dy]])
+        rgb_c = cv2.warpAffine(rgb_c, M, (H.W, H.H), borderMode=cv2.BORDER_REPLICATE)
+        a_c = cv2.warpAffine(a_c, M, (H.W, H.H))
+        print("cat-closed shift", dx, dy)
+        # same silhouette: the open alpha, only the face differs
+        a_c = a_o
+    else:
+        rgb_c, a_c = _closed_eyes(rgb_o, a_o), a_o
     box = H.bbox(np.maximum(a_o, a_c))
-    H.export("cat-open", H.defringe_grey(rgb_o, a_o), a_o, (120, 200, 300), box=box, quality=80)
-    H.export("cat-closed", H.defringe_grey(rgb_c, a_c), a_c, (120, 200, 300), box=box, quality=80)
+    H.export("cat-open", rgb_o, a_o, (120, 200, 300), box=box, quality=82)
+    H.export("cat-closed", rgb_c, a_c, (120, 200, 300), box=box, quality=82)
+    for k, (c, al) in {"open": (rgb_o, a_o), "closed": (rgb_c, a_c)}.items():
+        x0, y0, x1, y1 = box
+        Image.fromarray(np.dstack([np.clip(c, 0, 255), al * 255]).astype(np.uint8)[y0:y1, x0:x1]).save(ROOT / f".local/tmp/cat-{k}-c.png")
 
 
 def main():
