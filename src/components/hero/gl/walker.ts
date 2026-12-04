@@ -15,6 +15,8 @@ export interface SpiritPose {
   dy: number;
   scale: number; // a touch smaller further up the slope
   rot: number; // degrees
+  /** vertical squash about the feet (1 = none; width grows to keep volume) */
+  squash: number;
   flip: boolean; // mirror the sprite (the art faces LEFT natively, so flip = face right)
   moving: boolean;
   dir: number; // −1 / 0 / 1
@@ -33,13 +35,13 @@ type Seg = { kind: 'walk'; from: number; to: number; dur: number } | { kind: 'pa
 // 0 = home at the foot of the hill, 1 = up the slope toward the tree.
 const ROUTE: Seg[] = [
   { kind: 'pause', at: 0, dur: 7, look: 1 },
-  { kind: 'walk', from: 0, to: 0.45, dur: 26 },
+  { kind: 'walk', from: 0, to: 0.45, dur: 40 },
   { kind: 'pause', at: 0.45, dur: 4.5, look: 2 },
-  { kind: 'walk', from: 0.45, to: 1, dur: 30 },
+  { kind: 'walk', from: 0.45, to: 1, dur: 46 },
   { kind: 'pause', at: 1, dur: 6, look: 3 },
-  { kind: 'walk', from: 1, to: 0.25, dur: 40 },
+  { kind: 'walk', from: 1, to: 0.25, dur: 60 },
   { kind: 'pause', at: 0.25, dur: 3.5, look: 1 },
-  { kind: 'walk', from: 0.25, to: 0, dur: 14 },
+  { kind: 'walk', from: 0.25, to: 0, dur: 22 },
 ];
 const CYCLE = ROUTE.reduce((s, r) => s + r.dur, 0);
 
@@ -70,26 +72,35 @@ export function spiritPose(clock: number, span: [number, number], drawnCycle = f
   // the pause at the start of the cycle follows the last walk of the route (wrap-around)
   if (!prevWalk) prevWalk = [...ROUTE].reverse().find((s) => s.kind === 'walk') ?? null;
   const [run, rise] = span;
-  const stepLen = 26; // frame px per step
+  // A small, short-legged spirit WADDLES: no hop. Each step it rocks over onto the
+  // stance leg (rotation about the feet, alternating sides), with a tiny settle at
+  // each footfall; short, slow, deliberate steps and a slight forward lean.
+  const stepLen = 16; // frame px per step (short stride)
   if (seg.kind === 'walk') {
     const u = ease(t / seg.dur);
     const k = seg.from + (seg.to - seg.from) * u;
     const dir = Math.sign(seg.to - seg.from) * Math.sign(run || 1); // screen direction
     const dist = Math.abs(seg.to - seg.from) * Math.hypot(run, rise) * u;
-    const ph = (dist / stepLen) * Math.PI;
-    // a gentle hop on every step, body leaning into the walk and rocking side to side
-    const bob = Math.abs(Math.sin(ph));
-    // speed fades in/out with the ease, so the bob does too
-    const pace = Math.min(1, Math.min(t, seg.dur - t) / 1.2);
+    const ph = dist / stepLen; // steps taken
+    const f = ph - Math.floor(ph); // 0 = footfall
+    // rock: sin alternates sign every step; shaped so it lingers on the stance leg
+    // and eases through upright between steps
+    const sn = Math.sin(ph * Math.PI);
+    const rock = Math.sign(sn) * Math.pow(Math.abs(sn), 0.65);
+    // footfall settle: 1 at contact, gone by mid-step
+    const settle = Math.pow(1 - f, 3) * (Math.floor(ph) > 0 ? 1 : 0);
+    // speed fades in/out with the ease, so the waddle does too
+    const pace = Math.min(1, Math.min(t, seg.dur - t) / 1.6);
     return {
       dx: run * k,
-      dy: rise * k - bob * 7 * pace * art,
+      dy: rise * k + settle * 1.6 * pace * art, // +y = down: sinks 1–2 px onto the foot
       scale: 1 - 0.08 * k,
-      rot: (dir * 3 + Math.sin(ph) * 4 * art) * pace,
+      rot: (dir * 2.5 + rock * 5 * art) * pace,
+      squash: 1 - settle * 0.03 * pace * art,
       flip: dir > 0, // art faces left → mirror when walking right
       moving: true,
       dir,
-      stepLift: bob * pace,
+      stepLift: settle * pace * 0.25,
       state: 'walk',
       stateT: t,
       dist,
@@ -101,12 +112,13 @@ export function spiritPose(clock: number, span: [number, number], drawnCycle = f
   const lastDir = (prevWalk && prevWalk.kind === 'walk' ? Math.sign(prevWalk.to - prevWalk.from) : 1) * Math.sign(run || 1);
   const p = t / seg.dur;
   let flip = lastDir > 0;
-  let rot = Math.sin(t * 1.7) * 2.5 * smooth(Math.min(1, p * 4));
+  // a brief still beat after stopping, then a slow idle sway
+  let rot = Math.sin((t - 0.9) * 1.2) * 2 * smooth(Math.min(1, Math.max(0, (t - 0.9) / 1.2)));
   const glance = seg.look >= 2 && p > 0.35 && p < 0.7;
   if (glance) flip = !flip; // glance back
   if (seg.look >= 3) rot += Math.sin(t * 0.9) * 4;
   return {
-    dx: run * k, dy: rise * k, scale: 1 - 0.08 * k, rot, flip, moving: false, dir: 0, stepLift: 0,
+    dx: run * k, dy: rise * k, scale: 1 - 0.08 * k, rot, squash: 1, flip, moving: false, dir: 0, stepLift: 0,
     state: glance || seg.look >= 3 ? 'look' : 'idle', stateT: t, dist: 0,
   };
 }

@@ -801,7 +801,8 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     // drawn frames keep the sprite's width and baseline; height follows their own aspect
     const spH = frame && SF.width ? (sp0[2] * SF.height) / SF.width : sp0[3];
     const spR: [number, number, number, number] = [
-      sp0[0] + spirit.dx + (sp0[2] * (1 - spirit.scale)) / 2, sp0[1] + sp0[3] - spH * spirit.scale + spirit.dy, sp0[2] * spirit.scale, spH * spirit.scale];
+      sp0[0] + spirit.dx + (sp0[2] * (1 - spirit.scale * (2 - spirit.squash))) / 2, sp0[1] + sp0[3] - spH * spirit.scale * spirit.squash + spirit.dy,
+      sp0[2] * spirit.scale * (2 - spirit.squash), spH * spirit.scale * spirit.squash];
     const w0 = windCPU(spR[0], spR[1]);
     const pupBob = wobble(clock * 0.45, 1) * 16;
     const draws: (Draw | 'petals' | 'blades' | 'flies')[] = [
