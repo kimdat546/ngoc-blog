@@ -104,9 +104,12 @@ html[data-lp-sky='night'] .lp-gramo.is-mini .lp-gramo-lit { filter: brightness(0
   .lp-gramo.is-mini .lp-gramo-tag { font-size: 12px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* themes-all: on phones the corner player sat over post text — smaller and faded until touched */
+/* themes-all: on phones the corner player sat over post text. It tucks into the 20 px page
+   gutter (only ~14 px peeks out, never over the text column) and slides out when touched/focused. */
 @media (max-width: 639px) {
-  .lp-gramo-mini { left: 4px; bottom: 6px; opacity: 0.55; transition: opacity 0.3s; }
-  .lp-gramo-mini:hover, .lp-gramo-mini:focus-within, .lp-gramo-mini:active { opacity: 1; }
+  .lp-gramo-mini { left: 0; bottom: 10px; transform: translateX(-24px); opacity: 0.8; transition: transform 0.35s ease, opacity 0.3s; }
+  .lp-gramo-mini:hover, .lp-gramo-mini:focus-within, .lp-gramo-mini:active { transform: none; opacity: 1; }
   .lp-gramo.is-mini { width: 38px; }
+  .lp-gramo-mini .lp-gramo-tag { display: none; }
+  .lp-gramo-mini:focus-within .lp-gramo-tag { display: block; }
 }
