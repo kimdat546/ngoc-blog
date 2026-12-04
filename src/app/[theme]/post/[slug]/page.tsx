@@ -23,10 +23,6 @@ const CONTENTFUL_ID_RE = /^[A-Za-z0-9]{22}$/;
 // Pages are prebuilt at deploy and refreshed in the background at most every
 // 10 minutes (and on demand via /api/revalidate). New slugs render on first visit.
 export const revalidate = 600;
-// Overrides the [theme] layout's dynamicParams=false: slugs published after the build
-// (and legacy /post/<sys.id> redirects) must render on first visit. Unknown
-// themes are still rejected by the layout's isTheme() guard.
-export const dynamicParams = true;
 
 export async function generateStaticParams() {
   const posts = await getBlogPosts();

@@ -12,7 +12,9 @@ import { laplandFontVars } from "@/themes/lapland/fonts";
 
 // Root layout of every page. [theme] is a hidden segment filled in by src/middleware.ts,
 // so each page is prebuilt once per theme and stays static (ISR).
-export const dynamicParams = false;
+// No dynamicParams=false here: it would also apply to /post/[slug] and /category/[slug]
+// (fallback:false on Vercel), 404ing posts published after the build and legacy
+// /post/<sys.id> redirects. Unknown themes are rejected by the isTheme() guard below.
 export function generateStaticParams() {
   return THEMES.map((theme) => ({ theme }));
 }
