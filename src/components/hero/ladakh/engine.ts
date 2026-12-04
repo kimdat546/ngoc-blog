@@ -394,24 +394,9 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   const forceDragon = new URLSearchParams(window.location.search).get('dragon');
   let nextDragon = forceDragon ? 1.5 : rand(12, 25);
   // ---------- little spirit skiing down the snow faces of the far range (mountain plane, clipped off the sky)
-  // centre line of the snow couloir between the two big peaks above the bike (frame px),
-  // traced on bg-range-day between the rock rib (left) and the shaded face (right)
-  const SKI_CENTRE: [number, number][] = [[1138, 652], [1124, 678], [1134, 704], [1156, 730], [1164, 752], [1150, 778], [1152, 802], [1170, 826]];
-  const centreAt = (y: number) => {
-    const C = SKI_CENTRE;
-    if (y <= C[0][1]) return C[0][0];
-    for (let i = 1; i < C.length; i++) if (y <= C[i][1]) return lerp(C[i - 1][0], C[i][0], (y - C[i - 1][1]) / (C[i][1] - C[i - 1][1]));
-    return C[C.length - 1][0];
-  };
-  /** small zigzag around the centre line (turn points alternate ±amp), ends on the centre line */
-  const skiPath = (): [number, number][] => {
-    const n = 7, y0 = SKI_CENTRE[0][1], y1 = SKI_CENTRE[SKI_CENTRE.length - 1][1] - 6, amp = rand(7, 10), sgn = Math.random() < 0.5 ? -1 : 1;
-    return Array.from({ length: n }, (_, i) => {
-      const y = lerp(y0, y1, i / (n - 1));
-      const o = i === 0 || i === n - 1 ? 0 : (i % 2 ? sgn : -sgn) * amp;
-      return [centreAt(y) + o, y] as [number, number];
-    });
-  };
+  // the owner's drawn line (A just below the snow peak → 3 S-bends → B where the snow meets the ochre foothills),
+  // extracted from their marked screenshot and registered onto the frame (frame px, top → bottom)
+  const SKI_LINE: [number, number][] = [[1198, 636], [1184, 655], [1163, 666], [1140, 674], [1138, 689], [1160, 699], [1183, 706], [1205, 714], [1222, 729], [1208, 746], [1185, 753], [1162, 758], [1139, 767], [1135, 788], [1153, 804], [1174, 814], [1196, 825], [1216, 838], [1232, 856], [1242, 877], [1246, 889]];
   // end of run: stumble, sit down hard (fallen), look at the viewer (fallen-front), then the teleport (s)
   const STUMBLE = 0.7, FALL = 1.2, FRONT = 1.5, TP = 1.15, XFADE = 0.08;
   type SpiritKey = 'spirit' | 'spirit-stumble' | 'spirit-fallen' | 'spirit-fallen-front';
@@ -428,17 +413,26 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   };
   const forceSki = new URLSearchParams(window.location.search).has('ski');
   let nextSki = forceSki ? 1 : rand(6, 12);
-  let ski: { t0: number; dur: number; path: [number, number][]; ph: number; turn: number; rot: number; thump?: boolean; sparks: { x: number; v: number; d: number; s: number }[] } | null = null;
+  let ski: { t0: number; dur: number; ph: number; turn: number; rot: number; thump?: boolean; sparks: { x: number; v: number; d: number; s: number }[] } | null = null;
   const skiTrail: { x: number; y: number; t: number; big?: number }[] = [];
   const cr = (p0: number, p1: number, p2: number, p3: number, t: number) =>
     0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
-  /** position + velocity on the S-curve through the turn points */
-  const along = (pts: [number, number][], u: number): [number, number, number, number] => {
-    const n = pts.length - 1, f = clamp(u, 0, 0.9999) * n, i = Math.floor(f), k = f - i;
-    const P = (j: number) => pts[clamp(j, 0, n)];
-    const at = (t: number) => [0, 1].map((c) => cr(P(i - 1)[c], P(i)[c], P(i + 1)[c], P(i + 2)[c], t));
-    const [x, y] = at(k), [x2, y2] = at(Math.min(1, k + 0.02));
-    return [x, y, x2 - x, y2 - y];
+  /** SKI_LINE as a dense Catmull-Rom polyline with cumulative arc length, so u ∈ [0, 1] is arc length */
+  const skiDense = (() => {
+    const C = SKI_LINE, n = C.length - 1, P = (j: number) => C[clamp(j, 0, n)], pts: number[][] = [];
+    for (let i = 0; i < n; i++) for (let k = 0; k < 12; k++) pts.push([0, 1].map((c) => cr(P(i - 1)[c], P(i)[c], P(i + 1)[c], P(i + 2)[c], k / 12)));
+    pts.push([...C[n]]);
+    const len = [0];
+    for (let i = 1; i < pts.length; i++) len.push(len[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    return { pts, len, total: len[len.length - 1] };
+  })();
+  /** position + unit tangent at arc-length fraction u of the drawn line */
+  const along = (u: number): [number, number, number, number] => {
+    const { pts, len, total } = skiDense, d = clamp(u, 0, 1) * total;
+    let i = 1;
+    while (i < len.length - 1 && len[i] < d) i++;
+    const k = (d - len[i - 1]) / Math.max(1e-6, len[i] - len[i - 1]), a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), (b[0] - a[0]) / l, (b[1] - a[1]) / l];
   };
   /** at night the spirit rides each fly-by on the dragon's back (and doesn't ski); waves every 3–6 s */
   let dragon: { t0: number; dur: number; x0: number; x1: number; y0: number; y1: number; dir: number; ph: number; ride: boolean; nextWave: number; waveT0: number } | null = null;
@@ -582,7 +576,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     stats.ride = !!dragon?.ride;
     if (!ski && clock >= nextSki && nightNow) nextSki = clock + rand(12, 20); // no skiing at night (rider on the dragon instead)
     if (!ski && clock >= nextSki) {
-      ski = { t0: clock, dur: rand(7.5, 9.5), path: skiPath(), ph: rand(0, 10), turn: 0, rot: rand(0, 6),
+      ski = { t0: clock, dur: rand(7.6, 8.4), ph: rand(0, 10), turn: 0, rot: rand(0, 6),
         sparks: Array.from({ length: 14 }, () => ({ x: rand(-18, 18), v: rand(25, 60), d: rand(0, 0.35), s: rand(5, 10) })) };
       stats.skiRuns++;
     }
@@ -668,16 +662,16 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       const tp = tEnd - FALL - FRONT; // > 0: teleporting
       if (tp >= TP) { ski = null; nextSki = clock + (forceSki ? rand(3, 5) : rand(12, 20)); }
       else {
-        // ease out to the bottom of the couloir: the last STUMBLE s slide on, decelerating
+        // along the drawn line A → B (arc length), easing out: the last STUMBLE s slide on to B, decelerating
         const e = u < 1 ? u * 0.82 + (1 - (1 - u) * (1 - u)) * 0.18 : 1;
-        const [x0, y, vx, vy] = along(ski.path, Math.min(e, 0.9999));
+        const [x0, y, vx, vy] = along(e);
         const tS = tRun - (ski.dur - STUMBLE); // > 0: stumbling
         const moving = u < 1;
         const carving = moving && tS < 0;
         if (moving) {
-          const seg = Math.floor(clamp(e, 0, 0.9999) * (ski.path.length - 1));
-          if (carving && seg !== ski.turn) { // carving a turn: powder burst
-            ski.turn = seg;
+          const dir = Math.abs(vx) > 0.35 ? Math.sign(vx) : ski.turn;
+          if (carving && dir !== ski.turn) { // switched direction in an S-bend: powder burst
+            ski.turn = dir;
             for (let j = 0; j < 8; j++) skiTrail.push({ x: x0 + rand(-6, 6), y: y + rand(-3, 2), t: clock - rand(0, 0.2), big: rand(0.6, 1) });
           }
           const last = skiTrail[skiTrail.length - 1];
@@ -695,7 +689,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
         const x = x0 + (wob ? Math.sin(tS * 38) * 1.2 * wob : 0);
         const bob = carving ? Math.sin(clock * 7 + ski.ph) * 0.9 : 0;
         const fadeIn = clamp(tRun / (ski.dur * 0.08), 0, 1);
-        if (carving) ski.rot = vx > 0 ? 1 : -1; // last carving direction, kept afterwards
+        if (carving && Math.abs(vx) > 0.2) ski.rot = vx > 0 ? 1 : -1; // last carving direction, kept afterwards
         const right = ski.rot > 0; // sprites face left natively: mirror when carving to the right
         const slope = carving ? Math.atan2(vy, Math.abs(vx) + 1e-3) : 0;
         let rot = (right ? 1 : -1) * clamp(slope * 0.45, 0, 0.32), sx = 1, sy = 1;
