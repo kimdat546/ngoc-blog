@@ -8,7 +8,9 @@ import {
   getChildCategories,
 } from "@/lib/categoryData";
 import { contentfulImageUrl } from "@/lib/gallery";
-import { getPostsByCategoryIds } from "@/lib/blogData";
+import { getPostsByCategoryIds, toPostSummary } from "@/lib/blogData";
+import { isChristmas } from "@/lib/seasonalTheme";
+import XmasCategory from "@/themes/lapland/pages/XmasCategory";
 import { BsCalendar2Heart } from "react-icons/bs";
 import { TbClockHeart } from "react-icons/tb";
 
@@ -55,6 +57,15 @@ export default async function CategoryPage({
   const parent = allCategories.find((c) => c.id === category.parentId) ?? null;
   const allIds = [category.id, ...children.map((c) => c.id)];
   const posts = await getPostsByCategoryIds(allIds);
+
+  if (isChristmas()) {
+    return (
+      <>
+        <XmasCategory category={category} parent={parent} children={children} posts={posts.map((p) => toPostSummary(p))} />
+        <Footer />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-warm-white">

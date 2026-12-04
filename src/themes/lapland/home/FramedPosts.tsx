@@ -29,7 +29,7 @@ export function FramedCard({ post, i }: { post: PostSummary; i: number }) {
           <p className="lp-label text-spruce">{post.category}</p>
           <h3 className="lp-title text-xl text-fjord leading-snug mt-1 line-clamp-2">{post.title}</h3>
           <p className="text-sm text-ink/75 mt-2 line-clamp-3">{post.excerpt}</p>
-          <p className="lp-hand text-birch mt-3">{formatDateVN(post.date)} · {/^\d+$/.test(post.readTime.trim()) ? `${post.readTime.trim()} phút đọc` : post.readTime}</p>
+          <p className="lp-hand text-birch mt-3">{formatDateVN(post.date)} · {/^\d+$/.test((post.readTime ?? "").trim()) ? `${(post.readTime ?? "").trim()} phút đọc` : post.readTime}</p>
         </div>
       </Link>
     </li>

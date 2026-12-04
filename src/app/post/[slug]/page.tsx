@@ -14,6 +14,7 @@ import {
   getPostById,
   getPostBySlug,
   getRelatedPosts,
+  toPostSummary,
 } from "@/lib/blogData";
 import { contentfulImageUrl } from "@/lib/gallery";
 import { BsCalendar2Heart } from "react-icons/bs";
@@ -21,6 +22,8 @@ import { TbClockHeart } from "react-icons/tb";
 import { documentToReactComponents } from "@contentful/rich-text-react-renderer";
 import { BLOCKS, INLINES, Block, Inline } from "@contentful/rich-text-types";
 import type { ReactNode } from "react";
+import { isChristmas } from "@/lib/seasonalTheme";
+import XmasPost from "@/themes/lapland/pages/XmasPost";
 
 // Contentful sys.id: 22-char base62 (alphanumeric, no hyphens). Slugs are kebab-case with hyphens.
 const CONTENTFUL_ID_RE = /^[A-Za-z0-9]{22}$/;
@@ -109,6 +112,75 @@ export default async function PostPage({
     publisher: { "@type": "Organization", name: "My Forest Blog" },
   };
 
+  const excerpt = documentToReactComponents(post.excerptRichText, {
+              renderText: renderColoredText,
+              renderNode: {
+                [BLOCKS.PARAGRAPH]: (
+                  node: Block | Inline,
+                  children: ReactNode
+                ) =>
+                  paragraphHasYouTubeEmbed(node) ? (
+                    <div className="mb-4">{children}</div>
+                  ) : (
+                    <p className="mb-4">{children}</p>
+                  ),
+                [BLOCKS.QUOTE]: (
+                  _node: Block | Inline,
+                  children: ReactNode
+                ) => (
+                  <blockquote className="blog-quote">
+                    <div className="quote-content text-lg leading-relaxed text-forest">
+                      {children}
+                    </div>
+                  </blockquote>
+                ),
+                [INLINES.HYPERLINK]: (
+                  node: Block | Inline,
+                  children: ReactNode
+                ) => {
+                  const uri = (node as Inline).data.uri as string;
+                  const yt = getEmbeddableYouTube(node as Inline);
+                  if (yt) {
+                    return <YouTubeEmbed videoId={yt.videoId} start={yt.start} />;
+                  }
+                  return (
+                    <a
+                      href={uri}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-moss underline underline-offset-2 cursor-pointer hover:text-forest transition-colors break-words"
+                    >
+                      {children}
+                    </a>
+                  );
+                },
+              },
+            });
+
+  if (isChristmas()) {
+    return (
+      <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }}
+      />
+        <XmasPost
+          post={post}
+          excerpt={excerpt}
+          body={<PostContent document={post.contentRichText} />}
+          comments={
+            <>
+              <PostDisclaimer />
+              <CommentSection postSlug={post.slug} postId={post.id} postTitle={post.title} />
+            </>
+          }
+          related={relatedPosts.map((p) => toPostSummary(p))}
+        />
+        <Footer />
+      </>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-warm-white">
       <script
@@ -168,50 +240,7 @@ export default async function PostPage({
 
         <div className="prose prose-lg max-w-none">
           <div className="text-xl text-sage leading-relaxed mb-8">
-            {documentToReactComponents(post.excerptRichText, {
-              renderText: renderColoredText,
-              renderNode: {
-                [BLOCKS.PARAGRAPH]: (
-                  node: Block | Inline,
-                  children: ReactNode
-                ) =>
-                  paragraphHasYouTubeEmbed(node) ? (
-                    <div className="mb-4">{children}</div>
-                  ) : (
-                    <p className="mb-4">{children}</p>
-                  ),
-                [BLOCKS.QUOTE]: (
-                  _node: Block | Inline,
-                  children: ReactNode
-                ) => (
-                  <blockquote className="blog-quote">
-                    <div className="quote-content text-lg leading-relaxed text-forest">
-                      {children}
-                    </div>
-                  </blockquote>
-                ),
-                [INLINES.HYPERLINK]: (
-                  node: Block | Inline,
-                  children: ReactNode
-                ) => {
-                  const uri = (node as Inline).data.uri as string;
-                  const yt = getEmbeddableYouTube(node as Inline);
-                  if (yt) {
-                    return <YouTubeEmbed videoId={yt.videoId} start={yt.start} />;
-                  }
-                  return (
-                    <a
-                      href={uri}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-moss underline underline-offset-2 cursor-pointer hover:text-forest transition-colors break-words"
-                    >
-                      {children}
-                    </a>
-                  );
-                },
-              },
-            })}
+            {excerpt}
           </div>
 
           <PostContent document={post.contentRichText} />
