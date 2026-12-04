@@ -2,14 +2,14 @@
 /* GLSL for the hero compositor. All positions are "frame px" of the 2752×1536
    painting; uStage maps them to CSS px (left, top, scale), uOff adds parallax. */
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
 float hash12(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); vec2 u = f*f*(3.-2.*f);
   return mix(mix(hash12(i), hash12(i+vec2(1,0)), u.x), mix(hash12(i+vec2(0,1)), hash12(i+vec2(1,1)), u.x), u.y); }
 float fbm(vec2 p){ return vnoise(p)*.55 + vnoise(p*2.07+7.3)*.3 + vnoise(p*4.13+1.7)*.15; }
 `;
 
-const WIND = /* glsl */ `
+export const WIND = /* glsl */ `
 uniform float uTime;
 uniform vec4 uGust[2]; // x (frame px), half width, amplitude, -
 /* travelling wind: slow gust field + faster ripple + discrete gust fronts */
@@ -23,7 +23,7 @@ float wind(vec2 p){
 }
 `;
 
-const MAP = /* glsl */ `
+export const MAP = /* glsl */ `
 uniform vec3 uStage; // css left, top, css per frame px
 uniform vec2 uRes;   // css size
 uniform vec2 uOff;   // parallax (css px)
@@ -31,7 +31,7 @@ vec2 toCss(vec2 fp){ return uStage.xy + fp*uStage.z + uOff; }
 vec4 toClip(vec2 css){ vec2 c = css/uRes*2.-1.; return vec4(c.x, -c.y, 0., 1.); }
 `;
 
-const GRADE = /* glsl */ `
+export const GRADE = /* glsl */ `
 uniform vec3 uMul, uAdd; uniform float uSat;
 uniform vec4 uSun;      // css x, y, glow radius, strength
 uniform vec3 uGlowCol; uniform float uGlowK;
