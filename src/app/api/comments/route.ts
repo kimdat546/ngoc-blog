@@ -26,7 +26,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const postSlug = url.searchParams.get("post_slug");
   if (!postSlug) {
-    return NextResponse.json({ error: "Missing post_slug" }, { status: 400 });
+    return NextResponse.json({ error: "Thiếu bài viết" }, { status: 400 });
   }
 
   try {
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ comments });
   } catch (error) {
     console.error("Comments list error:", error);
-    return NextResponse.json({ error: "Failed to load comments" }, { status: 500 });
+    return NextResponse.json({ error: "Chưa tải được lời nhắn" }, { status: 500 });
   }
 }
 
@@ -43,7 +43,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return NextResponse.json({ error: "Dữ liệu gửi lên không hợp lệ" }, { status: 400 });
   }
 
   const { name, email, content, postSlug, postId, postTitle, website, turnstileToken } =
@@ -55,7 +55,7 @@ export async function POST(request: Request) {
   }
 
   if (typeof postSlug !== "string" || !postSlug) {
-    return NextResponse.json({ error: "Missing post" }, { status: 400 });
+    return NextResponse.json({ error: "Thiếu bài viết" }, { status: 400 });
   }
   if (typeof content !== "string" || !content.trim()) {
     return NextResponse.json({ error: "Nội dung không được để trống" }, { status: 400 });
@@ -111,7 +111,7 @@ export async function POST(request: Request) {
       );
     }
     console.error("Comments insert error:", error);
-    return NextResponse.json({ error: "Không thể lưu bình luận" }, { status: 500 });
+    return NextResponse.json({ error: "Chưa lưu được lời nhắn, bạn thử lại sau nha" }, { status: 500 });
   }
 
   // Notify the author (best-effort, do not block the response on failure)

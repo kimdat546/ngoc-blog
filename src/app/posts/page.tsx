@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
-import Footer from "@/components/Footer";
-import PostsBrowser from "@/components/PostsBrowser";
+import { Footer, PostsBrowser } from "@/themes/forest";
 import { getBlogPosts, toPostSummary } from "@/lib/blogData";
 import { getCategories } from "@/lib/categoryData";
 
 export const metadata: Metadata = {
   title: "Tất cả bài viết",
-  description: "Tất cả câu chuyện, bài viết và trải nghiệm trên My Forest Blog.",
+  description: "Tất cả câu chuyện, ghi chép và trải nghiệm trong cuốn sổ tay của Ngọc trên My Forest Blog.",
   alternates: { canonical: "/posts" },
 };
 
@@ -17,7 +16,7 @@ export default async function PostsPage() {
   const [posts, categories] = await Promise.all([getBlogPosts(), getCategories()]);
 
   return (
-    <div className="min-h-screen bg-warm-white">
+    <div className="min-h-screen">
       <PostsBrowser
         posts={posts.map((p) => toPostSummary(p, { withSearchText: true }))}
         categories={categories}

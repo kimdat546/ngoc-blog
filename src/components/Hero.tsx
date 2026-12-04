@@ -1,108 +1,58 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import HeroScene from './hero/HeroScene';
+import { edgeMaskSvg, floatLines, EDGE_SPAN, EDGE_BAND } from './hero/paperEdge';
 
-interface Spirit {
-  id: number;
-  x: number;
-  y: number;
-  delay: number;
-  duration: number;
-}
+// Static, computed once at module load (same shape as the WebGL edge).
+const EDGE_MASK = edgeMaskSvg();
+const LINES = floatLines();
+
+const HELLO = 'Chào bạn, mình là Ngọc ^^';
+// one span per grapheme (NFC keeps Vietnamese letters with their marks)
+const GLYPHS = Array.from(HELLO.normalize('NFC'));
 
 export default function Hero() {
-  const [spirits, setSpirits] = useState<Spirit[]>([]);
-
-  useEffect(() => {
-    const generateSpirits = (): Spirit[] => {
-      return Array.from({ length: 12 }, (_, i) => ({
-        id: i,
-        x: Math.random() * 100,
-        y: Math.random() * 100,
-        delay: Math.random() * 4,
-        duration: 4 + Math.random() * 2
-      }));
-    };
-    setSpirits(generateSpirits());
-  }, []);
-
-  const scrollToSection = (sectionId: string) => {
-    const element = document.getElementById(sectionId);
-    if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
-    }
-  };
-
   return (
     <section
       id="hero"
-      className="relative min-h-screen flex items-center justify-center overflow-hidden"
-      style={{
-        backgroundImage: "url(/images/hero-image1.webp)",
-        backgroundSize: "cover",
-        backgroundPosition: "center",
-        backgroundRepeat: "no-repeat",
-      }}
+      className="relative min-h-svh overflow-hidden bg-[#2f5f8f]"
     >
+      <HeroScene />
 
-      {/* Floating Forest Spirits */}
-      <div className="absolute inset-0">
-        {spirits.map((spirit) => (
-          <div
-            key={spirit.id}
-            className="spirit-orb absolute animate-float"
-            style={{
-              left: `${spirit.x}%`,
-              top: `${spirit.y}%`,
-              animationDelay: `${spirit.delay}s`,
-              animationDuration: `${spirit.duration}s`,
-            }}
-          />
-        ))}
+      {/* Paper edge: paint running dry on the same paper as the sections below (WebGL + DOM) */}
+      <div className="hero-paper-edge" aria-hidden="true">
+        <div className="paper hero-paper-fill" style={{ maskImage: EDGE_MASK, WebkitMaskImage: EDGE_MASK }} />
+        <svg viewBox={`0 0 ${EDGE_SPAN} ${EDGE_BAND}`} width={EDGE_SPAN} height={EDGE_BAND}>
+          {LINES.map((l, i) => (
+            <line key={i} x1={l.x1} x2={l.x2} y1={l.y} y2={l.y} stroke={l.c} strokeOpacity={l.o} strokeWidth={1.2} />
+          ))}
+        </svg>
       </div>
 
-      {/* Main Content */}
-      <div className="relative z-20 text-center max-w-4xl mx-auto px-4 sm:px-6">
-        <div className="mb-6 sm:mb-8 flex justify-center">
-          <div className="w-16 h-16 sm:w-20 sm:h-20 bg-moss rounded-full flex items-center justify-center animate-float">
-            <div className="icon-sparkles !text-2xl sm:!text-3xl text-white"></div>
-          </div>
-        </div>
-
-        <h1 className="text-4xl sm:text-5xl md:text-7xl font-bold text-white mb-4 sm:mb-6 leading-tight [text-shadow:0_0_24px_rgba(0,0,0,0.55),0_0_12px_rgba(0,0,0,0.45)]">
-          Welcome to My
-          <span className="block text-cream">Forest Blog</span>
-        </h1>
-
-        <p className="text-base sm:text-lg md:text-xl text-white mb-6 sm:mb-8 max-w-2xl mx-auto leading-relaxed [text-shadow:0_0_18px_rgba(0,0,0,0.6),0_0_8px_rgba(0,0,0,0.5)] px-4">
-          Join me on a journey through nature-inspired stories, personal
-          adventures, and articles about the magical connections between life
-          and the natural world.
+      {/* Copy: only Ngọc's handwritten hello, written on in the open sky (upper left).
+          The page h1 stays for SEO / screen readers but is visually hidden. */}
+      <div className="hero-copy absolute left-0 top-[max(6rem,16svh)] z-20 px-5 sm:px-[7vw] pointer-events-none portrait:top-[max(5.5rem,11svh)]">
+        <span aria-hidden="true" className="hero-night-scrim" />
+        <h1 className="sr-only">My Forest Blog – Khu rừng nhỏ của những điều dịu dàng</h1>
+        <p className="hero-hello relative font-hand text-cream text-[2.4rem] leading-tight sm:text-6xl lg:text-7xl">
+          <span className="sr-only">{HELLO}</span>
+          <span aria-hidden="true">
+            {GLYPHS.map((g, i) => (
+              <span key={i} className="hw-glyph" style={{ ['--i' as string]: i }}>
+                {g === ' ' ? '\u00a0' : g}
+              </span>
+            ))}
+          </span>
         </p>
-
-        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center px-4">
-          <button
-            onClick={() => scrollToSection("blog")}
-            className="btn-forest text-base sm:text-lg px-6 sm:px-8 py-3 sm:py-4"
-          >
-            <div className="flex items-center justify-center space-x-2">
-              <span>Read My Stories</span>
-              <div className="icon-arrow-right text-base sm:text-lg"></div>
-            </div>
-          </button>
-          <button
-            onClick={() => scrollToSection("about")}
-            className="px-6 sm:px-8 py-3 sm:py-4 text-base sm:text-lg bg-moss border-2 border-moss text-white hover:border-white rounded-full transition-all duration-300"
-          >
-            About Me
-          </button>
-        </div>
       </div>
 
-      {/* Decorative Elements */}
-      <div className="absolute bottom-10 left-1/2 transform -translate-x-1/2 animate-bounce">
-        <div className="icon-chevron-down text-2xl text-sage"></div>
-      </div>
+      {/* scroll cue: a small handwritten note + arrow, the way into the forest */}
+      <a href="#blog" className="hero-cue absolute bottom-7 left-1/2 z-20 -translate-x-1/2 flex flex-col items-center font-hand text-lg text-cream [text-shadow:0_1px_8px_rgba(0,0,0,0.6)]">
+        cuộn xuống nha
+        <svg aria-hidden="true" viewBox="0 0 24 30" width="20" height="26" fill="none" className="mt-0.5">
+          <path d="M12 2 C 10 10, 14 16, 12 26 M5 19 C 8 22, 10 24, 12 27 C 14 23, 16 21, 19 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </a>
     </section>
   );
 }
