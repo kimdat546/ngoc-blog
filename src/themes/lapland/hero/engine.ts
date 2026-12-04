@@ -299,6 +299,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     const sc = sp.h / info('spirit-sled').box[3];
     const [ax, ay] = sp.a, [bx, by] = sp.b;
     const slope = Math.atan2(by - ay, bx - ax);
+    const k0 = sp.h / 170; // offsets were tuned for a 170 px spirit
     let t = spT;
     const frame = (k: SF, x: number, y: number, o: Partial<DrawOpts> = {}) => {
       const b = info(k as Key).box;
@@ -306,7 +307,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       const w = b[2] * sc, h = b[3] * sc;
       const flip = !!o.flip;
       const axu = flip ? 1 - an[0] : an[0];
-      drawSprite({ tex: tex[k], rect: cssRect(null, x - axu * w, y - an[1] * h, w, h, 24), depth: 0.5, pivot: [axu, an[1]], warm: 0.4, ...o });
+      drawSprite({ tex: tex[k], rect: cssRect('fells', x - axu * w, y - an[1] * h, w, h), depth: 0.12, pivot: [axu, an[1]], warm: 0, ...o });
     };
     if (t < SP.wave) {
       const k: SF = Math.floor(t / 0.55) % 2 ? 'spirit-wave' : 'spirit-sled';
@@ -319,27 +320,27 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     if (t < SP.ride) {
       const u = t / SP.ride;
       const e = u * u; // accelerating downhill
-      const x = mix(ax, bx, e), y = mix(ay, by, e) - Math.sin(e * Math.PI) * 10;
+      const x = mix(ax, bx, e), y = mix(ay, by, e) - Math.sin(e * Math.PI) * 10 * k0;
       frame(e > 0.25 ? 'spirit-zoom' : 'spirit-sled', x, y, { angle: slope * 0.8 + Math.sin(time * 18) * 0.015 });
       return;
     }
     t -= SP.ride;
     if (t < SP.flip) {
       const pop = Math.min(1, t / 0.18);
-      frame('spirit-flip', bx + 25, by + 6, { alpha: pop });
+      frame('spirit-flip', bx + 25 * k0, by + 6 * k0, { alpha: pop });
       return;
     }
     t -= SP.flip;
     if (t < SP.dust) {
       // sled lies on its side next to the spirit, who pats the snow off
-      frame('sled', bx + 70, by + 4, { angle: 0.18 });
+      frame('sled', bx + 70 * k0, by + 4 * k0, { angle: 0.18 });
       frame('spirit-dust', bx, by, { angle: Math.sin(time * 9) * 0.03 });
       return;
     }
     t -= SP.dust;
     const u = Math.min(1, t / SP.pull);
     const x = mix(bx, ax, u), y = mix(by, ay, u);
-    frame('spirit-pull', x + 40, y - Math.abs(Math.sin(time * 5)) * 3, { angle: slope * 0.6 });
+    frame('spirit-pull', x + 40 * k0, y - Math.abs(Math.sin(time * 5)) * 3 * k0, { angle: slope * 0.6 });
   };
 
   // ---------------------------------------------------------------- input
@@ -458,6 +459,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     }
 
     drawLayer('fells', { depth: 0.1 });
+    spiritDraw();
     drawLayer('forest', { depth: 0.2 });
     drawSnow(0, 0.33);
     drawLayer('lake', { ice: tex.ice, depth: 0.35 });
@@ -467,7 +469,6 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     const chim = at('cabin', 0.713, 0.03);
     drawPuff(chim, { life: 9, rise: 210, drift: 120, size: 70, color: skyState.night > 0.5 ? [0.55, 0.6, 0.72] : [0.92, 0.93, 0.96], opacity: 0.2 });
     drawLayer('cat', { warm: 0.0 }, time < blinkUntil ? 'cat-closed' : 'cat-open');
-    spiritDraw();
     // Ngọc: breathing (tiny vertical scale about the bench), gaze crossfade
     {
       const p = L().girl;
@@ -476,10 +477,12 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       const r = cssRect('girl', x, y - h * br, w, h * (1 + br));
       if (gaze < 0.99) drawSprite({ tex: tex.girl, rect: r, depth: 0.6, warm: 0.6 });
       if (gaze > 0.01) drawSprite({ tex: tex['girl-gaze'], rect: r, alpha: gaze, depth: 0.6, warm: 0.6 });
-      // mug steam + breath
-      drawPuff(at('girl', 0.535, 0.40), { life: 3.2, rise: 60, drift: 14, size: 9, color: [1, 1, 1], opacity: 0.35 });
-      const mouth = gaze > 0.5 ? at('girl', 0.60, 0.20) : at('girl', 0.585, 0.255);
-      drawPuff(mouth, { life: 5, rise: 30, drift: -40, size: 8, color: [1, 1, 1], opacity: 0.4, burst: 0.32 });
+      // mug steam: thin pale wisps from the rim only
+      drawPuff(at('girl', 0.468, 0.358), { life: 3.6, rise: 75, drift: -6, size: 5, color: [0.97, 0.98, 1], opacity: 0.22 });
+      // breath: a small pale blue-white puff just in front of the mouth, only when it's cold (blue hour / night)
+      // and not while she looks up at the sky; drifts left, away from the face and scarf
+      const cold = Math.max(skyState.night, skyState.blue);
+      if (cold > 0.3 && gaze < 0.2) drawPuff(at('girl', 0.505, 0.238), { life: 7, rise: 8, drift: -26, size: 5, color: [0.88, 0.93, 1], opacity: 0.28 * Math.min(1, (cold - 0.3) * 3), burst: 0.16 });
     }
     // poodle: breathing + hop
     {

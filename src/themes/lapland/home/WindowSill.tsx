@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { currentSky, skyLabel } from '../hero/daycycle';
+import { Garland, Stockings } from './xmas';
 
 const AT_HOME = [
   'nướng bánh quế',
@@ -60,11 +61,13 @@ export default function WindowSill() {
 
   return (
     <section className="lp-sill" aria-label="Bậu cửa sổ">
+      <Garland className="lp-garland-top" />
+      <Stockings className="lp-stockings" />
       <div className="container mx-auto px-5 sm:px-6 py-5 flex flex-col lg:flex-row lg:items-center gap-4 lg:gap-8">
         <div className="flex items-center gap-4 min-w-0">
           <Thermometer />
           <div className="min-w-0">
-            <p className="lp-label text-fjord/80">Ngoài trời {now ? `${now.temp}°C` : '−18°C'} · trong nhà ấm áp</p>
+            <p className="lp-label text-fjord/80">Ngoài trời {now ? `${now.temp}°C` : '−18°C'} · trong nhà ấm áp, đèn cây thông đã bật</p>
             <p className="lp-title text-xl sm:text-2xl text-fjord leading-tight">
               <span className="tabular-nums">{now?.time ?? '--:--'}</span> giờ Việt Nam · {now?.sky ?? 'Mặt trời chỉ ló một chút'}
             </p>

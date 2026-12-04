@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { vnParts } from '@/lib/seasonalTheme';
+import { Bow, Holly } from './xmas';
 
 /** 24 small hand-drawn things, one per window (simple line icons). */
 const ICONS: { d: string; note: string }[] = [
@@ -36,10 +37,17 @@ export default function AdventStrip() {
 
   return (
     <section className="lp-advent" aria-label="Lịch Mùa Vọng">
-      <div className="container mx-auto px-5 sm:px-6 py-6">
-        <div className="flex items-baseline justify-between gap-4 mb-3">
-          <h2 className="lp-title text-2xl text-fjord">{title}</h2>
-          <p className="lp-hand text-birch hidden sm:block">bấm ô hôm nay nhé</p>
+      <div className="container mx-auto px-5 sm:px-6 py-8">
+        <div className="lp-advent-board">
+        <svg viewBox="-20 -14 40 30" className="lp-advent-bow" aria-hidden="true"><Bow s={1} /></svg>
+        <Holly className="lp-advent-holly" />
+        <Holly className="lp-advent-holly is-right" flip />
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 mb-4">
+          <div>
+            <p className="lp-label lp-gold">Lịch Mùa Vọng</p>
+            <h2 className="lp-title text-2xl sm:text-3xl text-snowpaper">{title}</h2>
+          </div>
+          <p className="lp-hand text-lg text-[#f6dca0]">mỗi ngày mở một cánh cửa, bấm ô hôm nay nhé</p>
         </div>
         <ol className="lp-advent-row">
           {NOTES_24.map((it, i) => {
@@ -56,6 +64,7 @@ export default function AdventStrip() {
                   aria-expanded={open === n}
                   onClick={() => setOpen(open === n ? null : n)}
                 >
+                  {lit && <svg viewBox="0 0 24 24" className="lp-advent-icon" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={it.d} /></svg>}
                   <span className="lp-advent-n">{n}</span>
                 </button>
               </li>
@@ -70,6 +79,7 @@ export default function AdventStrip() {
             <p><span className="lp-label">Ngày {open} tháng 12</span><br /><span className="lp-hand text-lg">{NOTES_24[open - 1].note}</span></p>
           </div>
         )}
+        </div>
       </div>
     </section>
   );

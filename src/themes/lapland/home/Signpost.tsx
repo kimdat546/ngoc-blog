@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { Category } from '@/lib/categoryData';
 import Badge from './Badge';
+import { Holly, PresentsPile } from './xmas';
 
 /** "Cột biển gỗ trước nhà": every top-level category is a wooden arrow board; the red mailbox leads to the contact form. */
 export default function Signpost({ categories, counts }: { categories: Category[]; counts: Record<string, number> }) {
@@ -11,13 +12,14 @@ export default function Signpost({ categories, counts }: { categories: Category[
   return (
     <section className="lp-section lp-frost" aria-labelledby="lp-signs">
       <div className="container mx-auto px-5 sm:px-6">
-        <p className="lp-label text-lingonberry">Danh mục</p>
-        <h2 id="lp-signs" className="lp-title lp-h2 text-fjord">Cột biển gỗ trước nhà</h2>
-        <p className="lp-hand text-birch text-lg mt-1">muốn đọc gì thì theo biển nhé</p>
+        <p className="lp-label lp-xlabel text-lingonberry">Danh mục</p>
+        <h2 id="lp-signs" className="lp-title lp-h2 text-fjord">Biển chỉ đường mùa Noel</h2>
+        <p className="lp-hand text-birch text-lg mt-1">muốn đọc gì thì theo biển, nhớ quàng khăn len nhé</p>
         <div className="lp-signyard">
           {posts.map((group, gi) => (
             <div key={gi} className="lp-signpost">
               <span className="lp-post" aria-hidden="true" />
+              <Holly className="lp-post-holly" />
               <ul className="lp-boards">
                 {group.map((c, i) => (
                   <li key={c.id}>
@@ -32,6 +34,7 @@ export default function Signpost({ categories, counts }: { categories: Category[
             </div>
           ))}
           <a href="#contact" className="lp-mailbox-link" aria-label="Tới hộp thư, gửi thư cho Ngọc">
+            <PresentsPile className="lp-yard-presents" />
             <MailboxIcon flagUp={false} className="w-24 h-28" />
             <span className="lp-hand text-birch">thư cho Ngọc</span>
           </a>

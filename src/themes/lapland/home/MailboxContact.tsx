@@ -2,6 +2,7 @@
 
 import { useState, FormEvent } from 'react';
 import { MailboxIcon } from './Signpost';
+import { Holly, PresentsPile } from './xmas';
 
 /** "Bỏ thư vào hộp thư nhà mình": a lined-paper letter next to the red mailbox (flag goes up when sent). */
 export default function MailboxContact() {
@@ -33,10 +34,13 @@ export default function MailboxContact() {
   return (
     <section id="contact" className="lp-section lp-frost" aria-labelledby="lp-mail-h">
       <div className="container mx-auto px-5 sm:px-6 max-w-5xl">
-        <p className="lp-label text-lingonberry">Liên hệ</p>
-        <h2 id="lp-mail-h" className="lp-title lp-h2 text-fjord">Bỏ thư vào hộp thư nhà mình</h2>
+        <p className="lp-label lp-xlabel text-lingonberry">Liên hệ</p>
+        <h2 id="lp-mail-h" className="lp-title lp-h2 text-fjord">Thư gửi mùa Giáng sinh</h2>
+        <p className="lp-hand text-birch text-lg mt-1">bỏ vào hộp thư đỏ, Ngọc đọc bên lò sưởi</p>
         <div className="mt-8 grid gap-8 md:grid-cols-[1fr_180px] items-end">
           <form onSubmit={submit} className="lp-letter">
+            <Holly className="lp-letter-holly" />
+            <span className="lp-letter-stamp" aria-hidden="true" />
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="lp-field"><span>Tên bạn</span><input required value={f.name} onChange={set('name')} autoComplete="name" /></label>
               <label className="lp-field"><span>Email</span><input required type="email" value={f.email} onChange={set('email')} autoComplete="email" /></label>
@@ -52,6 +56,7 @@ export default function MailboxContact() {
           </form>
           <div className="hidden md:flex flex-col items-center">
             <MailboxIcon flagUp={sent} className="w-40 h-48" />
+            <PresentsPile className="w-36 -mt-6" />
           </div>
         </div>
       </div>

@@ -365,3 +365,109 @@ html[data-quiet='1'] .lp-advent-win.is-today { animation: none; }
 }
 
 }
+
+/* ================================================================== Christmas decorations (home/xmas.tsx) */
+@layer components {
+.lp-garland { position: absolute; left: 0; right: 0; top: -6px; height: 92px; overflow: hidden; pointer-events: none; z-index: 2; display: flex; justify-content: center; }
+.lp-garland > svg { flex: none; }
+.lp-has-garland { padding-top: calc(clamp(3.5rem, 2.4rem + 4vw, 6.5rem) + 2.5rem); }
+.lp-sill { padding-top: 4.2rem; }
+.lp-garland-top { top: -14px; }
+@media (max-width: 639px) { .lp-garland > svg { transform: scale(0.72); transform-origin: top center; } .lp-sill { padding-top: 3.2rem; } }
+.lp-stockings { position: absolute; right: max(1rem, calc((100% - 80rem) / 2 + 1.5rem)); bottom: -66px; width: 118px; z-index: 3; pointer-events: none; }
+@media (max-width: 1023px) { .lp-stockings { display: none; } }
+
+/* twinkle / sway / pulse — opacity + transform only */
+.lp-twinkle { animation: lp-twinkle 3.2s ease-in-out infinite; }
+.lp-twinkle-slow { animation-duration: 6s; }
+@keyframes lp-twinkle { 0%, 100% { opacity: 0.15; } 45% { opacity: 0.85; } 60% { opacity: 0.55; } }
+.lp-sway { transform-box: fill-box; transform-origin: 50% 0; animation: lp-sway 4.5s ease-in-out infinite; }
+.lp-sway-slow { animation-duration: 7s; }
+@keyframes lp-sway { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+.lp-pulse { transform-box: fill-box; transform-origin: center; animation: lp-pulse 3.6s ease-in-out infinite; }
+@keyframes lp-pulse { 0%, 100% { opacity: 0.25; transform: scale(0.9); } 50% { opacity: 0.55; transform: scale(1.12); } }
+
+/* headings: gold star on the label, a holly + ribbon flourish under every h2 */
+.lp-gold { color: #c9932e; }
+.lp-night .lp-gold, .lp-advent .lp-gold { color: #f0cf7a; }
+.lp-xlabel::before { content: '✦'; color: #c9932e; margin-right: 0.45em; }
+.lp-night .lp-xlabel::before { color: var(--lp-lantern); }
+.lp-home .lp-h2::after {
+  content: ''; display: block; width: 150px; height: 20px; margin-top: 0.55rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 20'%3E%3Cpath d='M2 10q16-6 32 0t32 0' stroke='%23b3263a' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3Cpath d='M84 10q16-6 32 0t32 0' stroke='%232f6b4a' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3Cpath d='M75 10c-5-6-11-7-17-5l3 2-2 2 4 1-1 3 4-1 2 3 1-3 3 1zM75 10c5-6 11-7 17-5l-3 2 2 2-4 1 1 3-4-1-2 3-1-3-3 1z' fill='%232f6b4a' stroke='%2323382c' stroke-width='.8'/%3E%3Ccircle cx='72' cy='12' r='2.6' fill='%23c0263b'/%3E%3Ccircle cx='78' cy='12' r='2.6' fill='%23b3263a'/%3E%3Ccircle cx='75' cy='15.5' r='2.6' fill='%23d9a63c'/%3E%3C/svg%3E") no-repeat left center / contain;
+}
+
+/* advent: a wooden calendar board with red / green doors and gold numbers */
+.lp-advent { background: var(--lp-frost); }
+.lp-advent-board {
+  position: relative; padding: 1.6rem 1.4rem 1.4rem; border-radius: 14px;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.06) 0 2px, transparent 2px 64px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.04) 0 1px, transparent 1px 7px),
+    linear-gradient(180deg, #8a5a36, #6e4528);
+  border: 4px solid #5a3720; box-shadow: inset 0 0 0 2px rgba(240, 207, 122, 0.35), 0 14px 30px rgba(31, 58, 90, 0.18);
+}
+.lp-advent-board::before { /* snow on top of the board */
+  content: ''; position: absolute; left: 3%; right: 3%; top: -9px; height: 14px; background: #fff; border-radius: 12px 12px 8px 8px; box-shadow: 0 2px 0 #cfe0ec;
+}
+.lp-advent-bow { position: absolute; left: 50%; top: -22px; width: 56px; transform: translateX(-50%); z-index: 1; }
+.lp-advent-holly { position: absolute; left: -14px; top: -18px; width: 58px; z-index: 1; }
+.lp-advent-holly.is-right { left: auto; right: -14px; }
+.lp-advent .lp-advent-win {
+  background: #9e1f32; border: 2px solid #d9a63c; border-radius: 8px;
+  box-shadow: inset 0 0 0 3px #9e1f32, inset 0 0 0 4px rgba(240, 207, 122, 0.6), 0 3px 0 rgba(0, 0, 0, 0.25);
+}
+.lp-advent li:nth-child(even) .lp-advent-win:not(.is-lit) { background: #24563f; box-shadow: inset 0 0 0 3px #24563f, inset 0 0 0 4px rgba(240, 207, 122, 0.6), 0 3px 0 rgba(0, 0, 0, 0.25); }
+.lp-advent .lp-advent-win::before, .lp-advent .lp-advent-win::after { display: none; }
+.lp-advent .lp-advent-n { background: none; color: #f0cf7a; font-size: 0.95rem; }
+.lp-advent .lp-advent-win.is-lit { background: radial-gradient(circle at 50% 55%, #fff4d2, #ffd98a 55%, #e3a645); border-color: #f0cf7a; box-shadow: 0 0 14px rgba(244, 196, 106, 0.55); }
+.lp-advent .lp-advent-win.is-lit .lp-advent-n { position: absolute; right: 4px; bottom: 2px; font-size: 0.68rem; color: #8a5a14; background: none; padding: 0; }
+.lp-advent-icon { width: 58%; height: 58%; color: #8c1c2c; }
+.lp-advent .lp-advent-win.is-today { outline: 3px solid #f0cf7a; outline-offset: 3px; animation: lp-glow 2.4s ease-in-out infinite; }
+.lp-advent .lp-advent-win.is-today::before { display: block; content: '★'; position: absolute; top: -15px; left: 50%; transform: translateX(-50%); width: auto; height: auto; background: none; color: #f4c46a; font-size: 1rem; text-shadow: 0 0 8px rgba(244, 196, 106, 0.9); }
+.lp-advent .lp-advent-pop { border-color: #d9a63c; }
+.lp-advent-pop svg { color: var(--lp-lingonberry); }
+
+/* posts: red bow at the nail, snow on the frame, holly on a corner */
+.lp-frame-wrap::before { display: none; }
+.lp-frame-bow { position: absolute; top: -0.55rem; left: 50%; width: 42px; transform: translateX(-50%); z-index: 3; }
+.lp-frame-snow { position: absolute; top: calc(1.6rem - 8px); left: -4px; right: -4px; width: calc(100% + 8px); height: 15px; z-index: 2; pointer-events: none; }
+.lp-frame-holly { position: absolute; top: calc(1.6rem - 14px); left: -16px; width: 54px; z-index: 3; transform: rotate(-18deg); pointer-events: none; }
+.lp-frame-holly[style] { left: auto; right: -16px; transform: scaleX(-1) rotate(-18deg) !important; }
+
+/* signpost: holly on the post top, presents by the mailbox */
+.lp-post-holly { position: absolute; left: 50%; top: -2.3rem; width: 50px; transform: translateX(-50%); z-index: 2; }
+.lp-yard-presents { width: 92px; margin-bottom: -0.6rem; }
+@media (max-width: 767px) { .lp-post-holly { display: none; } .lp-yard-presents { width: 70px; } }
+
+/* night cards */
+.lp-glow-card { position: relative; }
+.lp-card-holly { position: absolute; right: -10px; top: -14px; width: 50px; z-index: 2; transform: rotate(12deg); }
+
+/* about: wreath decorations + tree */
+.lp-wreath-decor { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; overflow: visible; }
+.lp-about-tree { width: 220px; margin: 0 auto; display: block; }
+@media (max-width: 1023px) { .lp-about-tree { width: 180px; } }
+
+/* contact */
+.lp-letter-holly { position: absolute; left: -18px; top: -22px; width: 60px; transform: rotate(-14deg); }
+.lp-letter-stamp {
+  position: absolute; right: 1rem; top: 0.9rem; width: 46px; height: 56px; border-radius: 3px;
+  background: radial-gradient(circle at 50% 42%, #f0cf7a 0 7px, transparent 8px), linear-gradient(#24563f, #1e4a3a);
+  box-shadow: 0 0 0 3px #fff, 0 0 0 4px rgba(169, 199, 221, 0.8); transform: rotate(4deg);
+}
+.lp-letter-stamp::after { content: '★'; position: absolute; inset: 0; display: grid; place-items: center; color: #b3263a; font-size: 0.9rem; padding-bottom: 6px; }
+
+/* footer: garland + snowy village */
+.lp-garland-footer { position: relative; top: 0; height: 80px; margin-bottom: -60px; }
+.lp-village-wrap { position: relative; margin-top: 1rem; }
+.lp-village { display: block; width: 100%; height: clamp(110px, 12vw, 160px); }
+.lp-village-copy { position: absolute; left: 0; right: 0; bottom: 0.7rem; text-align: center; font-size: 0.75rem; color: var(--lp-fjord); }
+
+/* quiet mode + reduced motion: decorations stay, motion stops */
+html[data-quiet='1'] :is(.lp-twinkle, .lp-sway, .lp-pulse) { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .lp-twinkle, .lp-sway, .lp-pulse { animation: none; }
+}
+}
+.lp-footer-cat { z-index: 3; }

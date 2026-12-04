@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import KnitBand from '../home/KnitBand';
 import { LaplandMark } from '../Logo';
+import { Garland, Village } from '../home/xmas';
 
 export default function LaplandFooter() {
   return (
     <footer className="lp-footer">
       <KnitBand className="text-lingonberry/80" />
+      <Garland dark className="lp-garland-footer" />
       <div className="lp-footer-aurora" aria-hidden="true" />
       <div className="container mx-auto px-5 sm:px-6 py-12 grid gap-10 md:grid-cols-3">
         <div>
@@ -30,7 +32,10 @@ export default function LaplandFooter() {
           <img src="/images/lapland/cat-closed-160.webp" alt="" aria-hidden="true" className="lp-footer-cat" loading="lazy" />
         </div>
       </div>
-      <p className="text-center text-xs text-glacier/70 pb-6">© {new Date().getFullYear()} My Forest Blog</p>
+      <div className="lp-village-wrap">
+        <Village className="lp-village" />
+        <p className="lp-village-copy">© {new Date().getFullYear()} My Forest Blog · Giáng sinh an lành</p>
+      </div>
     </footer>
   );
 }
