@@ -13,6 +13,7 @@ import { grade, vnHour, Grade } from '../gl/daycycle';
 import { noise1, wobble, rand } from '../gl/noise';
 import { compile, createContext, loadTextures, frameLoop, LoopStats, Tex } from '../gl/core';
 import * as S from './shaders';
+import assets from './assets.json';
 
 export interface LadakhGLHandle { dispose(): void }
 export interface LadakhGLOptions {
@@ -214,6 +215,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     'cairn-l': src('cairn-l', L.cairnL.w), 'cairn-r': src('cairn-r', L.cairnR.w), 'cat-open': src('cat-open', L.cat.w), 'cat-closed': src('cat-closed', L.cat.w),
     bike: src('bike', L.bike.w), helmet: src('helmet', L.helmet.w), girl: src('girl', L.girl.w), pup: src('pup', L.pup.w), dragon: src('dragon', L.dragon.w),
     hair: '/images/hero-ladakh/girl-hair.png', shadow: contactShadow(), puff: powderPuff(), spirit: src('spirit', L.spirit.w * 1.5),
+    ...Object.fromEntries((['spirit-stumble', 'spirit-fallen', 'spirit-fallen-front'] as const).map((k) => [k, src(k, (assets.layers[k].box[2] / assets.layers.spirit.box[2]) * L.spirit.w * 1.5)])),
   };
   let disposed = false;
   let texs: Record<string, Tex> | null;
@@ -406,10 +408,23 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       return [centreAt(y) + o, y] as [number, number];
     });
   };
-  const SKI_STOP = 2, TP = 1.15; // stand still, then the teleport (s)
+  // end of run: stumble, sit down hard (fallen), look at the viewer (fallen-front), then the teleport (s)
+  const STUMBLE = 0.7, FALL = 1.2, FRONT = 1.5, TP = 1.15, XFADE = 0.08;
+  type SpiritKey = 'spirit' | 'spirit-stumble' | 'spirit-fallen' | 'spirit-fallen-front';
+  /** all frames share the character scale of spirit-ski (L.spirit.w over its crop): each crop's anchor (snow contact
+   *  under the body/skis, assets.json) lands on the ski frame's anchor so swapping frames doesn't move the feet */
+  const spiritK = L.spirit.w / assets.layers.spirit.box[2];
+  const anchorOf = (k: SpiritKey) => (assets.layers[k] as { anchor: number[] }).anchor;
+  const skiAnchor = anchorOf('spirit'), skiBox = assets.layers.spirit.box;
+  const spiritRect = (k: SpiritKey, x: number, cy: number, flip: boolean): [[number, number, number, number], [number, number]] => {
+    // ski frame: bottom-centre of its crop sits on (x, cy) as before; contact point relative to that
+    const ax = x + (skiAnchor[0] - 0.5) * skiBox[2] * spiritK * (flip ? -1 : 1), ay = cy - (1 - skiAnchor[1]) * skiBox[3] * spiritK;
+    const b = assets.layers[k].box, w = b[2] * spiritK, h = b[3] * spiritK, [u, v] = anchorOf(k), uf = flip ? 1 - u : u;
+    return [[ax - uf * w, ay - v * h, w, h], [uf, v]];
+  };
   const forceSki = new URLSearchParams(window.location.search).has('ski');
   let nextSki = forceSki ? 1 : rand(6, 12);
-  let ski: { t0: number; dur: number; path: [number, number][]; ph: number; turn: number; rot: number; sparks: { x: number; v: number; d: number; s: number }[] } | null = null;
+  let ski: { t0: number; dur: number; path: [number, number][]; ph: number; turn: number; rot: number; thump?: boolean; sparks: { x: number; v: number; d: number; s: number }[] } | null = null;
   const skiTrail: { x: number; y: number; t: number; big?: number }[] = [];
   const cr = (p0: number, p1: number, p2: number, p3: number, t: number) =>
     0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t * t * t);
@@ -619,46 +634,76 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     }
     if (ski) {
       const tRun = clock - ski.t0, u = Math.min(1, tRun / ski.dur);
-      const tEnd = tRun - ski.dur - SKI_STOP; // > 0: teleporting
-      if (tEnd >= TP) { ski = null; nextSki = clock + (forceSki ? rand(3, 5) : rand(12, 20)); }
+      const tEnd = tRun - ski.dur; // > 0: down (fallen, then fallen-front)
+      const tp = tEnd - FALL - FRONT; // > 0: teleporting
+      if (tp >= TP) { ski = null; nextSki = clock + (forceSki ? rand(3, 5) : rand(12, 20)); }
       else {
-        // ease out into the stop at the bottom of the couloir
+        // ease out to the bottom of the couloir: the last STUMBLE s slide on, decelerating
         const e = u < 1 ? u * 0.82 + (1 - (1 - u) * (1 - u)) * 0.18 : 1;
-        const [x, y, vx, vy] = along(ski.path, Math.min(e, 0.9999));
+        const [x0, y, vx, vy] = along(ski.path, Math.min(e, 0.9999));
+        const tS = tRun - (ski.dur - STUMBLE); // > 0: stumbling
         const moving = u < 1;
+        const carving = moving && tS < 0;
         if (moving) {
           const seg = Math.floor(clamp(e, 0, 0.9999) * (ski.path.length - 1));
-          if (seg !== ski.turn) { // carving a turn: powder burst
+          if (carving && seg !== ski.turn) { // carving a turn: powder burst
             ski.turn = seg;
-            for (let j = 0; j < 8; j++) skiTrail.push({ x: x + rand(-6, 6), y: y + rand(-3, 2), t: clock - rand(0, 0.2), big: rand(0.6, 1) });
+            for (let j = 0; j < 8; j++) skiTrail.push({ x: x0 + rand(-6, 6), y: y + rand(-3, 2), t: clock - rand(0, 0.2), big: rand(0.6, 1) });
           }
           const last = skiTrail[skiTrail.length - 1];
-          if (!last || Math.hypot(last.x - x, last.y - y) > 3) skiTrail.push({ x, y: y - 1, t: clock });
+          if (!last || Math.hypot(last.x - x0, last.y - y) > 3) skiTrail.push({ x: x0, y: y - 1, t: clock });
         }
-        const bob = moving ? Math.sin(clock * 7 + ski.ph) * 0.9 : Math.sin(clock * 3.2) * 0.5 - 0.3; // idle: tiny breathing bob
+        if (tEnd > 0 && !ski.thump) { // sat down hard: burst of snow around it
+          ski.thump = true;
+          for (let j = 0; j < 16; j++) {
+            const ang = (j / 16) * Math.PI * 2 + rand(-0.2, 0.2);
+            skiTrail.push({ x: x0 + Math.cos(ang) * rand(6, 16), y: y + Math.sin(ang) * rand(2, 5), t: clock - rand(0, 0.12), big: rand(0.55, 1) });
+          }
+        }
+        // stumble: decaying wobble + shake; fallen: thump squash, little dazed head shake
+        const wob = tS > 0 && tEnd < 0 ? Math.exp(-tS * 1.5) : 0;
+        const x = x0 + (wob ? Math.sin(tS * 38) * 1.2 * wob : 0);
+        const bob = carving ? Math.sin(clock * 7 + ski.ph) * 0.9 : 0;
         const fadeIn = clamp(tRun / (ski.dur * 0.08), 0, 1);
-        const r = rectOf(L.spirit);
-        if (moving) ski.rot = vx > 0 ? 1 : -1; // last carving direction, kept while standing
-        const right = ski.rot > 0; // sprite faces left natively: mirror when carving to the right
-        const slope = moving ? Math.atan2(vy, Math.abs(vx) + 1e-3) : 0;
-        // teleport timeline (s after the stop): circle 0–0.25 expand, flash ~0.2, column 0.15–0.6,
+        if (carving) ski.rot = vx > 0 ? 1 : -1; // last carving direction, kept afterwards
+        const right = ski.rot > 0; // sprites face left natively: mirror when carving to the right
+        const slope = carving ? Math.atan2(vy, Math.abs(vx) + 1e-3) : 0;
+        let rot = (right ? 1 : -1) * clamp(slope * 0.45, 0, 0.32), sx = 1, sy = 1;
+        if (wob) rot += Math.sin(tS * 17) * 0.16 * wob;
+        if (tEnd > 0 && tEnd < FALL) {
+          const q = clamp(tEnd / 0.18, 0, 1), sq = Math.sin(Math.PI * q) * 0.14;
+          sx = 1 + sq * 0.6; sy = 1 - sq;
+          rot += Math.sin((tEnd - 0.45) * 14) * 0.05 * (tEnd > 0.45 && tEnd < 0.95 ? Math.sin(Math.PI * (tEnd - 0.45) / 0.5) : 0);
+        }
+        // teleport timeline (s after fallen-front): circle 0–0.25 expand, flash ~0.2, column 0.15–0.6,
         // spirit shrinks/fades upward 0.2–0.6, sparkles rise, circle fades 0.6–1.1
-        const tp = tEnd;
         stats.skiAt = [st.l + x * st.s, st.t + y * st.s]; // hero-relative CSS px (screenshots)
-        stats.skiPhase = moving ? 'run' : tp < 0 ? 'stop' : 'tp';
+        stats.skiPhase = carving ? 'run' : tEnd < 0 ? 'stumble' : tEnd < FALL ? 'fallen' : tp < 0 ? 'front' : 'tp';
         const shrink = tp > 0.2 ? clamp((tp - 0.2) / 0.4, 0, 1) : 0;
         const sAlpha = fadeIn * (1 - shrink * shrink);
         const glowBase = { depth: PAR.mount, mode: MODE.glow, far: 0.85, glowK: 0 } as const;
         const cy = y + 3; // snow under its feet
         if (tp > -0.15) {
           const grow = clamp((tp + 0.15) / 0.4, 0, 1), ease = 1 - (1 - grow) ** 3;
-          const cw = 64 * (0.25 + 0.75 * ease), fade = tp < 0.6 ? 1 : clamp(1 - (tp - 0.6) / 0.5, 0, 1);
+          const cw = 102 * (0.25 + 0.75 * ease), fade = tp < 0.6 ? 1 : clamp(1 - (tp - 0.6) / 0.5, 0, 1);
           const flash = Math.exp(-(((tp - 0.22) / 0.08) ** 2)) * 1.6;
-          draws.push({ ...glowBase, tex: 'puff', rect: [x - cw / 2, cy - cw * 0.17, cw, cw * 0.34], alpha: fade * Math.min(1, grow * 1.5), wave: [0, clock * 1.6, flash, 0] });
+          draws.push({ ...glowBase, tex: 'puff', rect: [x - cw / 2, cy - cw * 0.17, cw, cw * 0.34], alpha: fade * Math.min(1, grow * 1.5), wave: [0, clock * 1.6, flash, 0.45] });
         }
         if (sAlpha > 0.01) {
-          draws.push({ tex: 'spirit', rect: [x - r[2] / 2, y - r[3] + 3 + bob - shrink * 26, r[2], r[3]], depth: PAR.mount, mode: MODE.ski, far: 0.85, glowK: 0.9,
-            pivot: [0.5, 0.95], flip: right, xf: [0, 0, (right ? 1 : -1) * clamp(slope * 0.45, 0, 0.32), 1 - shrink * 0.85], alpha: sAlpha });
+          // frame + quick crossfade from the previous one (no popping); all registered on the snow contact point
+          const cut = [ski.dur - STUMBLE, ski.dur, ski.dur + FALL];
+          const keys = ['spirit', 'spirit-stumble', 'spirit-fallen', 'spirit-fallen-front'] as const;
+          let i = 0;
+          while (i < cut.length && tRun >= cut[i]) i++;
+          const k = i > 0 ? clamp((tRun - cut[i - 1]) / XFADE, 0, 1) : 1;
+          const layers: [number, number][] = k < 1 ? [[i - 1, 1], [i, k]] : [[i, 1]];
+          for (const [fi, w] of layers) {
+            const [rect, piv] = spiritRect(keys[fi], x, cy, right);
+            // thump squash about the contact point
+            const px = rect[0] + piv[0] * rect[2], py = rect[1] + piv[1] * rect[3], rw = rect[2] * sx, rh = rect[3] * sy;
+            draws.push({ tex: keys[fi], rect: [px - piv[0] * rw, py - piv[1] * rh + bob - shrink * 26, rw, rh], depth: PAR.mount, mode: MODE.ski, far: 0.85, glowK: 0.9,
+              pivot: piv, flip: right, xf: [0, 0, rot, 1 - shrink * 0.85], alpha: sAlpha * w });
+          }
         }
         if (tp > 0.12 && tp < 0.75) { // vertical light column
           const k = Math.sin(Math.PI * clamp((tp - 0.12) / 0.63, 0, 1));
@@ -679,7 +724,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       if (age > life) { skiTrail.splice(i, 1); continue; }
       const k = 1 - age / life, s = p.big ? (20 + age * 28) * p.big : 10 + age * 7;
       // thin powder line (small tight puffs) + a few looser puffs drifting up
-      draws.splice(draws.findIndex((d) => d.tex === 'spirit') >= 0 ? draws.length - 1 : draws.length, 0,
+      draws.splice(draws.findIndex((d) => d.tex.startsWith('spirit')) >= 0 ? draws.length - 1 : draws.length, 0,
         { tex: 'puff', rect: [p.x - s / 2, p.y - s * 0.4 - age * (p.big ? 10 : 3), s, s * 0.65], depth: PAR.mount, mode: MODE.ski, far: 0.85, glowK: 0.9, alpha: Math.min(1, (p.big ? 1.25 : 0.8) * k) });
     }
     draws.push(

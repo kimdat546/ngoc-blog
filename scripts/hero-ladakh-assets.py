@@ -271,7 +271,11 @@ def bike_cutout(name):
     return H.defringe_grey(rgb, a, tuple(bg)), a
 
 
-def flat_cutout(name, tol=14):
+# feet/seat point of each spirit frame in source px (snow contact under the body)
+SPIRIT_ANCHOR = {"spirit": (1400, 1290), "spirit-stumble": (1460, 1270), "spirit-fallen": (1300, 1195), "spirit-fallen-front": (1300, 1195)}
+
+
+def flat_cutout(name, tol=14, near=6):
     """Flat light-grey background: grey reachable from the border = background
     (keeps fine hair strands that rembg would eat)."""
     rgb = H.load(name)
@@ -283,7 +287,7 @@ def flat_cutout(name, tol=14):
     edge = ndi.binary_dilation(bgm, iterations=1) & ~bgm
     a = np.where(bgm, 0.0, np.where(edge, np.clip((d - 8) / 22, 0, 1), 1.0)).astype(np.float32)
     a = no_wm(cv2.GaussianBlur(a, (0, 0), 0.5))
-    a = H.keep_components(a, dilate=6, keep="largest")
+    a = H.keep_components(a, dilate=near, keep="largest")
     return H.defringe_grey(rgb, a, tuple(bg)), a
 
 
@@ -358,6 +362,17 @@ def main():
     if want("spirit"):  # little skiing spirit (faces left), keep fur + powder edge
         rgb, a = flat_cutout("spirit-ski", tol=12)
         H.export("spirit", rgb, a, (80, 120, 180, 260), quality=82)
+    if want("spirit-fall"):  # end-of-run frames, same character scale as spirit-ski:
+        # each crop is registered by its anchor (bottom centre of the body/skis, source px)
+        # so the engine can swap frames without the feet jumping
+        anchors = {"spirit": None, "spirit-stumble": None, "spirit-fallen": None, "spirit-fallen-front": None}
+        for key, srcname in (("spirit-stumble", "spirit-stumble"), ("spirit-fallen", "spirit-fallen"), ("spirit-fallen-front", "spirit-fallen-front")):
+            rgb, a = flat_cutout(srcname, tol=12, near=200)  # keep detached doodles / snow puffs near the body
+            H.export(key, rgb, a, (80, 120, 180, 260), quality=82)
+        for key in anchors:
+            x, y, w, h = H.manifest["layers"][key]["box"]
+            ax, ay = SPIRIT_ANCHOR[key]
+            H.manifest["layers"][key]["anchor"] = [round((ax - x) / w, 4), round((ay - y) / h, 4)]
     if want("spirit-sit"):  # sitting spirit with beanie + scarf (page companions)
         rgb, a = flat_cutout("spirit-sit-scarf", tol=12)
         H.export("spirit-sit", rgb, a, (60, 100, 150), quality=82)

@@ -80,7 +80,7 @@ void main(){
         star = max(star, exp(-pow((dot(q, vec2(cos(th), sin(th))) - .35) / .02, 2.)));
       }
       star *= step(r, .7);
-      a = ring + runes * .85 + star * .6 + exp(-r * r * 5.) * .35 + uWave.z * exp(-r * r * 2.5);
+      a = (ring + runes * .85 + star * .6 + exp(-r * r * 5.) * .35) * (1. + uWave.w) + uWave.z * exp(-r * r * 2.5);
     } else if (uWave.x < 1.5) { // light column, bright at the foot, fading upward
       a = exp(-q.x * q.x * 7.) * pow(vUv.y, 1.6) * 1.3 + exp(-q.x * q.x * 60.) * vUv.y * .8;
     } else { // sparkle: soft dot + 4-point glint
@@ -92,7 +92,7 @@ void main(){
     a *= uAlpha;
     if (a <= .002) discard;
     vec3 rgb = mix(col, vec3(1), clamp(a - .8, 0., 1.) * .7) * min(a, 1.8);
-    o = vec4(rgb, min(a, 1.) * .35); // a little cover so the teal reads on white snow, rest additive
+    o = vec4(rgb, min(a, 1.) * (uWave.x < .5 ? .5 : .35)); // a little cover so the teal reads on white snow, rest additive
     return;
   }
   vec2 uv = vUv;
