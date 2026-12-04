@@ -839,9 +839,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       { tex: 'grass', rect: rectOf(L.grass), depth: 0.95, mode: MODE.grass, far: 0.25, glowK: 0.3, margin: 40 },
       { tex: frame ? `spirit:${frame}` : 'spirit', rect: spR, depth: 0.95, mode: MODE.char, far: 0.3, glowK: 0.3, boil: true, pivot: [0.5, 1],
         xf: [0, 0, (spirit.rot + (spirit.moving ? 0 : look(spR[0] + spR[2] / 2) * 8) - w0 * 2 + wobble(clock * 0.4, 7) * 1.5) * DEG, 1], flip: spirit.flip },
-      { tex: 'grass', rect: [L.grass.x, L.grass.y - 34, L.grass.w, L.grass.w * aspect('grass')], depth: 0.95, mode: MODE.grass, far: 0.25, glowK: 0.3, margin: 40,
-        // tight tuft over the feet only (a wider window showed the shifted grass's pale top edge as a halo)
-        mask: [spR[0] + spR[2] / 2, spR[1] + spR[3] * 1.0, spR[2] * 0.7, spR[3] * 0.2] },
+      // (no grass tuft over the spirit's feet: the soft-masked grass overdraw read as a pale haze; the crisp blades cover its toes)
       'blades',
       'flies',
     );
