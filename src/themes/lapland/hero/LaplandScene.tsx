@@ -22,8 +22,8 @@ const SKY_TABLE = Array.from({ length: 145 }, (_, i) => {
  * Self-contained (inlined into the pre-paint script with toString); `G` is gradeAt.
  */
 function applyStageLight(G: typeof gradeAt, n: number, b: number, l: number, gaze: boolean, warm: number) {
-  const m = (id: string, w: number) => {
-    const g = G(n, b, 0.5, w, l);
+  const m = (id: string, w: number, nn = n) => {
+    const g = G(nn, b, 0.5, w, l);
     // + average of the shader's aurora-green spill on bright snow (aurora ≈ night here)
     [0.03, 0.14, 0.1].forEach((v, i) => { g.mul[i] += v * n * 0.45; });
     const el = document.getElementById(id);
@@ -31,6 +31,7 @@ function applyStageLight(G: typeof gradeAt, n: number, b: number, l: number, gaz
   };
   m('lp-g-m', 0);
   m('lp-gw-m', warm);
+  m('lp-gi-m', 0, n * 0.35); // lit night igloo: lightly graded so its glow stays warm (as the GL engine)
   let st = document.getElementById('lp-sky-css');
   if (!st) { st = document.createElement('style'); st.id = 'lp-sky-css'; document.head.appendChild(st); }
   const bl = b * (1 - n);
@@ -115,6 +116,16 @@ function Stage({ mode }: { mode: Mode }) {
             <Layer key="cabin" mode={mode} p={p} className="lp-only-lit lp-cabin-lit" />,
           ];
         }
+        if (id === 'igloo') {
+          // day painting graded; the lit night painting (same outline) + its fairy lights fade in over it
+          return [
+            <Layer key="igloo" mode={mode} p={p} className="lp-shade" />,
+            <Layer key="igloo-night" mode={mode} p={{ ...p, key: 'igloo-night' }} className="lp-only-night lp-shade-igloo" />,
+            ...(['igloo-lights-0', 'igloo-lights-1', 'igloo-lights-2'] as const).map((k) => (
+              <Layer key={k} mode={mode} p={{ ...p, key: k }} className="lp-only-night" />
+            )),
+          ];
+        }
         if (id === 'girl') {
           // both frames: the night 'gaze' one is display:none by day (so lazy = never fetched) and
           // replaces the normal frame outright at night (never both: the heads sit differently)
@@ -197,6 +208,7 @@ export default function LaplandScene() {
       <svg width="0" height="0" className="lp-grade-defs" aria-hidden="true">
         <filter id="lp-g" colorInterpolationFilters="sRGB"><feColorMatrix id="lp-g-m" type="matrix" suppressHydrationWarning /></filter>
         <filter id="lp-gw" colorInterpolationFilters="sRGB"><feColorMatrix id="lp-gw-m" type="matrix" suppressHydrationWarning /></filter>
+        <filter id="lp-gi" colorInterpolationFilters="sRGB"><feColorMatrix id="lp-gi-m" type="matrix" suppressHydrationWarning /></filter>
       </svg>
       <script dangerouslySetInnerHTML={{ __html: SKY_PRE }} />
       <Stage mode="land" />

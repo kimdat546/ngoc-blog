@@ -24,27 +24,32 @@ function save(p: Saved) {
   } catch {}
 }
 
-/** Mounted from the root layout in the Christmas theme; renders into the home hero (#hero) only. */
+/**
+ * Christmas-theme music: one persistent audio element + state, mounted from the root layout (App
+ * Router layouts survive client navigations, so music keeps playing between pages). On the home page
+ * the painted gramophone sits on the hero bench (portal into #hero); elsewhere a small fixed
+ * mini-gramophone in the bottom-left corner opens the same record picker. Never autoplays; on/off,
+ * volume and track live in localStorage `lp-music` (after a hard reload the label says "Nghe tiếp").
+ */
 export default function Gramophone() {
   const [hero, setHero] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    const find = () => setHero(document.getElementById('hero'));
+    const find = () => setHero((h) => { const n = document.getElementById('hero'); return n === h ? h : n; });
     find();
     // client navigation in/out of the home page
     const mo = new MutationObserver(find);
-    mo.observe(document.body, { childList: true, subtree: true });
-    return () => mo.disconnect();
+    mo.observe(document.body, { childList: true });
+    const main = document.querySelector('body > main') ?? document.body;
+    if (main !== document.body) mo.observe(main, { childList: true });
+    const t = window.setInterval(find, 1000);
+    return () => { mo.disconnect(); window.clearInterval(t); };
   }, []);
-  if (!hero) return null;
-  return createPortal(<HeroGramophone hero={hero} />, hero);
+  return <Player hero={hero} />;
 }
 
-/**
- * Painted gramophone on the bench beside Ngọc (DOM overlay in hero frame px, follows the bench
- * layer's parallax and the hour's light). Click → record picker; picking a record swaps it onto the
- * turntable and plays. Never autoplays; on/off, volume and track live in localStorage `lp-music`.
- */
-function HeroGramophone({ hero }: { hero: HTMLElement }) {
+type Geo = { x: number; y: number; w: number; h: number; heroW: number; heroH: number };
+
+function Player({ hero }: { hero: HTMLElement | null }) {
   const box = useRef<HTMLDivElement>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const slider = useRef<HTMLSpanElement>(null);
@@ -57,7 +62,7 @@ function HeroGramophone({ hero }: { hero: HTMLElement }) {
   const noteAnim = useRef<ReturnType<Anime['animate']> | null>(null);
   const reduced = useRef(false);
 
-  const [geo, setGeo] = useState<{ x: number; y: number; w: number; h: number; heroW: number; heroH: number } | null>(null);
+  const [geo, setGeo] = useState<Geo | null>(null);
   const [playing, setPlaying] = useState(false);
   const [track, setTrack] = useState(0);
   const [vol, setVol] = useState(0.6);
@@ -69,6 +74,8 @@ function HeroGramophone({ hero }: { hero: HTMLElement }) {
 
   // ------------------------------------------------------------ placement (same mapping as the hero engine)
   useLayoutEffect(() => {
+    setOpen(false);
+    if (!hero) { setGeo(null); return; }
     const measure = () => {
       const r = hero.getBoundingClientRect();
       const W = Math.max(1, r.width), H = Math.max(1, r.height);
@@ -89,6 +96,7 @@ function HeroGramophone({ hero }: { hero: HTMLElement }) {
 
   // parallax: follow the bench layer (the GL engine publishes its smoothed offset in __heroGL)
   useEffect(() => {
+    if (!hero) return;
     let raf = 0, visible = true, lx = NaN, ly = NaN;
     const io = new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible) raf ||= requestAnimationFrame(tick); });
     io.observe(hero);
@@ -138,6 +146,8 @@ function HeroGramophone({ hero }: { hero: HTMLElement }) {
     async (on: boolean) => {
       if (reduced.current || !disc.current || !notes.current) return;
       const A = await getAnime();
+      // the view (bench ↔ mini) was swapped: rebuild the animations on the new elements
+      if (spin.current && !spin.current.targets.includes(disc.current)) { spin.current.revert(); spin.current = null; noteAnim.current = null; }
       if (!spin.current) {
         spin.current = A.animate(disc.current, { rotate: '1turn', duration: 1800, ease: 'linear', loop: true, autoplay: false });
       }
@@ -189,6 +199,14 @@ function HeroGramophone({ hero }: { hero: HTMLElement }) {
       a.pause();
     };
   }, [el, motion]);
+
+  // view swapped (home ↔ other page) while playing: start the spin/notes on the new elements
+  const viewKey = hero ? 'hero' : 'mini';
+  const playingNow = useRef(false);
+  playingNow.current = playing;
+  useEffect(() => {
+    if (playingNow.current) motion(true);
+  }, [viewKey, motion]);
 
   const playTrack = useCallback(
     (i: number) => {
@@ -291,75 +309,101 @@ function HeroGramophone({ hero }: { hero: HTMLElement }) {
     };
   }, [open, closePicker, getAnime]);
 
-  if (!geo) return null;
-  const PW = Math.min(340, geo.heroW - 16);
-  const pLeft = Math.max(8, Math.min(geo.x, geo.heroW - PW - 8));
-  const pBottom = geo.heroH - geo.y + 8;
+  if (hero && !geo) return null;
   const cur = TRACKS[track];
+  const mini = !hero;
 
-  return (
-    <div className="lp-gramo-layer">
-      <div ref={box} className={`lp-gramo${playing ? ' is-playing' : ''}`} style={{ left: geo.x, top: geo.y, width: geo.w, height: geo.h, ['--gx' as string]: `${geo.x}px` }}>
-        <button
-          ref={btn}
-          type="button"
-          className="lp-gramo-btn"
-          onClick={() => (open ? closePicker() : setOpen(true))}
-          aria-haspopup="dialog"
-          aria-expanded={open}
-          aria-label={`Máy hát: chọn đĩa nhạc Giáng sinh${playing ? ` (đang phát ${cur.title})` : ''}`}
-          title={playing ? `♪ ${cur.title}` : 'Chọn một đĩa nhạc Giáng sinh'}
-        >
-          <span className="lp-gramo-lit">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="lp-gramo-body" src="/images/lapland/xmas-gramophone-200.webp" srcSet="/images/lapland/xmas-gramophone-200.webp 200w, /images/lapland/xmas-gramophone-320.webp 320w" sizes={`${Math.round(geo.w)}px`} alt="" draggable={false} decoding="async" />
-            <span className="lp-gramo-plate" aria-hidden="true">
-              <span ref={slider} className={`lp-gramo-slider${wasOn || playing ? ' has-disc' : ''}`}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img ref={disc} className="lp-gramo-disc" src="/images/lapland/xmas-record-200.webp" alt="" draggable={false} style={{ filter: `hue-rotate(${cur.hue}deg)` }} />
-              </span>
+  const art = (
+    <div
+      ref={box}
+      className={`lp-gramo${playing ? ' is-playing' : ''}${mini ? ' is-mini' : ''}`}
+      style={geo && !mini ? { left: geo.x, top: geo.y, width: geo.w, height: geo.h, ['--gx' as string]: `${geo.x}px` } : undefined}
+    >
+      <button
+        ref={btn}
+        type="button"
+        className="lp-gramo-btn"
+        onClick={() => (open ? closePicker() : setOpen(true))}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={`Máy hát: chọn đĩa nhạc Giáng sinh${playing ? ` (đang phát ${cur.title})` : ''}`}
+        title={playing ? `♪ ${cur.title}` : 'Chọn một đĩa nhạc Giáng sinh'}
+      >
+        <span className="lp-gramo-lit">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="lp-gramo-body" src="/images/lapland/xmas-gramophone-200.webp" srcSet="/images/lapland/xmas-gramophone-200.webp 200w, /images/lapland/xmas-gramophone-320.webp 320w" sizes={mini ? '80px' : `${Math.round(geo?.w ?? 100)}px`} alt="" draggable={false} decoding="async" />
+          <span className="lp-gramo-plate" aria-hidden="true">
+            <span ref={slider} className={`lp-gramo-slider${wasOn || playing ? ' has-disc' : ''}`}>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img ref={disc} className="lp-gramo-disc" src="/images/lapland/xmas-record-200.webp" alt="" draggable={false} style={{ filter: `hue-rotate(${cur.hue}deg)` }} />
             </span>
           </span>
-          <span ref={notes} className="lp-gramo-notes" aria-hidden="true">
-            {[1, 2, 3].map((n) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={n} className="lp-gramo-note" src={`/images/lapland/xmas-note-${n}-64.webp`} alt="" draggable={false} />
-            ))}
-          </span>
-          {!open && (playing || wasOn) && <span className={`lp-gramo-tag${geo.x < 70 ? ' is-edge' : ''}`}>{playing ? `♪ ${cur.title}` : 'Bấm để nghe tiếp'}</span>}
-        </button>
-      </div>
+        </span>
+        <span ref={notes} className="lp-gramo-notes" aria-hidden="true">
+          {[1, 2, 3].map((n) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key={n} className="lp-gramo-note" src={`/images/lapland/xmas-note-${n}-64.webp`} alt="" draggable={false} />
+          ))}
+        </span>
+        {!open && (playing || wasOn) && (
+          <span className={`lp-gramo-tag${mini || (geo && geo.x < 70) ? ' is-edge' : ''}`}>{playing ? `♪ ${cur.title}` : `Nghe tiếp: ${cur.title}`}</span>
+        )}
+      </button>
+    </div>
+  );
 
-      {open && (
-        <div ref={picker} className="lp-picker" role="dialog" aria-label="Chọn đĩa nhạc Giáng sinh" style={{ left: pLeft, bottom: pBottom, width: PW }}>
-          <p className="lp-picker-title">Chọn một đĩa nhạc</p>
-          <div className="lp-picker-recs">
-            {TRACKS.map((t, i) => (
-              <button
-                key={t.src}
-                type="button"
-                className={`lp-rec${i === track ? ' is-current' : ''}`}
-                onClick={() => pick(i)}
-                disabled={busy}
-                aria-current={i === track ? 'true' : undefined}
-                aria-label={`${t.title}${i === track ? (playing ? ' (đang phát)' : ' (đĩa đang đặt)') : ''}`}
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/images/lapland/xmas-record-200.webp" alt="" style={{ filter: `hue-rotate(${t.hue}deg)` }} draggable={false} />
-                <span className="lp-rec-title">{t.title}</span>
-                {i === track && <span className="lp-rec-mark">{playing ? '♪ đang phát' : 'trên máy'}</span>}
-              </button>
-            ))}
-          </div>
-          <div className="lp-picker-bar">
-            <button type="button" className="lp-picker-play" onClick={toggle} aria-pressed={playing} disabled={busy}>
-              {playing ? '❚❚ Tạm dừng' : '▶ Phát'}
-            </button>
-            <input className="lp-picker-vol" type="range" min={0} max={1} step={0.05} value={vol} aria-label="Âm lượng" onChange={(e) => { const v = +e.target.value; setVol(v); save({ vol: v }); }} />
-            <a className="lp-picker-credit" href="/audio/xmas/CREDITS.txt" target="_blank" rel="noopener" title="Bản thu của ban nhạc Không quân Hoa Kỳ, thuộc phạm vi công cộng">nguồn nhạc</a>
-          </div>
-        </div>
-      )}
+  let pickStyle: React.CSSProperties;
+  if (geo && !mini) {
+    const PW = Math.min(340, geo.heroW - 16);
+    pickStyle = { left: Math.max(8, Math.min(geo.x, geo.heroW - PW - 8)), bottom: geo.heroH - geo.y + 8, width: PW };
+  } else {
+    pickStyle = { width: 'min(340px, calc(100vw - 16px))' };
+  }
+
+  const pickerEl = open && (
+    <div ref={picker} className={`lp-picker${mini ? ' is-mini' : ''}`} role="dialog" aria-label="Chọn đĩa nhạc Giáng sinh" style={pickStyle}>
+      <p className="lp-picker-title">Chọn một đĩa nhạc</p>
+      <div className="lp-picker-recs">
+        {TRACKS.map((t, i) => (
+          <button
+            key={t.src}
+            type="button"
+            className={`lp-rec${i === track ? ' is-current' : ''}`}
+            onClick={() => pick(i)}
+            disabled={busy}
+            aria-current={i === track ? 'true' : undefined}
+            aria-label={`${t.title}${i === track ? (playing ? ' (đang phát)' : ' (đĩa đang đặt)') : ''}`}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/images/lapland/xmas-record-200.webp" alt="" style={{ filter: `hue-rotate(${t.hue}deg)` }} draggable={false} />
+            <span className="lp-rec-title">{t.title}</span>
+            {i === track && <span className="lp-rec-mark">{playing ? '♪ đang phát' : 'trên máy'}</span>}
+          </button>
+        ))}
+      </div>
+      <div className="lp-picker-bar">
+        <button type="button" className="lp-picker-play" onClick={toggle} aria-pressed={playing} disabled={busy}>
+          {playing ? '❚❚ Tạm dừng' : '▶ Phát'}
+        </button>
+        <input className="lp-picker-vol" type="range" min={0} max={1} step={0.05} value={vol} aria-label="Âm lượng" onChange={(e) => { const v = +e.target.value; setVol(v); save({ vol: v }); }} />
+        <a className="lp-picker-credit" href="/audio/xmas/CREDITS.txt" target="_blank" rel="noopener" title="Bản thu của ban nhạc Không quân Hoa Kỳ, thuộc phạm vi công cộng">nguồn nhạc</a>
+      </div>
+    </div>
+  );
+
+  if (hero) {
+    return createPortal(
+      <div className="lp-gramo-layer">
+        {art}
+        {pickerEl}
+      </div>,
+      hero,
+    );
+  }
+  return (
+    <div className="lp-gramo-mini">
+      {pickerEl}
+      {art}
     </div>
   );
 }

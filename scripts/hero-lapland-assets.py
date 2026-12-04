@@ -417,6 +417,164 @@ def build_dragon_wear():
         export(key, rgb, a, (128, 256, 384), quality=84)
 
 
+def keyed_region(src, region, n_keep=1, dilate=6, erode=1):
+    """Key one region of a sheet: magenta everywhere else, largest component(s) only, no watermark
+    circle (separate sparkles are dropped by keep_components because they don't touch the art)."""
+    x0, y0, x1, y1 = region
+    rgb = np.zeros_like(src)
+    rgb[..., 0] = 255; rgb[..., 2] = 255
+    rgb[y0:y1, x0:x1] = src[y0:y1, x0:x1]
+    a = magenta_key(rgb)
+    a = keep_components(a, dilate=dilate, n_keep=n_keep)
+    a = erode_alpha(a, erode)
+    col = unmix_despill(rgb, a)
+    return despill_light(col, a), a
+
+
+def build_reindeer():
+    """Reindeer pair (owner sheet `reindeer-sheet`, all facing left): adult standing, the same adult
+    grazing, a calf. The sparkle sits right next to the calf's hind hoof, so no watermark circle is cut:
+    the calf is keyed as its own largest component and the detached sparkle falls away.
+    Stand/graze share one crop size aligned on the hind hooves + rump (`reindeer-stand` / `reindeer-graze`
+    swap in place); `foot` is the hoof line (v) and the body centre (u) for placement."""
+    if not want("reindeer"):
+        return
+    src = load("reindeer-sheet")
+    cuts = {
+        "reindeer-stand": keyed_region(src, (100, 40, 1000, 1040)),
+        "reindeer-graze": keyed_region(src, (1040, 520, 2030, 1150)),
+    }
+    calf = keyed_region(src, (2120, 900, 2620, 1480))
+    # align stand and graze on the rump (right edge) and the hoof line (bottom)
+    bb = {k: bbox(a) for k, (_, a) in cuts.items()}
+    wmax = max(b[2] - b[0] for b in bb.values())
+    hmax = max(b[3] - b[1] for b in bb.values())
+    for k, (rgb, a) in cuts.items():
+        x0, y0, x1, y1 = bb[k]
+        box = (x1 - wmax, y1 - hmax, x1, y1)
+        pad = max(0, -box[0]), max(0, -box[1])
+        if pad != (0, 0):  # out of the sheet: pad with transparent pixels
+            rgb = np.pad(rgb, ((pad[1], 0), (pad[0], 0), (0, 0)))
+            a = np.pad(a, ((pad[1], 0), (pad[0], 0)))
+            box = (box[0] + pad[0], box[1] + pad[1], box[2] + pad[0], box[3] + pad[1])
+        export(k, rgb, a, (160, 240, 360, 540), box=box, quality=84)
+    rgb, a = calf
+    export("reindeer-calf", rgb, a, (120, 160, 240, 360), quality=84)
+
+
+def build_igloo():
+    """Glass igloo, day (left half of `igloo-sheet`) and lit at night (right half). The two paintings
+    share the outline but not the position: the night half is shifted onto the day one by
+    phase correlation of the alpha masks, then both are cut with one box so they cross-fade in place.
+    `igloo-lights`: just the fairy-light specks of the night painting (small bright warm blobs), split
+    by blob id into the R/G/B channels (3 twinkle groups) for the engine."""
+    if not want("igloo"):
+        return
+    src = load("igloo-sheet")
+    day = keyed_region(src, (0, 0, W // 2, H))
+    nig = keyed_region(src, (W // 2, 0, W, H))
+    a0, a1 = day[1], nig[1]
+    (dx, dy), _ = cv2.phaseCorrelate(a0.astype(np.float32), a1.astype(np.float32))
+    M = np.float32([[1, 0, -dx], [0, 1, -dy]])
+    sh = lambda im: cv2.warpAffine(im.astype(np.float32), M, (W, H), flags=cv2.INTER_LINEAR, borderValue=0)
+    nrgb, na = sh(nig[0]), sh(a1)
+    print(f"igloo night->day shift {dx:.1f},{dy:.1f}")
+    b0, b1 = bbox(a0), bbox(na)
+    box = (min(b0[0], b1[0]), min(b0[1], b1[1]), max(b0[2], b1[2]), max(b0[3], b1[3]))
+    export("igloo-day", day[0], a0, (160, 240, 360, 540), box=box, quality=84)
+    export("igloo-night", nrgb, na, (160, 240, 360, 540), box=box, quality=84)
+    # fairy lights: bright, warm, much lighter than the local paint, small blobs
+    lum = nrgb.mean(2)
+    loc = cv2.GaussianBlur(lum, (0, 0), 9)
+    r, g, b = nrgb[..., 0], nrgb[..., 1], nrgb[..., 2]
+    spec = (lum > 215) & (lum - loc > 18) & (r >= b) & (na > 0.9)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(spec.astype(np.uint8), 8)
+    groups = [np.zeros((H, W), np.float32) for _ in range(3)]
+    kept = 0
+    for i in range(1, n):
+        if 2 <= st[i, cv2.CC_STAT_AREA] <= 140:
+            groups[i % 3][lab == i] = 1
+            kept += 1
+    print("igloo lights", kept)
+    warm = np.zeros((H, W, 3), np.float32)
+    warm[...] = (255, 226, 150)
+    for gi, gm in enumerate(groups):
+        core = cv2.dilate(gm, np.ones((3, 3), np.uint8))
+        halo = cv2.GaussianBlur(cv2.dilate(gm, np.ones((5, 5), np.uint8)), (0, 0), 4) * 0.55
+        la = np.maximum(core, halo).clip(0, 1)
+        export(f"igloo-lights-{gi}", warm, la, (160, 240, 360, 540), box=box, quality=80)
+
+
+def build_port_ground():
+    """Painted snowy foreground for the portrait frame (`ground-portrait`, 1536x2752, top half magenta).
+    The 4-point sparkle at ~(1421, 2642) is inpainted with its star shape only (a lingonberry sits in its
+    upper-right notch). `port-ground-front`: the bottom drift with the berries, same pixels, drawn in
+    front of the characters (it replaces the snowbank in the portrait frame)."""
+    if not want("port-ground"):
+        return
+    rgb = load("ground-portrait")
+    cx, cy, R, r = 1421, 2642, 50, 11
+    star = np.array([[cx, cy - R], [cx + r, cy - r], [cx + R, cy], [cx + r, cy + r], [cx, cy + R], [cx - r, cy + r], [cx - R, cy], [cx - r, cy - r]], np.int32)
+    m = np.zeros(rgb.shape[:2], np.uint8)
+    cv2.fillPoly(m, [star], 255)
+    m = cv2.dilate(m, np.ones((5, 5), np.uint8))
+    rgb = cv2.inpaint(rgb.clip(0, 255).astype(np.uint8), m, 7, cv2.INPAINT_TELEA).astype(np.float32)
+    a = keep_components(magenta_key(rgb), dilate=6, n_keep=1)
+    a = erode_alpha(a, 1)
+    col = despill_light(unmix_despill(rgb, a), a)
+    export("port-ground", col, a, (360, 540, 720, 1080), quality=68)
+    fa = a.copy()
+    fa[:FRONT_Y] = 0
+    ramp = np.clip((np.arange(H_PG) - FRONT_Y) / 40.0, 0, 1)[:, None]
+    fa = fa * ramp
+    export("port-ground-front", col, fa, (360, 540, 720, 1080), box=(0, FRONT_Y, rgb.shape[1], rgb.shape[0]), quality=68)
+    lay_p = ROOT / "src/themes/lapland/hero/layout.json"
+    L = json.loads(lay_p.read_text())
+    apply_port_ground(L)
+    lay_p.write_text(json.dumps(L, indent=2))
+
+
+H_PG = 2752
+# portrait frame with the painted ground: fells/forest raised onto its horizon, smaller cabin on the far
+# snow, bench in the open middle, poodle on the right, reindeer pair + igloo by the lake (left)
+PORT_DY = -390
+PORT_GROUND = {
+    "cabin": {"key": "cabin", "x": 620, "y": 880, "w": 640},
+    "girl": {"key": "girl", "x": 270, "y": 1380, "w": 760},
+    "poodle": {"key": "poodle", "x": 870, "y": 1760, "w": 270},
+}
+
+
+def apply_port_ground(L):
+    """Point the portrait lake/snowbank at the painted ground and move the rest onto it (idempotent:
+    fells/forest are offset from their uncropped port.src placements)."""
+    if "port-ground" not in manifest["layers"]:
+        return
+    P = L["port"]["layers"]
+    g, gf = manifest["layers"]["port-ground"]["box"], manifest["layers"]["port-ground-front"]["box"]
+    fw, fh = L["port"]["frame"]
+    sc = fw / g[2]
+    gy = fh - g[3] * sc
+    P["lake"] = {"key": "port-ground", "x": 0, "y": round(gy, 1), "w": fw}
+    P["snowbank"] = {"key": "port-ground-front", "x": 0, "y": round(gy + (gf[1] - g[1]) * sc, 1), "w": fw}
+    for lid in ("fells", "forest"):
+        if not P[lid]["key"].startswith("port-"):
+            continue
+        base = L["port"].get("ground_base", {}).get(lid)
+        if base is None:
+            L["port"].setdefault("ground_base", {})[lid] = base = P[lid]["y"]
+        P[lid]["y"] = base + PORT_DY
+    P.update(json.loads(json.dumps(PORT_GROUND)))
+    c = P["cabin"]
+    P["cat"] = {"key": "cat-open", "x": round(c["x"] + 0.1767 * c["w"], 1), "y": round(c["y"] + 0.4233 * c["w"], 1), "w": round(0.1209 * c["w"], 1)}
+    sp = L["port"]["spirit"]
+    if "ground_base" in L["port"] and "spirit" not in L["port"]["ground_base"]:
+        L["port"]["ground_base"]["spirit"] = [sp["a"][1], sp["b"][1]]
+    ya, yb = L["port"]["ground_base"]["spirit"]
+    sp["a"][1], sp["b"][1] = ya + PORT_DY, yb + PORT_DY
+FRONT_Y = 2400  # top of the front drift in ground-portrait px (tuned against the bench placement)
+
+
 PORT_BANDS = ("sky", "fells", "forest", "lake", "spruceL", "spruceR", "snowbank")
 
 
@@ -471,6 +629,7 @@ def build_port_crops():
             nim = np.asarray(Image.open(TMP / "cut-sky-night.png").convert("RGB")).astype(np.float32)[:, lx0:lx1]
             export("port-sky-night", nim, None, widths, box=(0, 0, w, h), quality=62)
             manifest["layers"]["port-sky-night"]["box"] = [bx + lx0, by, lx1 - lx0, bh]
+    apply_port_ground(L)
     lay_p.write_text(json.dumps(L, indent=2))
 
 
@@ -483,6 +642,9 @@ def main():
     build_spirit()
     build_sleigh()
     build_dragon_wear()
+    build_reindeer()
+    build_igloo()
+    build_port_ground()
     if ONLY is None or ONLY == "port":
         build_port_crops()
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
