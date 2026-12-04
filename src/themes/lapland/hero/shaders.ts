@@ -123,12 +123,14 @@ uniform vec2 uRes;
 uniform vec4 uRect;      // x, y, w, h (CSS px), before rotation
 uniform vec2 uPivot;     // pivot in uv
 uniform float uAngle, uFlip;
-uniform vec3 uWave;      // amp (px), wavelength (uv), speed
+uniform vec3 uWave;      // dragon body wave (as Ladakh/forest): amp (px), cycles along the body, speed; head at texture u 0.96
 uniform float uTime;
 void main(){
   vec2 uv = aUv;
   vec2 p = uRect.xy + uv * uRect.zw;
-  float w = uWave.x * sin(uv.x * 6.2831 / max(uWave.y, 0.01) - uTime * uWave.z) * smoothstep(1.0, 0.75, uv.x);
+  // measured from the head in texture space (correct for flipped passes): head ~rigid, grows toward the tail
+  float fromHead = abs((uFlip > 0.5 ? 1.0 - uv.x : uv.x) - 0.96);
+  float w = uWave.x * sin(fromHead * uWave.y * 6.2831 - uTime * uWave.z) * smoothstep(0.06, 0.7, fromHead);
   p.y += w;
   vec2 piv = uRect.xy + uPivot * uRect.zw;
   float c = cos(uAngle), s = sin(uAngle);

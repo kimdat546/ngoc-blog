@@ -306,21 +306,23 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
 
   // ---------------------------------------------------------------- dragon + sleigh
   type Dragon = { t: number; dir: 1 | -1; dur: number; y: number };
+  /** body wave like the Ladakh/forest dragon: amp (frame px), cycles along the body, speed */
+  const DRAGON_WAVE = [9, 1.4, 4.2] as const;
   /** dragon top-left (frame px) at time t of the pass, and its fade */
   const dragonPose = (d: Dragon, t: number) => {
     const dw = dragonW(), dh = dw * (187 / 720);
     const u = Math.max(0, Math.min(1, t / d.dur));
     const x0 = d.dir > 0 ? -dw - 50 - dw * SLEIGH_W * 1.3 : fw() + 50;
     const x1 = d.dir > 0 ? fw() + 50 : -dw - 50 - dw * SLEIGH_W * 1.3;
-    return { x: mix(x0, x1, u), y: d.y * fh() + Math.sin(u * Math.PI * 2) * 30, dw, dh, alpha: Math.min(1, u * 8, (1 - u) * 8) };
+    return { x: mix(x0, x1, u), y: d.y * fh() + Math.sin(t * 0.5 + d.y * 40) * 10 + Math.sin(t * 0.3 * 2.7 + 1.3) * 4, dw, dh, alpha: Math.min(1, u * 8, (1 - u) * 8) };
   };
   /** point of the dragon art (unflipped uv) in frame px, incl. the body wave of the sprite shader */
   const dragonAt = (d: Dragon, t: number, u: number, v: number) => {
     const p = dragonPose(d, t);
     const su = d.dir < 0 ? 1 - u : u; // screen-space uv
-    const amp = p.dh * 0.09;
     const smooth = (e0: number, e1: number, x: number) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
-    const w = amp * Math.sin(su * 6.2831 / 0.45 - time * 5) * smooth(1, 0.75, su);
+    const fromHead = Math.abs(u - 0.96); // same as SPRITE_VS (texture space)
+    const w = DRAGON_WAVE[0] * Math.sin(fromHead * DRAGON_WAVE[1] * 6.2831 - time * DRAGON_WAVE[2]) * smooth(0.06, 0.7, fromHead);
     return [p.x + su * p.dw, p.y + v * p.dh + w] as const;
   };
   const sleighPose = (d: Dragon, t: number) => {
@@ -335,7 +337,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     const rx = p.x + tailU * p.dw - d.dir * gap;
     const ry = p.y + p.dh * 0.62 + Math.sin(time * 2.1) * 4;
     const x = rx - ru * sw, y = ry - ring[1] * sh;
-    const tilt = Math.cos((t / d.dur) * Math.PI * 2) * 0.05 * d.dir + Math.sin(time * 1.7) * 0.02;
+    const tilt = Math.sin(time * 1.1) * 0.025;
     const q = dragonPose(d, lagT + 0.05);
     return {
       x, y, sw, sh, rx, ry, tilt, alpha: p.alpha, vx: (q.x - p.x) / 0.05,
@@ -363,7 +365,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     // reins: harness at the hind legs → the sleigh's ring (two straps)
     const h1 = dragonAt(d, d.t, 0.40, 0.80), h2 = dragonAt(d, d.t, 0.47, 0.82);
     drawRein(h2, [sl.rx, sl.ry - 2], 10, Math.min(p.alpha, sl.alpha), 3.2);
-    drawSprite({ tex: tex.dragon, rect: cssRect(null, p.x, p.y, p.dw, p.dh, 6), flip: d.dir < 0, wave: [p.dh * s * 0.09, 0.45, 5], alpha: p.alpha, depth: 0, warm: 0 });
+    drawSprite({ tex: tex.dragon, rect: cssRect(null, p.x, p.y, p.dw, p.dh, 6), flip: d.dir < 0, wave: [DRAGON_WAVE[0] * s, DRAGON_WAVE[1], DRAGON_WAVE[2]], alpha: p.alpha, depth: 0, warm: 0 });
     drawSprite({ tex: tex[asleep ? 'sleigh-sleep' : 'sleigh-drop'], rect: cssRect(null, sl.x, sl.y, sl.sw, sl.sh, 6), flip: d.dir < 0, pivot: [d.dir < 0 ? 1 - 0.83 : 0.83, 0.52], angle: sl.tilt, alpha: sl.alpha, depth: 0, warm: 0 });
     drawRein(h1, [sl.rx, sl.ry + 2], 14, Math.min(p.alpha, sl.alpha), 3.2);
   };
