@@ -341,6 +341,17 @@ def build_spirit():
 PORT_BANDS = ("sky", "fells", "forest", "lake", "spruceL", "spruceR", "snowbank")
 
 
+def build_port_skies():
+    """Painted 9:16 skies (sky-day-portrait / sky-night-portrait, 1536x2752) for
+    the portrait frame; Gemini sparkle sits at ~(1423, 2641) in these."""
+    for k in ("sky-day", "sky-night"):
+        rgb = load(f"{k}-portrait")
+        m = np.zeros(rgb.shape[:2], np.uint8)
+        cv2.circle(m, (1423, 2641), 70, 255, -1)
+        rgb = cv2.inpaint(rgb.clip(0, 255).astype(np.uint8), m, 9, cv2.INPAINT_TELEA).astype(np.float32)
+        export(f"port-{k}", rgb, None, (360, 540, 720, 1080), quality=70)
+
+
 def build_port_crops():
     """Portrait frame (phones): the shared wide layers are mostly off-stage, so
     export crops of just the part inside the 1300 px portrait frame (+ margin
@@ -349,7 +360,17 @@ def build_port_crops():
     lay_p = ROOT / "src/themes/lapland/hero/layout.json"
     L = json.loads(lay_p.read_text())
     fw = L["port"]["frame"][0]
+    # always crop from the uncropped placements (kept under port.src), so reruns are idempotent
+    src_pl = L["port"].setdefault("src", json.loads(json.dumps(L["port"]["layers"])))
     for lid in PORT_BANDS:
+        L["port"]["layers"][lid] = dict(src_pl[lid])
+    portrait_sky = (SRC / "sky-day-portrait.png").exists() and (SRC / "sky-night-portrait.png").exists()
+    if portrait_sky:
+        build_port_skies()
+        L["port"]["layers"]["sky"] = {"key": "port-sky-day", "x": 0, "y": 0, "w": fw}
+    for lid in PORT_BANDS:
+        if lid == "sky" and portrait_sky:
+            continue
         pl = L["port"]["layers"][lid]
         key = pl["key"].removeprefix("port-")
         bx, by, bw, bh = manifest["layers"][key]["box"]
