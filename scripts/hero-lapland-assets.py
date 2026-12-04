@@ -378,6 +378,30 @@ def build_spirit():
                extra={"anchor": [round((ax - x0) / (x1 - x0), 4), round((ay - y0) / (y1 - y0), 4)]})
 
 
+def build_sleigh():
+    """Santa's sleigh behind the dragon: day = asleep, night = awake tossing presents.
+    Both share one crop box so they swap in place; `ring` is the harness ring (reins attach there).
+    The present painted at the night sleigh's side is removed (the sleigh side under it is patched
+    from the day painting, same composition); the engine draws the falling presents itself."""
+    if not want("sleigh"):
+        return
+    from PIL import ImageFilter
+    S, D = load("sleigh-santa-sleep"), load("sleigh-santa-drop")
+    diff = np.abs(D.astype(np.float32) - S.astype(np.float32)).sum(2) > 60
+    gm = np.zeros(diff.shape, bool)
+    gm[1012:1232, 1335:1565] = diff[1012:1232, 1335:1565]
+    gm = np.asarray(Image.fromarray(gm.astype(np.uint8) * 255).filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(2)), np.float32) / 255
+    # night sleigh without the present
+    Dp = D.astype(np.float32) * (1 - gm[..., None]) + S.astype(np.float32) * gm[..., None]
+    cut = {"sleigh-sleep": keyed("sleigh-santa-sleep", rgb=S), "sleigh-drop": keyed("sleigh-santa-drop", rgb=Dp)}
+    boxes = [bbox(a) for _, a in cut.values()]
+    box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+    x0, y0, x1, y1 = box
+    ring = [round((2045 - x0) / (x1 - x0), 4), round((810 - y0) / (y1 - y0), 4)]
+    for k, (rgb, a) in cut.items():
+        export(k, rgb, a, (240, 360, 540), box=box, quality=82, extra={"ring": ring})
+
+
 PORT_BANDS = ("sky", "fells", "forest", "lake", "spruceL", "spruceR", "snowbank")
 
 
@@ -442,6 +466,7 @@ def main():
     build_props()
     build_characters()
     build_spirit()
+    build_sleigh()
     if ONLY is None or ONLY == "port":
         build_port_crops()
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,7 @@
 import { compile, createContext, frameLoop, loadTextures, Tex, LoopStats } from '@/components/hero/gl/core';
 import { LAYOUT, Mode, LayerId, Key, ORDER, DEPTH, rectOf, info, pickWidth, spriteUrl, aspect, widths, PORTRAIT_BELOW, BASE } from './layout';
 import { currentSky } from './daycycle';
+import { uploadTexture } from '@/components/hero/gl/core';
 import { FULL_VS, SKY_FS, SPRITE_VS, SPRITE_FS, SNOW_VS, SNOW_FS, PUFF_VS, PUFF_FS } from './shaders';
 
 /**
@@ -81,9 +82,15 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   files['lights'] = `${BASE}/cabin-lights.png?v=1`;
   files['ice'] = `${BASE}/lake-ice.png?v=1`;
   files['dragon'] = `${BASE}/dragon-720.webp`;
+  // Santa's sleigh behind the dragon (asleep by day, tossing presents at night)
+  const SLEIGH_W = 0.3; // × dragon width (frame px)
+  const dragonW = () => (mode === 'port' ? 520 : 620);
+  want('sleigh-sleep', dragonW() * SLEIGH_W);
+  want('sleigh-drop', dragonW() * SLEIGH_W);
 
   const tex = await loadTextures(gl, files, () => alive);
   if (!tex) return null;
+  Object.assign(tex, makeSleighBits(gl));
 
   // ---------------------------------------------------------------- programs
   const sky = compile(gl, FULL_VS, SKY_FS);
@@ -159,8 +166,12 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   let hopT = -1;
   // dragon fly-by (night only)
   const dragonParam = params.get('dragon');
-  let dragon: { t: number; dir: 1 | -1; dur: number; y: number } | null = null;
+  let dragon: Dragon | null = null;
   let nextDragon = dragonParam ? 1.5 : 20 + Math.random() * 30;
+  // little things left behind by the sleigh: 'z' letters (day) and falling presents (night), frame px
+  type Bit = { x: number; y: number; vx: number; vy: number; t: number; life: number; kind: number; spin: number; a0: number };
+  const bits: Bit[] = [];
+  let nextBit = 0.4;
   // shooting stars (Christmas night)
   let shoot: { x: number; y: number; dx: number; dy: number; t: number } | null = null;
   let nextShoot = 6 + Math.random() * 10;
@@ -293,6 +304,86 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     return [r[0] + u * r[2], r[1] + v * r[3]];
   };
 
+  // ---------------------------------------------------------------- dragon + sleigh
+  type Dragon = { t: number; dir: 1 | -1; dur: number; y: number };
+  /** dragon top-left (frame px) at time t of the pass, and its fade */
+  const dragonPose = (d: Dragon, t: number) => {
+    const dw = dragonW(), dh = dw * (187 / 720);
+    const u = Math.max(0, Math.min(1, t / d.dur));
+    const x0 = d.dir > 0 ? -dw - 50 - dw * SLEIGH_W * 1.3 : fw() + 50;
+    const x1 = d.dir > 0 ? fw() + 50 : -dw - 50 - dw * SLEIGH_W * 1.3;
+    return { x: mix(x0, x1, u), y: d.y * fh() + Math.sin(u * Math.PI * 2) * 30, dw, dh, alpha: Math.min(1, u * 8, (1 - u) * 8) };
+  };
+  /** point of the dragon art (unflipped uv) in frame px, incl. the body wave of the sprite shader */
+  const dragonAt = (d: Dragon, t: number, u: number, v: number) => {
+    const p = dragonPose(d, t);
+    const su = d.dir < 0 ? 1 - u : u; // screen-space uv
+    const amp = p.dh * 0.09;
+    const smooth = (e0: number, e1: number, x: number) => { const k = Math.max(0, Math.min(1, (x - e0) / (e1 - e0))); return k * k * (3 - 2 * k); };
+    const w = amp * Math.sin(su * 6.2831 / 0.45 - time * 5) * smooth(1, 0.75, su);
+    return [p.x + su * p.dw, p.y + v * p.dh + w] as const;
+  };
+  const sleighPose = (d: Dragon, t: number) => {
+    const lagT = t - 0.35; // trails the dragon's bob
+    const p = dragonPose(d, lagT);
+    const sw = p.dw * SLEIGH_W, sh = sw * (info('sleigh-sleep').box[3] / info('sleigh-sleep').box[2]);
+    const ring = (info('sleigh-sleep') as unknown as { ring: [number, number] }).ring;
+    const ru = d.dir < 0 ? 1 - ring[0] : ring[0];
+    // ring sits a little behind the tail tip and below it
+    const tailU = d.dir < 0 ? 0.97 : 0.03;
+    const gap = p.dw * 0.07;
+    const rx = p.x + tailU * p.dw - d.dir * gap;
+    const ry = p.y + p.dh * 0.62 + Math.sin(time * 2.1) * 4;
+    const x = rx - ru * sw, y = ry - ring[1] * sh;
+    const tilt = Math.cos((t / d.dur) * Math.PI * 2) * 0.05 * d.dir + Math.sin(time * 1.7) * 0.02;
+    const q = dragonPose(d, lagT + 0.05);
+    return {
+      x, y, sw, sh, rx, ry, tilt, alpha: p.alpha, vx: (q.x - p.x) / 0.05,
+      /** sleigh art uv (unflipped) → frame px (ignores the small tilt) */
+      at: (u: number, v: number) => [x + (d.dir < 0 ? 1 - u : u) * sw, y + v * sh] as const,
+    };
+  };
+  const drawRein = (a: readonly [number, number], b: readonly [number, number], sag: number, alpha: number, thick: number) => {
+    // a sagging leather strap from a to b in 4 straight pieces
+    const N = 4;
+    let prev = a;
+    for (let i = 1; i <= N; i++) {
+      const k = i / N;
+      const pt = [mix(a[0], b[0], k), mix(a[1], b[1], k) + Math.sin(k * Math.PI) * sag] as const;
+      const len = Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) + 1;
+      const ang = Math.atan2(pt[1] - prev[1], pt[0] - prev[0]);
+      drawSprite({ tex: tex.rein, rect: cssRect(null, prev[0], prev[1] - thick / 2, len, thick, 6), pivot: [0, 0.5], angle: ang, alpha, depth: 0, warm: 0 });
+      prev = pt;
+    }
+  };
+  const drawDragon = (d: Dragon) => {
+    const p = dragonPose(d, d.t);
+    const sl = sleighPose(d, d.t);
+    const asleep = skyState.night < 0.5;
+    // reins: harness at the hind legs → the sleigh's ring (two straps)
+    const h1 = dragonAt(d, d.t, 0.40, 0.80), h2 = dragonAt(d, d.t, 0.47, 0.82);
+    drawRein(h2, [sl.rx, sl.ry - 2], 10, Math.min(p.alpha, sl.alpha), 3.2);
+    drawSprite({ tex: tex.dragon, rect: cssRect(null, p.x, p.y, p.dw, p.dh, 6), flip: d.dir < 0, wave: [p.dh * s * 0.09, 0.45, 5], alpha: p.alpha, depth: 0, warm: 0 });
+    drawSprite({ tex: tex[asleep ? 'sleigh-sleep' : 'sleigh-drop'], rect: cssRect(null, sl.x, sl.y, sl.sw, sl.sh, 6), flip: d.dir < 0, pivot: [d.dir < 0 ? 1 - 0.83 : 0.83, 0.52], angle: sl.tilt, alpha: sl.alpha, depth: 0, warm: 0 });
+    drawRein(h1, [sl.rx, sl.ry + 2], 14, Math.min(p.alpha, sl.alpha), 3.2);
+  };
+  const drawBits = () => {
+    for (const b of bits) {
+      const k = b.t / b.life;
+      const fade = Math.min(1, b.t / 0.25) * (1 - Math.max(0, (k - 0.6) / 0.4));
+      if (b.kind === 0) {
+        const sz = 34 + 26 * k;
+        drawSprite({ tex: tex.zz, rect: cssRect(null, b.x - sz / 2, b.y - sz, sz, sz, 6), pivot: [0.5, 0.5], angle: b.a0 + Math.sin(b.t * 2) * 0.15, alpha: fade * 0.95, depth: 0, warm: 0 });
+      } else {
+        const sz = 22;
+        // faint sparkle trail above the falling present (screen-space puff, not graded so it glows)
+        drawPuff(cssPt(b.x, b.y), { life: 0.8, rise: 26, drift: -b.vx * 0.12, size: 3, color: [1, 0.9, 0.6], opacity: 0.7 * fade, time: time + b.a0 });
+        drawSprite({ tex: tex[`gift${b.kind}`], rect: cssRect(null, b.x - sz / 2, b.y - sz / 2, sz, sz, 6), pivot: [0.5, 0.5], angle: b.a0 + b.spin * b.t, alpha: fade, depth: 0.1, warm: 0 });
+      }
+    }
+  };
+  const cssPt = (x: number, y: number): [number, number] => { const r = cssRect(null, x, y, 0, 0, 6); return [r[0], r[1]]; };
+
   // ---------------------------------------------------------------- spirit
   const spiritDraw = () => {
     const sp = LAYOUT[mode].spirit;
@@ -399,7 +490,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     spT = (spT + dt * (spWaveBoost > 0 && spT < SP.wave ? 0.3 : 1)) % spTotal;
     spWaveBoost = Math.max(0, spWaveBoost - dt);
 
-    if (skyState.night > 0.5 || dragonParam) {
+    {
       nextDragon -= dt;
       if (!dragon && nextDragon <= 0) {
         const dir: 1 | -1 = dragonParam === 'l' ? -1 : dragonParam === 'r' ? 1 : Math.random() < 0.5 ? 1 : -1;
@@ -408,6 +499,26 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       }
     }
     if (dragon) { dragon.t += dt; if (dragon.t > dragon.dur) dragon = null; }
+    if (dragon) {
+      nextBit -= dt;
+      const sl = sleighPose(dragon, dragon.t);
+      if (nextBit <= 0 && sl.alpha > 0.6) {
+        const asleep = skyState.night < 0.5;
+        const [hx, hy] = sl.at(asleep ? 0.44 : 0.56, asleep ? 0.08 : 0.5);
+        if (asleep) bits.push({ x: hx, y: hy, vx: -dragon.dir * 18, vy: -46, t: 0, life: 2.6, kind: 0, spin: 0, a0: (Math.random() - 0.5) * 0.3 });
+        else bits.push({ x: hx, y: hy, vx: sl.vx * 0.55 + (Math.random() - 0.5) * 20, vy: -20, t: 0, life: 2.6, kind: 1 + (bits.length % 3), spin: (Math.random() < 0.5 ? -1 : 1) * (1.5 + Math.random() * 1.5), a0: Math.random() * 6 });
+        nextBit = asleep ? 0.8 + Math.random() * 0.4 : 0.9 + Math.random() * 0.6;
+      }
+    }
+    for (let i = bits.length - 1; i >= 0; i--) {
+      const b = bits[i];
+      b.t += dt;
+      if (b.kind > 0) { b.vy += 95 * dt; b.vx *= 1 - 0.6 * dt; }
+      b.x += (b.vx + (b.kind > 0 ? Math.sin(b.t * 3 + b.a0) * 22 : Math.sin(b.t * 2.4) * 10)) * dt;
+      b.y += b.vy * dt;
+      if (b.t > b.life) bits.splice(i, 1);
+    }
+
     if (skyState.xmas || skyState.auroraBoost) {
       nextShoot -= dt;
       if (!shoot && nextShoot <= 0) {
@@ -445,18 +556,9 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     bindTex(1, tex[nightKey(sp.key)], sky, 'uNightTex');
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    // dragon through the aurora (behind the fells)
-    if (dragon) {
-      const u = dragon.t / dragon.dur;
-      const dw = (mode === 'port' ? 520 : 620);
-      const dh = dw * (187 / 720);
-      const x0 = dragon.dir > 0 ? -dw - 50 : fw() + 50;
-      const x1 = dragon.dir > 0 ? fw() + 50 : -dw - 50;
-      const x = mix(x0, x1, u);
-      const y = dragon.y * fh() + Math.sin(u * Math.PI * 2) * 30;
-      const fade = Math.min(1, u * 8, (1 - u) * 8);
-      drawSprite({ tex: tex.dragon, rect: cssRect(null, x, y, dw, dh, 6), flip: dragon.dir < 0, wave: [dh * s * 0.09, 0.45, 5], alpha: fade, depth: 0, warm: 0 });
-    }
+    // dragon + Santa's sleigh through the sky (behind the fells)
+    if (dragon) drawDragon(dragon);
+    drawBits();
 
     drawLayer('fells', { depth: 0.1 });
     spiritDraw();
@@ -548,4 +650,39 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     },
   };
+}
+
+/** Small code-drawn textures for the sleigh scene: leather rein, a hand-drawn 'z', three wrapped presents. */
+function makeSleighBits(gl: WebGL2RenderingContext) {
+  const mk = (w: number, h: number, draw: (c: CanvasRenderingContext2D) => void) => {
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    draw(cv.getContext('2d')!);
+    return uploadTexture(gl, cv as unknown as HTMLImageElement);
+  };
+  const out: Record<string, ReturnType<typeof uploadTexture>> = {};
+  out.rein = mk(64, 8, (c) => {
+    c.fillStyle = '#3b2416'; c.fillRect(0, 1, 64, 6);
+    c.fillStyle = '#7a4a2a'; c.fillRect(0, 2, 64, 3);
+    c.fillStyle = '#e0b24a'; for (let x = 4; x < 64; x += 16) c.fillRect(x, 2, 3, 4);
+  });
+  const hand = getComputedStyle(document.documentElement).getPropertyValue('--font-lp-hand').trim() || 'cursive';
+  out.zz = mk(64, 64, (c) => {
+    c.font = `56px ${hand}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.lineJoin = 'round'; c.lineWidth = 7; c.strokeStyle = 'rgba(31,58,90,0.85)'; c.strokeText('z', 32, 30);
+    c.fillStyle = '#ffffff'; c.fillText('z', 32, 30);
+  });
+  const gift = (box: string, stripe: string | null, rib: string) => (c: CanvasRenderingContext2D) => {
+    c.lineJoin = 'round';
+    c.fillStyle = box; c.fillRect(8, 16, 48, 40);
+    if (stripe) { c.save(); c.beginPath(); c.rect(8, 16, 48, 40); c.clip(); c.strokeStyle = stripe; c.lineWidth = 7; for (let x = -40; x < 70; x += 16) { c.beginPath(); c.moveTo(x, 60); c.lineTo(x + 40, 12); c.stroke(); } c.restore(); }
+    c.fillStyle = rib; c.fillRect(28, 16, 8, 40); c.fillRect(8, 31, 48, 7);
+    c.beginPath(); c.ellipse(24, 12, 9, 6, -0.5, 0, Math.PI * 2); c.ellipse(40, 12, 9, 6, 0.5, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = '#3a2418'; c.lineWidth = 2.5; c.strokeRect(8, 16, 48, 40);
+    c.beginPath(); c.ellipse(24, 12, 9, 6, -0.5, 0, Math.PI * 2); c.stroke(); c.beginPath(); c.ellipse(40, 12, 9, 6, 0.5, 0, Math.PI * 2); c.stroke();
+  };
+  out.gift1 = mk(64, 64, gift('#c8323f', '#3f8f6a', '#f0c24a'));
+  out.gift2 = mk(64, 64, gift('#e3a93c', null, '#b3263a'));
+  out.gift3 = mk(64, 64, gift('#f3efe6', '#d24a5a', '#2f6b4a'));
+  return out;
 }
