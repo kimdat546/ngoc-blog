@@ -1,3 +1,5 @@
+import { isChristmas } from "@/lib/seasonalTheme";
+import SnowflakeDivider from "@/themes/lapland/blocks/SnowflakeDivider";
 import { PiFlowerLotusDuotone, PiLeafDuotone, PiSparkleDuotone } from "react-icons/pi";
 
 export type DividerStyle = "leaf" | "flower" | "sparkle" | "dots" | "line";
@@ -13,6 +15,9 @@ const ICONS = {
 // Section break between parts of a post. Also used for the built-in rich-text
 // horizontal rule (default "leaf").
 export default function Divider({ variant = "leaf" }: { variant?: DividerStyle }) {
+  // Christmas theme: every divider variant (and hr) turns into snowflakes; no Contentful change.
+  if (isChristmas()) return <SnowflakeDivider />;
+
   if (variant === "line") {
     return <hr className="my-12 mx-auto w-1/3 border-0 h-px bg-sage/40" />;
   }

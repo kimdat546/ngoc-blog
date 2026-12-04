@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../themes/lapland/lapland.css";
 
 /* Palette as Tailwind colors, so utilities and variants like hover:bg-moss,
    bg-sage/20 or text-forest/80 are generated. Keep in sync with :root below. */
@@ -10,6 +11,21 @@
   --color-warm-white: #fdfcf8;
   --color-soft-brown: #8b6f47;
   --color-golden: #d4af37;
+
+  /* Christmas theme "Một mùa đông ở Lapland" (src/themes/lapland). Keep in sync with --lp-* in lapland.css. */
+  --color-polar-night: #0e1b2e;
+  --color-fjord: #1f3a5a;
+  --color-glacier: #a9c7dd;
+  --color-frost: #eaf2f7;
+  --color-snowpaper: #fbfaf6;
+  --color-lingonberry: #b3263a;
+  --color-lingonberry-dark: #8c1c2c;
+  --color-spruce: #1e4a3a;
+  --color-aurora: #5be3a6;
+  --color-aurora-violet: #8e7bea;
+  --color-lantern: #f4c46a;
+  --color-birch: #6b5444;
+  --color-ink: #1d2633;
 }
 
 @layer theme {

@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+"""Build the Lapland (Christmas theme) hero assets.
+
+Sources (2752x1536 Gemini PNGs on flat magenta #FF00FF, not committed):
+  .local/assets-src/lapland/   (see the list in CLAUDE.md, "Christmas theme")
+Output: public/images/lapland/<key>-<w>.webp + src/themes/lapland/hero/assets.json
+
+The keying helpers are copies of scripts/hero-assets.py on the hero branches
+(magenta key -> unmix + despill, keep the largest connected component(s),
+Gemini sparkle watermark masked bottom-right).
+
+Run with the shared venv (opencv-python, pillow, numpy, scipy):
+  ../venv/bin/python scripts/hero-lapland-assets.py [--src DIR] [--only key] [--preview]
+(from a worktree in .local/; from the main checkout use .local/venv/bin/python)
+"""
+import json
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image
+from scipy import ndimage as ndi
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = Path(sys.argv[sys.argv.index("--src") + 1]) if "--src" in sys.argv else ROOT.parent / "assets-src/lapland"
+if not SRC.exists():
+    SRC = ROOT / ".local/assets-src/lapland"
+OUT = ROOT / "public/images/lapland"
+OUT.mkdir(parents=True, exist_ok=True)
+TMP = ROOT / ".local/tmp"
+TMP.mkdir(parents=True, exist_ok=True)
+MANIFEST = ROOT / "src/themes/lapland/hero/assets.json"
+ONLY = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
+PREVIEW = "--preview" in sys.argv
+W, H = 2752, 1536
+WM_CENTER, WM_R = (2652, 1424), 70
+MAGENTA = np.array([255.0, 0.0, 255.0])
+
+manifest = json.loads(MANIFEST.read_text()) if (ONLY and MANIFEST.exists()) else {"frame": [W, H], "layers": {}}
+
+
+def want(k):
+    return ONLY is None or ONLY == k
+
+
+def load(name):
+    return np.asarray(Image.open(SRC / f"{name}.png").convert("RGB")).astype(np.float32)
+
+
+def wm_mask(shape):
+    m = np.zeros(shape[:2], np.uint8)
+    cv2.circle(m, WM_CENTER, WM_R, 255, -1)
+    return m
+
+
+def inpaint_wm(rgb):
+    return cv2.inpaint(rgb.clip(0, 255).astype(np.uint8), wm_mask(rgb.shape), 9, cv2.INPAINT_TELEA).astype(np.float32)
+
+
+def magenta_key(rgb, lo=60.0, hi=180.0):
+    r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+    mag = np.minimum(r, b) - g
+    return 1.0 - np.clip((mag - lo) / (hi - lo), 0, 1)
+
+
+def unmix_despill(rgb, a, edge_px=4, allow=8.0):
+    a3 = np.maximum(a, 1e-3)[..., None]
+    col = (rgb - (1 - a)[..., None] * MAGENTA) / a3
+    col = np.where(a[..., None] > 0.02, col, rgb).clip(0, 255)
+    solid = a > 0.5
+    near = (solid & ~ndi.binary_erosion(solid, iterations=edge_px)) | ((a > 0.02) & (a < 0.98))
+    r, g, b = col[..., 0], col[..., 1], col[..., 2]
+    spill = np.clip(np.minimum(r, b) - g - allow, 0, None)
+    col[..., 0] = np.where(near, r - spill, r)
+    col[..., 2] = np.where(near, b - spill * 0.85, b)
+    return col.clip(0, 255)
+
+
+def keep_components(a, thresh=0.5, dilate=6, n_keep=1, min_frac=0.0, grow=0):
+    """Keep the n biggest blobs of (alpha > thresh), dilated by `dilate` before
+    labelling (joins nearby bits); `grow` instead labels tight blobs and only
+    grows the kept mask afterwards (drops detached strays close to the body)."""
+    if grow:
+        lab, n = ndi.label(a > thresh)
+        if n == 0:
+            return a
+        sizes = ndi.sum(a > thresh, lab, range(1, n + 1))
+        keep = [int(i) + 1 for i in np.argsort(sizes)[::-1][:n_keep]]
+        return a * ndi.binary_dilation(np.isin(lab, keep), iterations=grow)
+    m = ndi.binary_dilation(a > thresh, iterations=dilate)
+    lab, n = ndi.label(m)
+    if n == 0:
+        return a
+    sizes = ndi.sum(m, lab, range(1, n + 1))
+    order = list(np.argsort(sizes)[::-1])
+    keep = {int(i) + 1 for i in order[:n_keep]}
+    keep |= {i + 1 for i, s in enumerate(sizes) if min_frac > 0 and s >= min_frac * m.size}
+    return a * np.isin(lab, list(keep))
+
+
+def erode_alpha(a, px=1):
+    return np.minimum(a, ndi.grey_erosion(a, size=(2 * px + 1, 2 * px + 1))) if px > 0 else a
+
+
+def despill_light(col, a, lum_min=150.0):
+    """Pale semi-transparent bits (steam, breath, snow spray) keep a pink cast
+    after unmixing: neutralise magenta in light pixels anywhere in the sprite
+    (dark hat stripes / red wool are untouched)."""
+    r, g, b = col[..., 0], col[..., 1], col[..., 2]
+    lum = col.mean(-1)
+    spill = np.clip(np.minimum(r, b) - g - 4, 0, None) * np.clip((lum - lum_min) / 40, 0, 1)
+    out = col.copy()
+    out[..., 0] = r - spill
+    out[..., 2] = b - spill * 0.8
+    return out.clip(0, 255)
+
+
+def keyed(name, n_keep=1, dilate=6, min_frac=0.0, erode=1, rgb=None, band=False, grow=0, light=True):
+    """band: layer reaching the bottom-right corner -> inpaint the watermark instead of cutting it out."""
+    rgb = load(name) if rgb is None else rgb
+    if band:
+        rgb = inpaint_wm(rgb)
+        a = magenta_key(rgb)
+    else:
+        a = magenta_key(rgb) * (1 - wm_mask(rgb.shape) / 255)
+    a = keep_components(a, dilate=dilate, n_keep=n_keep, min_frac=min_frac, grow=grow)
+    a = erode_alpha(a, erode)
+    col = unmix_despill(rgb, a)
+    return (despill_light(col, a) if light else col), a
+
+
+def bbox(a, pad=4, thresh=0.02):
+    ys, xs = np.where(a > thresh)
+    return (int(max(xs.min() - pad, 0)), int(max(ys.min() - pad, 0)),
+            int(min(xs.max() + pad + 1, a.shape[1])), int(min(ys.max() + pad + 1, a.shape[0])))
+
+
+def export(key, rgb, a=None, widths=(), box=None, quality=80, extra=None):
+    if box is None:
+        box = bbox(a) if a is not None else (0, 0, rgb.shape[1], rgb.shape[0])
+    x0, y0, x1, y1 = box
+    rgb_c = rgb[y0:y1, x0:x1].clip(0, 255).astype(np.uint8)
+    if a is not None:
+        im = Image.fromarray(np.dstack([rgb_c, (a[y0:y1, x0:x1].clip(0, 1) * 255).astype(np.uint8)]), "RGBA")
+    else:
+        im = Image.fromarray(rgb_c, "RGB")
+    if PREVIEW or True:
+        im.save(TMP / f"cut-{key}.png")
+    cw, ch = im.size
+    files = {}
+    for w in widths:
+        w = min(w, cw)
+        r = im.resize((w, round(ch * w / cw)), Image.LANCZOS)
+        p = OUT / f"{key}-{w}.webp"
+        kw = dict(quality=quality, method=6)
+        if a is not None:
+            kw["alpha_quality"] = 85
+        r.save(p, "WEBP", **kw)
+        files[w] = p.stat().st_size
+    manifest["layers"][key] = {"box": [x0, y0, x1 - x0, y1 - y0], "widths": sorted(files), "bytes": files, **(extra or {})}
+    print(f"{key:18s} box={box} " + " ".join(f"{w}:{s // 1024}K" for w, s in files.items()))
+    return im
+
+
+BAND = (1376, 2752)
+SPRITE = (360, 720)
+
+
+def build_skies():
+    for k in ("sky-day", "sky-night"):
+        if want(k):
+            rgb = inpaint_wm(load(k))
+            export(k, rgb, None, (960, 1920), quality=74)
+
+
+def build_bands():
+    for k in ("fells", "forest-far", "lake", "spruce-near", "snowbank"):
+        if not want(k):
+            continue
+        # bands may have several pieces (two spruces, lake shore bits)
+        rgb, a = keyed(k, n_keep=2 if k == "spruce-near" else 1, dilate=3, min_frac=0.01, band=True)
+        extra = None
+        if k == "lake":
+            # ice mask (blue-grey, more saturated than snow) for the aurora reflection, in the layer's alpha box
+            hsv = cv2.cvtColor(rgb.clip(0, 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
+            ice = (hsv[..., 0] > 90) & (hsv[..., 0] < 125) & (hsv[..., 1] > 30) & (hsv[..., 2] < 225) & (a > 0.5)
+            ice = ndi.binary_opening(ice, iterations=2)
+            lab, n = ndi.label(ndi.binary_closing(ice, iterations=6))
+            if n:
+                sz = ndi.sum(ice, lab, range(1, n + 1))
+                ice = lab == (np.argmax(sz) + 1)
+                ice = ndi.binary_fill_holes(ice)
+            ys, xs = np.where(ice)
+            print("ice rows", ys.min(), ys.max(), "cols", xs.min(), xs.max())
+            box = bbox(a)
+            m = cv2.GaussianBlur(ice.astype(np.float32), (0, 0), 3)
+            x0, y0, x1, y1 = box
+            Image.fromarray((m[y0:y1, x0:x1] * 255).astype(np.uint8), "L").resize(((x1 - x0) // 4, (y1 - y0) // 4), Image.LANCZOS).save(OUT / "lake-ice.png", optimize=True)
+            export(k, rgb, a, BAND, box=box, quality=78)
+            continue
+        if k == "forest-far":
+            # the mist wall has a hard keyed top: feather it (and the treetips) vertically
+            soft = cv2.GaussianBlur(a.astype(np.float32), (0, 0), sigmaX=2, sigmaY=22)
+            a = a * np.clip(soft * 1.25, 0, 1)
+        if k == "spruce-near":  # two trees at the frame edges -> separate sprites
+            cols = np.where((a > 0.5).any(0))[0]
+            gap = cols[np.argmax(np.diff(cols))]
+            for kk, (x0, x1) in (("spruce-l", (0, gap + 2)), ("spruce-r", (cols[np.argmax(np.diff(cols)) + 1] - 2, W))):
+                ai = a.copy(); ai[:, :x0] = 0; ai[:, x1:] = 0
+                export(kk, rgb, ai, (700, 1400), quality=78)
+            continue
+        export(k, rgb, a, BAND, quality=78, extra=extra)
+
+
+def build_cabin():
+    if not (want("cabin") or want("cabin-dark")):
+        return
+    lit_rgb, a = keyed("cabin", dilate=3)
+    dark_rgb, a2 = keyed("cabin-dark", dilate=3)
+    (dx, dy), _ = cv2.phaseCorrelate((a2 > 0.5).astype(np.float32), (a > 0.5).astype(np.float32))
+    print("cabin-dark shift", round(dx, 2), round(dy, 2))
+    if abs(dx) > 0.5 or abs(dy) > 0.5:
+        M = np.float32([[1, 0, -dx], [0, 1, -dy]])
+        dark_rgb = cv2.warpAffine(dark_rgb, M, (W, H), borderMode=cv2.BORDER_REPLICATE)
+    a = np.maximum(a, 0)
+    box = bbox(a)
+    # light mask: warm & brighter in the lit painting than in the dark one
+    lum = lambda c: c @ np.array([0.3, 0.55, 0.15])
+    warm = lit_rgb[..., 0] - lit_rgb[..., 2]
+    d = np.clip((lum(lit_rgb) - lum(dark_rgb) - 18) / 60, 0, 1) * np.clip((warm - 20) / 60, 0, 1) * (a > 0.5)
+    d = cv2.GaussianBlur(d.astype(np.float32), (0, 0), 1.2)
+    lab, n = ndi.label(d > 0.25)
+    sizes = ndi.sum(d > 0.25, lab, range(1, n + 1))
+    big = np.isin(lab, [i + 1 for i, s in enumerate(sizes) if s > 3000])
+    win = d * cv2.GaussianBlur(big.astype(np.float32), (0, 0), 3).clip(0, 1) * 1.4
+    bulbs = d * (1 - big)
+    # bulb id (for random twinkle phase) in B
+    ids = np.zeros_like(d)
+    for i in range(n):
+        if sizes[i] <= 3000:
+            ids[lab == i + 1] = ((i * 97) % 251) / 251.0 + 0.002
+    ids = ndi.grey_dilation(ids, size=(5, 5))
+    print("cabin windows px", int(big.sum()), "bulbs", int((sizes <= 3000).sum()))
+    wl, wn = ndi.label(big)
+    wins = sorted([[int(sl[1].start - box[0]), int(sl[0].start - box[1]), int(sl[1].stop - sl[1].start), int(sl[0].stop - sl[0].start)]
+                   for sl in ndi.find_objects(wl)], key=lambda r: r[0])
+    print("windows (in cabin box px)", wins)
+    export("cabin", lit_rgb, a, SPRITE + (1100,), box=box, quality=82, extra={"windows": wins})
+    export("cabin-dark", dark_rgb, a, SPRITE + (1100,), box=box, quality=82)
+    x0, y0, x1, y1 = box
+    mask = np.dstack([win.clip(0, 1), bulbs.clip(0, 1) * 1.5, ids]).clip(0, 1)[y0:y1, x0:x1]
+    Image.fromarray((mask * 255).astype(np.uint8), "RGB").resize(((x1 - x0) // 2, (y1 - y0) // 2), Image.LANCZOS).save(OUT / "cabin-lights.png", optimize=True)
+
+
+def build_props():
+    if want("bench"):
+        rgb, a = keyed("bench")
+        export("bench", rgb, a, SPRITE, quality=82)
+    if want("sled"):
+        rgb, a = keyed("sled")
+        # faces left in the source: flip so the curled front leads to the right like the ride frames
+        rgb, a = rgb[:, ::-1].copy(), a[:, ::-1].copy()
+        export("sled", rgb, a, (240, 480), quality=82)
+
+
+def build_characters():
+    if want("girl"):
+        cut = {k: keyed(k, dilate=4) for k in ("girl-lapland", "girl-lapland-gaze")}
+        boxes = [bbox(a) for _, a in cut.values()]
+        box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+        for k, (rgb, a) in cut.items():
+            export("girl" if k == "girl-lapland" else "girl-gaze", rgb, a, SPRITE + (1000,), box=box, quality=84)
+    if want("poodle"):
+        rgb, a = keyed("poodle-lapland", dilate=3)
+        export("poodle", rgb, a, (240, 480), quality=84)
+    if want("cat"):
+        rgb = load("cat-window")
+        # grey band at the bottom: rows where most pixels are grey (not magenta, low saturation)
+        r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+        grey = (np.abs(r - g) < 20) & (np.abs(b - g) < 20) & (g > 120)
+        band = np.where(grey.mean(1) > 0.6)[0]
+        y_cut = int(band.min()) - 4 if len(band) else H
+        print("cat band from", y_cut)
+        a_all = magenta_key(rgb)
+        a_all[y_cut - 30:] = np.minimum(a_all[y_cut - 30:], 0) if False else a_all[y_cut - 30:]
+        a_all[y_cut:] = 0
+        a_all *= 1 - wm_mask(rgb.shape) / 255
+        a_all = np.where(grey & (np.arange(H)[:, None] > y_cut - 80), 0, a_all)
+        cuts = {}
+        for side, x0, x1 in (("cat-open", 0, W // 2), ("cat-closed", W // 2, W)):
+            a = np.zeros_like(a_all)
+            a[:, x0:x1] = a_all[:, x0:x1]
+            a = keep_components(a, dilate=4)
+            a = erode_alpha(a, 1)
+            cuts[side] = (unmix_despill(rgb, a), a)
+        # register the closed one onto the open one (same pose)
+        bo, bc = bbox(cuts["cat-open"][1], 0), bbox(cuts["cat-closed"][1], 0)
+        dx = (bc[0] - bo[0])
+        dy = (bc[3] - bo[3])
+        rc, ac = cuts["cat-closed"]
+        M = np.float32([[1, 0, -dx], [0, 1, -dy]])
+        rc, ac = cv2.warpAffine(rc, M, (W, H)), cv2.warpAffine(ac, M, (W, H))
+        ro, ao = cuts["cat-open"]
+        box = bbox(np.maximum(ao, ac))
+        # faces right in the source; the sill is on the cabin's front-left window, cat looks left (toward the bench)
+        for k, (c, al) in (("cat-open", (ro, ao)), ("cat-closed", (rc, ac))):
+            c2, a2 = c[:, ::-1].copy(), al[:, ::-1].copy()
+            bx = (W - box[2], box[1], W - box[0], box[3])
+            export(k, c2, a2, (160, 320), box=bx, quality=84)
+
+
+SPIRIT = {
+    "spirit-sled": "spirit-sled",
+    "spirit-wave": "spirit-sled-wave",
+    "spirit-zoom": "spirit-sled-zoom",
+    "spirit-flip": "spirit-sled-flip",
+    "spirit-dust": "spirit-dust",
+    "spirit-pull": "spirit-pull",
+}
+
+
+def build_spirit():
+    if not want("spirit"):
+        return
+    for key, src in SPIRIT.items():
+        if key == "spirit-flip":  # hat + snow puff are separate pieces near the body
+            rgb, a = keyed(src, dilate=60)
+        else:  # blurry stray sled fragment top-right on sled/wave: label tight, then grow
+            rgb, a = keyed(src, grow=3)
+        # anchor = bottom centre of the alpha (runners / feet on the snow), in source px
+        ys, xs = np.where(a > 0.5)
+        ay = ys.max()
+        ax = xs[ys > ay - 40].mean()
+        box = bbox(a)
+        x0, y0, x1, y1 = box
+        export(key, rgb, a, (180, 360), box=box, quality=84,
+               extra={"anchor": [round((ax - x0) / (x1 - x0), 4), round((ay - y0) / (y1 - y0), 4)]})
+
+
+def main():
+    build_skies()
+    build_bands()
+    build_cabin()
+    build_props()
+    build_characters()
+    build_spirit()
+    MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+    MANIFEST.write_text(json.dumps(manifest, indent=2))
+    print("manifest ->", MANIFEST.relative_to(ROOT))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,7 +1,11 @@
 import { IoLogoInstagram } from "react-icons/io5";
 import { LuFacebook, LuTwitter } from "react-icons/lu";
 
+import { isChristmas } from "@/lib/seasonalTheme";
+import LaplandFooter from "@/themes/lapland/layout/LaplandFooter";
+
 export default function Footer() {
+  if (isChristmas()) return <LaplandFooter />;
   return (
     <footer className="bg-forest text-white py-8 sm:py-10 md:py-12 relative">
       <div className="container mx-auto px-4 sm:px-6">
