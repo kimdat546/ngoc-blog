@@ -320,9 +320,10 @@ def build_cat():
     """Curled loaf cat (flat light-grey bg, colour key + border flood fill like
     the bike, whiskers kept), facing right = toward the handlebars. Blink frame:
     cat-curled-closed registered on the body silhouette, else painted shut."""
-    rgb_o, a_o = flat_cutout("cat-curled", tol=12)
-    if (SRC / "cat-curled-closed.png").exists():
-        rgb_c, a_c = flat_cutout("cat-curled-closed", tol=12)
+    name = "cat-loaf" if (SRC / "cat-loaf-open.png").exists() else "cat-curled"
+    rgb_o, a_o = flat_cutout(f"{name}-open" if name == "cat-loaf" else name, tol=12)
+    if (SRC / f"{name}-closed.png").exists():
+        rgb_c, a_c = flat_cutout(f"{name}-closed", tol=12)
         (dx, dy), _ = cv2.phaseCorrelate((a_c > 0.5).astype(np.float32), (a_o > 0.5).astype(np.float32))
         M = np.float32([[1, 0, -dx], [0, 1, -dy]])
         rgb_c = cv2.warpAffine(rgb_c, M, (H.W, H.H), borderMode=cv2.BORDER_REPLICATE)
@@ -354,6 +355,9 @@ def main():
         H.export("bike", rgb, a, (320, 480, 720, 1080), quality=82)
     if want("cat"):
         build_cat()
+    if want("spirit"):  # little skiing spirit (faces left), keep fur + powder edge
+        rgb, a = flat_cutout("spirit-ski", tol=12)
+        H.export("spirit", rgb, a, (80, 120, 180, 260), quality=82)
     if want("helmet"):
         rgb, a = grey_cutout("helmet-white", pad_key=5)
         H.export("helmet", rgb, a, (120, 180, 270, 400), quality=82)

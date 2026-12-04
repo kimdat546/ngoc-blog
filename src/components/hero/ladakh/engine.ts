@@ -22,7 +22,7 @@ export interface LadakhGLOptions {
 }
 
 type V3 = [number, number, number];
-const MODE = { plain: 0, sky: 1, lake: 2, dragon: 4, char: 5 } as const;
+const MODE = { plain: 0, sky: 1, lake: 2, dragon: 4, char: 5, ski: 6 } as const;
 const DEG = Math.PI / 180;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const lerp3 = (a: V3, b: V3, t: number): V3 => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
@@ -37,6 +37,17 @@ function contactShadow() {
   const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
   g.addColorStop(0, 'rgba(0,0,0,0.85)'); g.addColorStop(0.55, 'rgba(0,0,0,0.45)'); g.addColorStop(1, 'rgba(0,0,0,0)');
   x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  return c.toDataURL('image/png');
+}
+
+/** Soft white powder puff (radial falloff) as a data-URL texture. */
+function powderPuff() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const x = c.getContext('2d')!;
+  const g = x.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.5, 'rgba(244,248,255,0.5)'); g.addColorStop(1, 'rgba(240,246,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 32, 32);
   return c.toDataURL('image/png');
 }
 
@@ -194,7 +205,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     bg: src('bg-day', L.bg.w), 'bg-night': src('bg-night', L.bg.w), mask: MASK_SRC, ledge: src('ledge', L.ledge.w),
     'cairn-l': src('cairn-l', L.cairnL.w), 'cairn-r': src('cairn-r', L.cairnR.w), 'cat-open': src('cat-open', L.cat.w), 'cat-closed': src('cat-closed', L.cat.w),
     bike: src('bike', L.bike.w), helmet: src('helmet', L.helmet.w), girl: src('girl', L.girl.w), pup: src('pup', L.pup.w), dragon: src('dragon', L.dragon.w),
-    shadow: contactShadow(),
+    shadow: contactShadow(), puff: powderPuff(), spirit: src('spirit', L.spirit.w * 1.5),
   };
   let disposed = false;
   let texs: Record<string, Tex> | null;
@@ -348,7 +359,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   };
 
   let shown = false;
-  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, dragon: false, ripples: 0, strokes: 0, blink: 0 };
+  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, dragon: false, ripples: 0, strokes: 0, blink: 0, ski: false, skiRuns: 0 };
   (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
 
   // camera pan: one offset per plane, near moves most (same direction for all)
@@ -357,6 +368,23 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   // ---------- dragon: rare, small (distant) fly-bys through the open sky above the snow range
   const forceDragon = new URLSearchParams(window.location.search).get('dragon');
   let nextDragon = forceDragon ? 1.5 : rand(12, 25);
+  // ---------- little spirit skiing down the snow faces of the far range (mountain plane, clipped off the sky)
+  // hand-placed runs in frame px: start just under a peak/ridge, end lower on the same snow slope
+  const SKI_PATHS: [number, number][][] = [
+    [[1728, 592], [1680, 628], [1624, 666], [1560, 708]],
+    [[600, 590], [560, 626], [516, 668], [462, 718]],
+    [[1300, 628], [1266, 660], [1232, 694], [1196, 730]],
+    [[2448, 622], [2412, 652], [2376, 684], [2336, 718]],
+  ];
+  const forceSki = new URLSearchParams(window.location.search).has('ski');
+  let nextSki = forceSki ? 1 : rand(8, 20);
+  let ski: { t0: number; dur: number; path: [number, number][]; ph: number } | null = null;
+  const skiTrail: { x: number; y: number; t: number }[] = [];
+  const along = (pts: [number, number][], u: number): [number, number, number] => {
+    const n = pts.length - 1, f = clamp(u, 0, 1) * n, i = Math.min(Math.floor(f), n - 1), k = f - i;
+    const [a, b] = [pts[i], pts[i + 1]];
+    return [lerp(a[0], b[0], k), lerp(a[1], b[1], k), Math.atan2(b[1] - a[1], Math.abs(b[0] - a[0]))];
+  };
   let dragon: { t0: number; dur: number; x0: number; x1: number; y0: number; y1: number; dir: number; ph: number } | null = null;
   const SKY_FLOOR = 520; // frame y: below this the peaks start (bg-mask G); the shader also masks to G
   const off = (d: number): [number, number] => [-mouse.x * d * 16, -mouse.y * d * 4];
@@ -491,6 +519,12 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       nextDragon = clock + (forceDragon ? rand(6, 10) : 0) + rand(45, 90);
     }
     stats.dragon = !!dragon;
+    if (!ski && clock >= nextSki) {
+      const path = forceSki && !stats.skiRuns ? SKI_PATHS[0] : SKI_PATHS[Math.floor(Math.random() * SKI_PATHS.length)];
+      ski = { t0: clock, dur: rand(7, 9.5), path, ph: rand(0, 10) };
+      stats.skiRuns++;
+    }
+    stats.ski = !!ski;
     stats.free = free.length; stats.ripples = ripples.length; stats.strokes = strokes.length;
     draw(g, dt);
 
@@ -546,6 +580,31 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
         draws.push({ tex: 'dragon', rect: [x - r[2] / 2, y - r[3] / 2, r[2], r[3]], depth: PAR.sky, mode: MODE.dragon, far: lerp(0.75, 0.3, g.night), glowK: 0.8,
           pivot: [0.5, 0.5], xf: [0, 0, clamp(Math.atan(vy) * 0.6, -0.1, 0.1), 1], flip: dragon.dir < 0, margin: 20, alpha: 0.85 * fade, outline: 0.35 });
       }
+    }
+    if (ski) {
+      const u = (clock - ski.t0) / ski.dur;
+      if (u >= 1) { ski = null; nextSki = clock + (forceSki ? rand(4, 6) : rand(20, 40)); }
+      else {
+        // ease in from a standstill near the ridge, glide, fade lower on the slope
+        const e = u * u * (3 - 2 * u) * 0.35 + u * 0.65;
+        const [x, y, ang] = along(ski.path, e);
+        const bob = Math.sin(clock * 7 + ski.ph) * 1.2 + Math.sin(clock * 2.3) * 0.8;
+        const fade = clamp(u / 0.12, 0, 1) * clamp((1 - u) / 0.18, 0, 1);
+        const last = skiTrail[skiTrail.length - 1];
+        if (!last || Math.hypot(last.x - x, last.y - y) > 3.5) skiTrail.push({ x: x + 10, y: y - 2, t: clock });
+        const r = rectOf(L.spirit);
+        // anchor: skis at the bottom centre sit on the path; tilt follows the slope (facing left: nose down = negative angle)
+        draws.push({ tex: 'spirit', rect: [x - r[2] / 2, y - r[3] + 4 + bob, r[2], r[3]], depth: PAR.mount, mode: MODE.ski, far: 0.85, glowK: 0.9,
+          pivot: [0.5, 0.95], xf: [0, 0, -clamp(ang * 0.3, 0, 0.22), 1], alpha: fade });
+      }
+    }
+    for (let i = skiTrail.length - 1; i >= 0; i--) {
+      const p = skiTrail[i], age = clock - p.t;
+      if (age > 2.6) { skiTrail.splice(i, 1); continue; }
+      const k = 1 - age / 2.6, s = 7 + age * 6;
+      // thin powder line (small tight puffs) + a few looser puffs drifting up
+      draws.splice(draws.findIndex((d) => d.tex === 'spirit') >= 0 ? draws.length - 1 : draws.length, 0,
+        { tex: 'puff', rect: [p.x - s / 2, p.y - s * 0.35 - age * 3, s, s * 0.6], depth: PAR.mount, mode: MODE.ski, far: 0.85, glowK: 0.9, alpha: 0.55 * k * k });
     }
     draws.push(
       // the lake: the same background, masked to the water (bg-mask R) and run through the Pangong shader
@@ -731,7 +790,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   loop = frameLoop({
     observe: hero,
     step,
-    idle: () => !dragon && free.length === 0 && ripples.length === 0 && introT >= INTRO,
+    idle: () => !dragon && !ski && free.length === 0 && ripples.length === 0 && introT >= INTRO,
     onQuality: (q) => { quality = q; resizeCanvas(); },
     stats: stats as unknown as LoopStats,
   });

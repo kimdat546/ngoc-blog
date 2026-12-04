@@ -98,6 +98,7 @@ void main(){
   vec4 msk = uMode <= 2 ? texture(uMaskTex, uv0) : vec4(0);
   if (uMode == 4) c *= smoothstep(.35, .85, texture(uMaskTex, clamp((vFrame - uSkyRect.xy) / uSkyRect.zw, 0., 1.)).g); // only over open sky
   if (uMode == 2) c *= msk.r;
+  if (uMode == 6) c *= 1. - smoothstep(.12, .5, texture(uMaskTex, clamp((vFrame - uSkyRect.xy) / uSkyRect.zw, 0., 1.)).g); // skier: never over open sky
   if (uOutline != 0.) {  // > 0: dark ink outline, < 0: pale rim (black cat on the dark bike)
     float an = 0.;
     for (int i = 0; i < 8; i++) {
@@ -108,7 +109,7 @@ void main(){
     c += vec4((uOutline > 0. ? vec3(.12, .2, .26) : vec3(.93, .9, .82)) * ol, ol);
   }
   float rim = 0.;
-  if (uMoonRim.z > 0. && (uMode == 4 || uMode == 5)) {
+  if (uMoonRim.z > 0. && (uMode == 4 || uMode == 5 || uMode == 6)) {
     float ahead = tex(uv + uMoonRim.xy * uTexel * 3.5, uv0).a;
     rim = clamp(c.a - ahead, 0., 1.) * uMoonRim.z;
   }
