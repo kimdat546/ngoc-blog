@@ -257,7 +257,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   };
 
   const critters = createCritters({
-    mode: () => mode, tex, night: () => skyState.night, lights: () => skyState.lights,
+    gl, mode: () => mode, tex, night: () => skyState.night, lights: () => skyState.lights,
     rect: (id, x, y, w, h) => cssRect(id, x, y, w, h),
     draw: (o) => drawSprite({ warm: 0, ...o }),
   });
@@ -609,10 +609,10 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     spiritDraw();
     drawLayer('forest', { depth: 0.2 });
     critters.step(dt);
-    critters.drawIgloo();
     drawSnow(0, 0.33);
     // the painted portrait ground has its own lake (no ice mask for it)
     drawLayer('lake', { ice: L().lake.key === 'port-ground' ? undefined : tex.ice, depth: 0.35 });
+    critters.drawIgloo();
     critters.drawReindeer();
     // cabin: dark painting graded, lit painting through the window/bulb mask
     drawLayer('cabin', { lit: tex.cabin, depth: 0.45 }, 'cabin-dark');

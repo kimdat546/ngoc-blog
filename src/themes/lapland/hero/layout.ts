@@ -43,12 +43,24 @@ export const pickWidth = (k: Key, want: number) => widths(k).find((w) => w >= wa
 export const rectOf = (p: Placement): [number, number, number, number] => [p.x, p.y, p.w, p.w * aspect(p.key)];
 
 /** Static paint order (back → front). The GL engine draws the same order plus its effects. */
-export const ORDER: LayerId[] = ['sky', 'fells', 'forest', 'igloo', 'lake', 'reindeer', 'calf', 'cabin', 'cat', 'girl', 'poodle', 'spruceL', 'spruceR', 'snowbank'];
+export const ORDER: LayerId[] = ['sky', 'fells', 'forest', 'lake', 'igloo', 'reindeer', 'calf', 'cabin', 'cat', 'girl', 'poodle', 'spruceL', 'spruceR', 'snowbank'];
 
 /** Mouse parallax strength per layer (frame px at full deflection). */
 export const DEPTH: Record<LayerId, number> = {
   sky: 4, fells: 8, forest: 13, igloo: 14, lake: 18, reindeer: 18, calf: 18, cabin: 22, cat: 22, girl: 28, poodle: 28, spruceL: 48, spruceR: 48, snowbank: 40,
 };
+
+/**
+ * Ground under the glass igloo (frame px boxes, from its placement): a soft cool contact shadow, a
+ * snow drift over the base edge, and the warm glow spill on the snow at night. Shared by the GL
+ * engine (critters.ts) and the static DOM stage, so both match.
+ */
+export function iglooGround(p: Placement) {
+  const [x, y, w, h] = rectOf(p);
+  const cx = x + w * 0.5, by = y + h * 0.93;
+  const box = (rx: number, ry: number, dy = 0) => [cx - rx, by + dy - ry, rx * 2, ry * 2] as [number, number, number, number];
+  return { shadow: box(w * 0.66, h * 0.11, h * 0.02), drift: box(w * 0.6, h * 0.075, h * 0.03), glow: box(w * 1.5, h * 0.32, h * 0.02) };
+}
 
 /** Placement box as % of the frame (DOM stage). */
 export function boxStyle(mode: Mode, p: Placement): React.CSSProperties {
