@@ -840,7 +840,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       gl.uniform2fv(u('uHair'), d.hair ?? [0, 0]);
       const cx = st.l + (d.rect[0] + d.rect[2] / 2) * st.s, cy = st.t + (d.rect[1] + d.rect[3] / 2) * st.s;
       const ml = Math.hypot(mx0 - cx, my0 - cy) || 1;
-      gl.uniform3f(u('uMoonRim'), ((mx0 - cx) / ml) * (d.flip ? -1 : 1), (my0 - cy) / ml, g.night * (d.mode === MODE.dragon ? 1.6 : 0.8));
+      gl.uniform3f(u('uMoonRim'), ((mx0 - cx) / ml) * (d.flip ? -1 : 1), (my0 - cy) / ml, d.tex.startsWith('cat') ? 0 : g.night * (d.mode === MODE.dragon ? 1.6 : 0.8)); // no moon rim on the black cat: it reads as a halo
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
