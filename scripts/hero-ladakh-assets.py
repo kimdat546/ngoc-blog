@@ -358,6 +358,9 @@ def main():
     if want("spirit"):  # little skiing spirit (faces left), keep fur + powder edge
         rgb, a = flat_cutout("spirit-ski", tol=12)
         H.export("spirit", rgb, a, (80, 120, 180, 260), quality=82)
+    if want("spirit-sit"):  # sitting spirit with beanie + scarf (page companions)
+        rgb, a = flat_cutout("spirit-sit-scarf", tol=12)
+        H.export("spirit-sit", rgb, a, (60, 100, 150), quality=82)
     if want("helmet"):
         rgb, a = grey_cutout("helmet-white", pad_key=5)
         H.export("helmet", rgb, a, (120, 180, 270, 400), quality=82)
