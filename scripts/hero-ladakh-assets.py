@@ -2,7 +2,8 @@
 """Build the Ladakh homepage hero assets (sibling of hero-assets.py, same helpers).
 
 Sources (2752x1536 Gemini PNGs, not committed): .local/assets-src/ladakh/
-  bg-pangong-day, bg-pangong-night        same composition, bottom ~22% #FF00FF
+  bg-pangong-snow-day[/-night]           (night derived from snow day + old
+                                          bg-pangong-night sky if missing), bottom ~22% #FF00FF
                                           -> bg-day/bg-night + bg-mask.png (R lake, G sky)
   ledge-cairns-magenta                    gravel ledge + cairns, #FF00FF above
                                           -> ledge (cairns filled with gravel) + cairn-l / cairn-r
@@ -66,12 +67,50 @@ def magenta_rows(rgb):
     return int(rows.min()) if len(rows) else H.H
 
 
+def top_run(m):
+    """Per column keep only the run touching the top (blue snow shadows that
+    leak into the sky component are not sky)."""
+    m = m.copy()
+    m[:6] = True
+    return np.cumprod(m, axis=0).astype(bool)
+
+
+def sky_of(img):
+    hsv = cv2.cvtColor(img.clip(0, 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
+    blue = (hsv[..., 0] > 95) & (hsv[..., 0] < 125) & (hsv[..., 1] > 90)
+    lab, _ = ndi.label(ndi.binary_opening(blue, iterations=2))
+    top = set(np.unique(lab[2])) - {0}
+    return top_run(ndi.binary_fill_holes(np.isin(lab, list(top))))
+
+
+def derive_night(day, old_night, old_day):
+    """No painted snow night yet: grade the snow day (moonlit, desaturated,
+    cool) and take the starry sky from the old night painting where both are
+    sky; elsewhere in the new sky use that night sky's row colour."""
+    g = day.mean(-1, keepdims=True)
+    land = (0.55 * g + 0.45 * day) * np.array([0.34, 0.40, 0.62]) + np.array([6, 8, 22])
+    sky_new, sky_old = sky_of(day), sky_of(old_day)
+    rows = np.array([old_night[y][sky_old[y]].mean(0) if sky_old[y].sum() > 50 else [0, 0, 0] for y in range(H.H)])
+    good = rows.sum(1) > 0
+    rows[~good] = rows[good][-1] if good.any() else 20
+    for y in range(H.H):  # fill rows below the old sky with its last colour
+        if not good[y]:
+            rows[y] = rows[y - 1] if y else rows[y]
+    sky = np.where(sky_old[..., None], old_night, rows[:, None, :])
+    sm = cv2.GaussianBlur(sky_new.astype(np.float32), (0, 0), 2.5)[..., None]
+    out = land * (1 - sm) + sky * sm
+    return out
+
+
 def build_bg():
     """Pangong day/night (same composition, bottom ~22% magenta, later covered by
     the ledge): opaque layers cropped above the key + a mask texture
     (R = lake, G = open sky) for the lake shader and the sky grading."""
-    day = H.inpaint_wm(H.load("bg-pangong-day"))
-    night = H.inpaint_wm(H.load("bg-pangong-night"))
+    day = H.inpaint_wm(H.load("bg-pangong-snow-day"))
+    if (SRC / "bg-pangong-snow-night.png").exists():
+        night = H.inpaint_wm(H.load("bg-pangong-snow-night"))
+    else:
+        night = derive_night(day, H.inpaint_wm(H.load("bg-pangong-night")), H.inpaint_wm(H.load("bg-pangong-day")))
     y0 = min(magenta_rows(day), magenta_rows(night)) - 2
     # repeat the last clean rows of lake 90 px down so the ledge can sit lower
     y1 = y0 + 90
@@ -96,7 +135,7 @@ def build_bg():
         lake = ndi.binary_fill_holes(ndi.binary_closing(lake, iterations=4))
         lake[y0:y1] = lake[y0 - 1]
         sky = np.isin(lab, list(top))
-        sky = ndi.binary_fill_holes(ndi.binary_closing(sky, iterations=3))
+        sky = top_run(ndi.binary_fill_holes(ndi.binary_closing(sky, iterations=3)))
         lk = cv2.GaussianBlur(lake.astype(np.float32), (0, 0), 1.5)
         sk = cv2.GaussianBlur(sky.astype(np.float32), (0, 0), 3)
         m = np.dstack([lk, sk, np.zeros_like(lk)])[:y1]
@@ -147,8 +186,6 @@ def build_ledge():
         fg = ndi.binary_fill_holes(fg)
         a = np.minimum(a0, cv2.GaussianBlur(fg.astype(np.float32), (0, 0), 1.0))
         a = H.erode_alpha(a, 1)
-        if want("cairns"):
-            H.export(key, H.unmix_despill(src, a), a, (120, 200, 320, 480), quality=80)
         # gravel (and the magenta above it) from a clean stretch on the same rows
         w = cv2.GaussianBlur(ndi.binary_dilation(fg, iterations=18).astype(np.float32), (0, 0), 8)
         planes.append((w, np.roll(src, -dx, axis=1)))
@@ -168,6 +205,26 @@ def build_ledge():
 
 # wheel circles (x, y, r) in the bike source, frame px
 BIKE_WHEELS = ((733, 1106, 250), (2143, 1126, 250))
+
+
+def build_cairns():
+    """3 low cairns on flat light grey: grey reachable from the border = background."""
+    rgb = H.load("cairns-low")
+    bg = np.median(np.concatenate([rgb[:40].reshape(-1, 3), rgb[:, :40].reshape(-1, 3)]), axis=0)
+    d = np.sqrt(((rgb - bg) ** 2).sum(-1))
+    lab, n = ndi.label(d < 16)
+    border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    bgm = np.isin(lab, list(border))
+    edge = ndi.binary_dilation(bgm, iterations=1) & ~bgm
+    a = np.where(bgm, 0.0, np.where(edge, np.clip((d - 8) / 22, 0, 1), 1.0)).astype(np.float32)
+    a = no_wm(cv2.GaussianBlur(a, (0, 0), 0.6))
+    objs, k = ndi.label(ndi.binary_dilation(a > 0.5, iterations=8))
+    sizes = ndi.sum(a > 0.5, objs, range(1, k + 1))
+    ids = sorted([i + 1 for i in range(k) if sizes[i] > 20000], key=lambda i: ndi.center_of_mass(objs == i)[1])
+    print("cairns", len(ids))
+    for key, i in zip(("cairn-l", "cairn-m", "cairn-r"), ids):
+        ai = a * (objs == i)
+        H.export(key, H.defringe_grey(rgb, ai, tuple(bg)), ai, (120, 200, 320), quality=80)
 
 
 def bike_cutout(name):
@@ -229,8 +286,10 @@ def build_cat():
 
 def main():
     build_bg()
-    if want("ledge") or want("cairns"):
+    if want("ledge"):
         build_ledge()
+    if want("cairns"):
+        build_cairns()
     if want("bike"):
         rgb, a = bike_cutout("bike-himalayan-silver")
         H.export("bike", rgb, a, (320, 480, 720, 1080), quality=82)
@@ -253,7 +312,10 @@ def main():
                 a = np.where(region, np.maximum(k, np.where(a > 0.97, 1.0, 0.0)), 0.0)
                 a = H.keep_components(cv2.GaussianBlur(a, (0, 0), 0.7), dilate=4, keep="largest")
                 a = H.erode_alpha(a, 1)  # no pale grey rim around the hair
-            H.export(key, H.defringe_grey(rgb, a), a, ws, quality=82)
+            rgb = H.defringe_grey(rgb, a)
+            if key == "girl":  # mirrored: she faces the open lake, away from the bike
+                rgb, a = rgb[:, ::-1].copy(), a[:, ::-1].copy()
+            H.export(key, rgb, a, ws, quality=82)
     if want("dragon"):
         rgb, a = H.cutout("dragon-ladakh")
         # drop the cast shadow (dark, low-saturation blob under the body) + smoke puffs
