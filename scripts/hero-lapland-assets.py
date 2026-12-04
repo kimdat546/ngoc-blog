@@ -338,6 +338,42 @@ def build_spirit():
                extra={"anchor": [round((ax - x0) / (x1 - x0), 4), round((ay - y0) / (y1 - y0), 4)]})
 
 
+PORT_BANDS = ("sky", "fells", "forest", "lake", "spruceL", "spruceR", "snowbank")
+
+
+def build_port_crops():
+    """Portrait frame (phones): the shared wide layers are mostly off-stage, so
+    export crops of just the part inside the 1300 px portrait frame (+ margin
+    for parallax) as port-<key>, and point layout.json's portrait placements at
+    them (same on-screen position, far fewer bytes)."""
+    lay_p = ROOT / "src/themes/lapland/hero/layout.json"
+    L = json.loads(lay_p.read_text())
+    fw = L["port"]["frame"][0]
+    for lid in PORT_BANDS:
+        pl = L["port"]["layers"][lid]
+        key = pl["key"].removeprefix("port-")
+        bx, by, bw, bh = manifest["layers"][key]["box"]
+        sc = pl["w"] / bw
+        lx0 = max(0, int((-60 - pl["x"]) / sc))
+        lx1 = min(bw, int((fw + 60 - pl["x"]) / sc) + 1)
+        src = TMP / f"cut-{key}.png"
+        im = np.asarray(Image.open(src).convert("RGBA")).astype(np.float32)
+        crop = im[:, lx0:lx1]
+        a = crop[..., 3] / 255 if key != "sky-day" else None
+        full_rgb = crop[..., :3]
+        # export expects frame-sized arrays: pass the crop with an explicit box
+        h, w = crop.shape[:2]
+        widths = (360, 540, 720, 1080)
+        export(f"port-{key}", full_rgb, a, widths, box=(0, 0, w, h), quality=62)
+        manifest["layers"][f"port-{key}"]["box"] = [bx + lx0, by, lx1 - lx0, bh]
+        pl.update({"key": f"port-{key}", "x": round(pl["x"] + lx0 * sc, 1), "w": round((lx1 - lx0) * sc, 1)})
+        if key == "sky-day":  # the night sky needs the same crop
+            nim = np.asarray(Image.open(TMP / "cut-sky-night.png").convert("RGB")).astype(np.float32)[:, lx0:lx1]
+            export("port-sky-night", nim, None, widths, box=(0, 0, w, h), quality=62)
+            manifest["layers"]["port-sky-night"]["box"] = [bx + lx0, by, lx1 - lx0, bh]
+    lay_p.write_text(json.dumps(L, indent=2))
+
+
 def main():
     build_skies()
     build_bands()
@@ -345,6 +381,8 @@ def main():
     build_props()
     build_characters()
     build_spirit()
+    if ONLY is None or ONLY == "port":
+        build_port_crops()
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
     MANIFEST.write_text(json.dumps(manifest, indent=2))
     print("manifest ->", MANIFEST.relative_to(ROOT))

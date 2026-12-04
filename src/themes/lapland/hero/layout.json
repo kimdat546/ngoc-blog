@@ -97,28 +97,28 @@
     ],
     "layers": {
       "sky": {
-        "key": "sky-day",
-        "x": -1420,
+        "key": "port-sky-day",
+        "x": -60.1,
         "y": -120,
-        "w": 4140
+        "w": 1420.1
       },
       "fells": {
-        "key": "fells",
-        "x": -760,
+        "key": "port-fells",
+        "x": -60.2,
         "y": 1060,
-        "w": 2832
+        "w": 1421.1
       },
       "forest": {
-        "key": "forest-far",
-        "x": -700,
+        "key": "port-forest-far",
+        "x": -60.9,
         "y": 1020,
-        "w": 2832
+        "w": 1421.1
       },
       "lake": {
-        "key": "lake",
-        "x": -1100,
+        "key": "port-lake",
+        "x": -60.3,
         "y": 1500,
-        "w": 3100
+        "w": 1420.5
       },
       "cabin": {
         "key": "cabin",
@@ -145,22 +145,22 @@
         "w": 300
       },
       "spruceL": {
-        "key": "spruce-l",
-        "x": -900,
+        "key": "port-spruce-l",
+        "x": -60.4,
         "y": 760,
-        "w": 1050
+        "w": 210.4
       },
       "spruceR": {
-        "key": "spruce-r",
-        "x": 1150,
+        "key": "port-spruce-r",
+        "x": 1150.0,
         "y": 760,
-        "w": 890
+        "w": 210.3
       },
       "snowbank": {
-        "key": "snowbank",
-        "x": -900,
+        "key": "port-snowbank",
+        "x": -60.8,
         "y": 2010,
-        "w": 3100
+        "w": 1421.6
       }
     },
     "spirit": {

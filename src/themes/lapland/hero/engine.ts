@@ -1,5 +1,5 @@
 import { compile, createContext, frameLoop, loadTextures, Tex, LoopStats } from '@/components/hero/gl/core';
-import { LAYOUT, Mode, LayerId, Key, ORDER, DEPTH, rectOf, info, pickWidth, spriteUrl, aspect, PORTRAIT_BELOW, BASE } from './layout';
+import { LAYOUT, Mode, LayerId, Key, ORDER, DEPTH, rectOf, info, pickWidth, spriteUrl, aspect, widths, PORTRAIT_BELOW, BASE } from './layout';
 import { currentSky } from './daycycle';
 import { FULL_VS, SKY_FS, SPRITE_VS, SPRITE_FS, SNOW_VS, SNOW_FS, PUFF_VS, PUFF_FS } from './shaders';
 
@@ -66,7 +66,12 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   const want = (k: Key, framePxW: number) => { files[k] = spriteUrl(k, pickWidth(k, screenW(k, framePxW))); };
   const lay = L();
   for (const id of ORDER) want(lay[id].key, lay[id].w);
-  want('sky-night', lay.sky.w);
+  // the other frame (rotating a phone / resizing across the portrait threshold): small versions
+  const other = LAYOUT[mode === 'land' ? 'port' : 'land'].layers;
+  for (const id of ORDER) if (!files[other[id].key]) files[other[id].key] = spriteUrl(other[id].key, widths(other[id].key)[0]);
+  { const k = other.sky.key.replace('sky-day', 'sky-night') as Key; if (!files[k]) files[k] = spriteUrl(k, widths(k)[0]); }
+  const nightKey = (k: Key) => k.replace('sky-day', 'sky-night') as Key;
+  want(nightKey(lay.sky.key), lay.sky.w);
   want('cabin-dark', lay.cabin.w);
   want('girl-gaze', lay.girl.w);
   want('cat-closed', lay.cat.w);
@@ -202,6 +207,8 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     lit?: Tex; ice?: Tex; warm?: number;
   }
   const drawSprite = (o: DrawOpts) => {
+    // a texture of the other frame (phone rotated after start) is not loaded: skip
+    if (!o.tex) return;
     gl.useProgram(spr.p);
     gl.bindVertexArray(vaoSpr);
     gl.uniform2f(spr.u('uRes'), W, H);
@@ -239,7 +246,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   let shoreQ = 0;
   const updateShore = () => {
     const p = L().lake;
-    const b = info('lake').box;
+    const b = info(p.key).box;
     shoreQ = (p.y + (828 - b[1]) * (p.w / b[2])) / fh();
   };
   updateShore();
@@ -433,8 +440,8 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       gl.uniform4f(sky.u('uShoot'), shoot.x, shoot.y, p * 0.45, Math.sin(Math.min(1, shoot.t / 1.1) * Math.PI));
       gl.uniform2f(sky.u('uShootDir'), shoot.dx / len, shoot.dy / len);
     } else gl.uniform4f(sky.u('uShoot'), 0, 0, 0, 0);
-    bindTex(0, tex['sky-day'], sky, 'uDay');
-    bindTex(1, tex['sky-night'], sky, 'uNightTex');
+    bindTex(0, tex[sp.key], sky, 'uDay');
+    bindTex(1, tex[nightKey(sp.key)], sky, 'uNightTex');
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // dragon through the aurora (behind the fells)

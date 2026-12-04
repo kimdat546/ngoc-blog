@@ -6,27 +6,42 @@ import { currentSky } from './daycycle';
 
 const srcSet = (k: Key) => widths(k).map((w) => `${spriteUrl(k, w)} ${w}w`).join(', ');
 
+const PORT_MQ = '(max-aspect-ratio: 85/100)';
+const LAND_MQ = '(min-aspect-ratio: 85/100)';
+/** 1×1 transparent gif: what the hidden stage's eager layers resolve to. */
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
 function Layer({ mode, p, className, priority }: { mode: Mode; p: Placement; className?: string; priority?: boolean }) {
   const [fw] = LAYOUT[mode].frame;
   // share of the viewport width the layer covers (portrait stage shows ~1070 of 1300 frame px)
   const vw = Math.max(8, Math.round((p.w / (mode === 'land' ? fw : 1070)) * 100));
   const ws = widths(p.key);
-  return (
+  // high-dpr phones: ask for ~1.5x (soft painted layers), not 2-3x
+  const sizes = `(min-resolution: 2.5dppx) ${Math.round(vw * 0.5)}vw, (min-resolution: 1.75dppx) ${Math.round(vw * 0.75)}vw, ${vw}vw`;
+  const img = (
     // eslint-disable-next-line @next/next/no-img-element
     <img
       src={spriteUrl(p.key, ws[0])}
       srcSet={srcSet(p.key)}
-      // high-dpr phones: ask for ~1.5x (soft painted layers), not 2-3x
-      sizes={`(min-resolution: 2.5dppx) ${Math.round(vw * 0.5)}vw, (min-resolution: 1.75dppx) ${Math.round(vw * 0.75)}vw, ${vw}vw`}
+      sizes={sizes}
       alt=""
       draggable={false}
       fetchPriority={priority ? 'high' : 'low'}
-      // lazy everywhere: the stage hidden by the media query (land vs port) then never downloads
-      loading="lazy"
+      // priority layers (LCP) load eagerly; the <picture> below gives the stage hidden by the
+      // media query a 1×1 data URI instead, so phones never download the landscape copy (and back).
+      // Everything else is lazy (the hidden stage then never downloads it at all).
+      loading={priority ? 'eager' : 'lazy'}
       decoding="async"
-      style={boxStyle(mode, p)}
-      className={`select-none ${className ?? ''}`}
+      style={priority ? undefined : boxStyle(mode, p)}
+      className={`select-none ${priority ? 'block h-full w-full' : className ?? ''}`}
     />
+  );
+  if (!priority) return img;
+  return (
+    <picture style={boxStyle(mode, p)} className={className}>
+      <source media={mode === 'land' ? PORT_MQ : LAND_MQ} srcSet={BLANK} />
+      {img}
+    </picture>
   );
 }
 
@@ -39,7 +54,7 @@ function Stage({ mode, night, lit }: { mode: Mode; night: boolean; lit: boolean 
         if (id === 'sky') {
           return [
             <Layer key="sky" mode={mode} p={p} priority />,
-            night ? <Layer key="sky-night" mode={mode} p={{ ...p, key: 'sky-night' }} className="lp-only-night" /> : null,
+            night ? <Layer key="sky-night" mode={mode} p={{ ...p, key: p.key.replace('sky-day', 'sky-night') as Key }} className="lp-only-night" /> : null,
           ];
         }
         if (id === 'cabin') {
