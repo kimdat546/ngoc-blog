@@ -8,7 +8,7 @@ Sources (2752x1536 Gemini PNGs, not committed): .local/assets-src/ladakh/
   ledge-cairns-magenta                    gravel ledge + cairns, #FF00FF above
                                           -> ledge (cairns filled with gravel) + cairn-l / cairn-r
   ../cat-eyes-open|closed                 forest-hero cat -> cat-open / cat-closed (bike seat)
-  girl-ladakh-gaze, pup-ladakh, dragon-ladakh, helmet-white (bike: colour key, no rembg)
+  girl-ladakh-back (flat key), pup-ladakh, dragon-ladakh, helmet-white (bike: colour key, no rembg)
                                           grey background -> rembg isnet-anime
   souvenirs                               leaf, stamp, 4 polaroids on grey
 Output: public/images/hero-ladakh/*.webp|avif + src/components/hero/ladakh/assets.json
@@ -262,6 +262,22 @@ def bike_cutout(name):
     return H.defringe_grey(rgb, a, tuple(bg)), a
 
 
+def flat_cutout(name, tol=14):
+    """Flat light-grey background: grey reachable from the border = background
+    (keeps fine hair strands that rembg would eat)."""
+    rgb = H.load(name)
+    bg = np.median(np.concatenate([rgb[:40].reshape(-1, 3), rgb[:, :40].reshape(-1, 3)]), axis=0)
+    d = np.sqrt(((rgb - bg) ** 2).sum(-1))
+    lab, n = ndi.label(d < tol)
+    border = set(np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))) - {0}
+    bgm = np.isin(lab, list(border))
+    edge = ndi.binary_dilation(bgm, iterations=1) & ~bgm
+    a = np.where(bgm, 0.0, np.where(edge, np.clip((d - 8) / 22, 0, 1), 1.0)).astype(np.float32)
+    a = no_wm(cv2.GaussianBlur(a, (0, 0), 0.5))
+    a = H.keep_components(a, dilate=6, keep="largest")
+    return H.defringe_grey(rgb, a, tuple(bg)), a
+
+
 def build_cat():
     """The black cat from the forest hero (eyes open / closed, its log removed),
     re-exported for the Ladakh scene where it lies on the bike seat."""
@@ -298,24 +314,13 @@ def main():
     if want("helmet"):
         rgb, a = grey_cutout("helmet-white", pad_key=5)
         H.export("helmet", rgb, a, (120, 180, 270, 400), quality=82)
-    for key, src, ws in (("girl", "girl-ladakh-gaze", (240, 360, 540, 800)), ("pup", "pup-ladakh", (160, 240, 360))):
-        if want(key):
-            rgb, a = H.cutout(src)
-            a = H.keep_components(a, dilate=8, keep="largest")
-            if key == "girl":
-                # rembg leaves the beige poncho half transparent and keeps grey gaps
-                # by the hair: inside its (dilated) silhouette, key on the distance
-                # to the flat grey background instead
-                bg = np.median(rgb[:40].reshape(-1, 3), axis=0)
-                k = np.clip((np.abs(rgb - bg).max(-1) - 8) / 14, 0, 1)
-                region = ndi.binary_dilation(a > 0.08, iterations=6)
-                a = np.where(region, np.maximum(k, np.where(a > 0.97, 1.0, 0.0)), 0.0)
-                a = H.keep_components(cv2.GaussianBlur(a, (0, 0), 0.7), dilate=4, keep="largest")
-                a = H.erode_alpha(a, 1)  # no pale grey rim around the hair
-            rgb = H.defringe_grey(rgb, a)
-            if key == "girl":  # mirrored: she faces the open lake, away from the bike
-                rgb, a = rgb[:, ::-1].copy(), a[:, ::-1].copy()
-            H.export(key, rgb, a, ws, quality=82)
+    if want("girl"):  # back view on her rock, mirrored so she looks right over the lake
+        rgb, a = flat_cutout("girl-ladakh-back")
+        H.export("girl", rgb[:, ::-1].copy(), a[:, ::-1].copy(), (240, 360, 540, 800), quality=82)
+    if want("pup"):
+        rgb, a = H.cutout("pup-ladakh")
+        a = H.keep_components(a, dilate=8, keep="largest")
+        H.export("pup", H.defringe_grey(rgb, a), a, (160, 240, 360), quality=82)
     if want("dragon"):
         rgb, a = H.cutout("dragon-ladakh")
         # drop the cast shadow (dark, low-saturation blob under the body) + smoke puffs

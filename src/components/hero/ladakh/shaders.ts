@@ -95,14 +95,14 @@ void main(){
   vec4 c = tex(uv, uv0);
   vec4 msk = uMode <= 2 ? texture(uMaskTex, uv0) : vec4(0);
   if (uMode == 2) c *= msk.r;
-  if (uMode == 4 && uOutline > 0.) {
+  if (uOutline != 0.) {  // > 0: dark ink outline, < 0: pale rim (black cat on the dark bike)
     float an = 0.;
     for (int i = 0; i < 8; i++) {
       float ang = float(i) * .7854;
       an = max(an, tex(uv + vec2(cos(ang), sin(ang)) * uTexel * 2.5, uv0).a);
     }
-    float ol = an * (1. - c.a) * uOutline;
-    c += vec4(vec3(.12, .2, .26) * ol, ol);
+    float ol = an * (1. - c.a) * abs(uOutline);
+    c += vec4((uOutline > 0. ? vec3(.12, .2, .26) : vec3(.93, .9, .82)) * ol, ol);
   }
   float rim = 0.;
   if (uMoonRim.z > 0. && (uMode == 4 || uMode == 5)) {
