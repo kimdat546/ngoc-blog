@@ -1,6 +1,9 @@
 @import "tailwindcss";
-/* Active theme: "Khu rừng" (forest). Theme styles live in src/themes/<name>/. */
+/* Theme styles live in src/themes/<name>/ and are scoped (html[data-theme=…], body.forest, .lk-*, .lp-*).
+   This file is the shared sketchbook base (used by the forest + ladakh themes). */
 @import "../themes/forest/forest.css";
+@import "../themes/ladakh/ladakh.css";
+@import "../themes/lapland/lapland.css";
 
 /* Palette as Tailwind colors, so utilities and variants like hover:bg-moss,
    bg-sage/20 or text-forest/80 are generated. Keep in sync with :root below. */
@@ -23,6 +26,21 @@
   --color-night: #1f2b47;
   --color-sheet: #fbf7ee;
   --font-hand: 'Patrick Hand', 'Comic Sans MS', cursive;
+
+  /* Christmas theme (src/themes/lapland). Keep in sync with --lp-* in lapland.css.
+     --color-ink is overridden under html[data-theme='christmas'] there. */
+  --color-polar-night: #0e1b2e;
+  --color-fjord: #1f3a5a;
+  --color-glacier: #a9c7dd;
+  --color-frost: #eaf2f7;
+  --color-snowpaper: #fbfaf6;
+  --color-lingonberry: #b3263a;
+  --color-lingonberry-dark: #8c1c2c;
+  --color-spruce: #1e4a3a;
+  --color-aurora: #5be3a6;
+  --color-aurora-violet: #8e7bea;
+  --color-lantern: #f4c46a;
+  --color-birch: #6b5444;
 }
 
 @layer theme {
@@ -482,3 +500,10 @@ html[data-tod='night'] .nb-header { background-color: rgba(31, 43, 71, 0.9); }
 
 /* Below-the-fold homepage sections: skip layout/paint (and lazy image loads) until near */
 .defer-render { content-visibility: auto; contain-intrinsic-size: auto 1100px; }
+
+/* Theme-only blocks for places that can't branch on the theme on the server
+   (not-found.tsx gets no params; Divider is shared by all themes' post bodies). */
+html:not([data-theme='forest']) .t-only-forest,
+html:not([data-theme='ladakh']) .t-only-ladakh,
+html:not([data-theme='christmas']) .t-only-christmas,
+html[data-theme='christmas'] .t-not-christmas { display: none !important; }

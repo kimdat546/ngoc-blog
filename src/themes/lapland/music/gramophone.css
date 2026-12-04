@@ -1,0 +1,88 @@
+/* Painted gramophone on the hero bench + record picker (Christmas theme, home hero only). */
+.lp-gramo-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.lp-gramo { position: absolute; will-change: transform; }
+.lp-gramo-btn {
+  position: absolute; inset: 0; padding: 0; border: 0; background: none; cursor: pointer;
+  pointer-events: auto; -webkit-tap-highlight-color: transparent;
+}
+.lp-gramo-btn:focus-visible { outline: 2px dashed #f3c06b; outline-offset: 4px; border-radius: 10px; }
+/* lit like the girl/bench layer: darker + cooler at night and in the blue hour (vars set on #hero) */
+.lp-gramo-lit {
+  position: absolute; inset: 0; display: block;
+  filter:
+    brightness(calc(1 - 0.5 * var(--lp-night, 0) - 0.18 * var(--lp-blue, 0)))
+    saturate(calc(1 - 0.3 * var(--lp-night, 0)))
+    drop-shadow(0 calc(2px + 3px * var(--lp-gramo-s, 0.5)) 3px rgb(20 30 50 / 0.3));
+  transition: filter 1s, transform 0.25s ease;
+  transform-origin: 50% 100%;
+}
+.lp-gramo-btn:hover .lp-gramo-lit { transform: rotate(-2deg) translateY(-1px); }
+.lp-gramo-body { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; user-select: none; }
+/* turntable ellipse (painting: platter centre 50.3% / 68.6%, ~46% wide); the record lies flat in it */
+.lp-gramo-plate {
+  position: absolute; left: 50.3%; top: 68.6%; width: 46%; aspect-ratio: 1;
+  transform: translate(-50%, -50%) scaleY(0.29);
+}
+.lp-gramo-slider { position: absolute; inset: 0; display: block; opacity: 0; }
+.lp-gramo-slider.has-disc { opacity: 1; }
+.lp-gramo-disc { width: 100%; height: 100%; display: block; max-width: none; }
+
+/* notes rise out of the horn mouth (top-left of the painting); anime.js drives them */
+.lp-gramo-notes { position: absolute; left: 6%; top: 20%; width: 0; height: 0; pointer-events: none; }
+.lp-gramo-note { position: absolute; left: 0; top: 0; width: calc(var(--lp-gramo-s, 0.5) * 38px + 6px); max-width: none; opacity: 0; }
+/* reduced motion: one still note while playing */
+@media (prefers-reduced-motion: reduce) {
+  .lp-gramo.is-playing .lp-gramo-note:first-child { opacity: 1; transform: translate(-14px, -30px) rotate(-8deg); }
+  .lp-gramo-lit { transition: none; }
+}
+
+/* song tag under the gramophone */
+.lp-gramo-tag {
+  position: absolute; left: 50%; top: 100%; margin-top: 4px; transform: translateX(-50%);
+  white-space: nowrap; padding: 2px 9px; border-radius: 999px;
+  background: rgb(253 250 244 / 0.92); color: var(--lp-ink, #1d2a3a);
+  font-family: var(--font-lp-hand), 'Itim', cursive; font-size: 13px; line-height: 1.3;
+  box-shadow: 0 2px 8px rgb(20 30 50 / 0.2);
+}
+
+.lp-gramo-tag.is-edge { left: max(0px, calc(8px - var(--gx, 0px))); transform: none; }
+
+/* ------------------------------------------------------------ picker */
+.lp-picker {
+  position: absolute; z-index: 2; pointer-events: auto;
+  padding: 12px 12px 10px; border-radius: 18px;
+  background: rgb(253 250 244 / 0.97); color: var(--lp-ink, #1d2a3a);
+  box-shadow: 0 14px 40px rgb(14 27 46 / 0.35); border: 1px solid var(--lp-glacier, #a9c7dd);
+  transform-origin: 0 100%;
+}
+.lp-picker-title { margin: 0 0 6px; font-family: var(--font-lp-hand), 'Itim', cursive; font-size: 17px; color: var(--lp-lingonberry, #b3262e); }
+.lp-picker-recs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; }
+.lp-rec {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 6px 4px 5px; border: 0; border-radius: 12px; background: transparent; cursor: pointer;
+  font-family: var(--font-lp-hand), 'Itim', cursive; color: inherit;
+  transition: background 0.2s;
+}
+.lp-rec:hover, .lp-rec:focus-visible { background: rgb(169 199 221 / 0.28); outline: none; }
+.lp-rec:focus-visible { box-shadow: 0 0 0 2px var(--lp-fjord, #2c4a6e); }
+.lp-rec img { width: 64px; height: 64px; max-width: none; transition: transform 0.3s; filter: drop-shadow(0 2px 3px rgb(0 0 0 / 0.3)); }
+.lp-rec:hover img { transform: rotate(40deg); }
+.lp-rec.is-current img { box-shadow: 0 0 0 3px #f3c06b; border-radius: 50%; }
+.lp-rec-title { font-size: 13px; line-height: 1.15; text-align: center; }
+.lp-rec-mark { font-size: 11px; color: var(--lp-lingonberry, #b3262e); }
+.lp-rec:disabled { cursor: wait; }
+.lp-picker-bar { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--lp-glacier, #a9c7dd); }
+.lp-picker-play {
+  flex: none; padding: 4px 12px; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--lp-lingonberry, #b3262e); color: #fff; font-size: 13px; font-family: var(--font-lp-body, sans-serif);
+}
+.lp-picker-play:hover { background: var(--lp-lingonberry-dark, #8c1c23); }
+.lp-picker-vol { flex: 1; min-width: 0; accent-color: var(--lp-lingonberry, #b3262e); }
+.lp-picker-credit { flex: none; font-size: 11px; color: rgb(29 42 58 / 0.65); text-decoration: underline; }
+
+@media (max-width: 640px) {
+  .lp-rec img { width: 54px; height: 54px; }
+  .lp-rec-title { font-size: 12px; }
+  .lp-picker-vol { display: none; }
+  .lp-picker-bar { justify-content: space-between; }
+}

@@ -7,6 +7,7 @@ import { usePathname } from 'next/navigation';
 import { FiChevronDown } from 'react-icons/fi';
 import type { MenuCategory } from '@/lib/categoryData';
 import { ABOUT_HREF } from '@/lib/siteConfig';
+import ThemePicker from '@/themes/ThemePicker';
 
 // Menu categories are fetched on the server (root layout) so they're in the HTML.
 // Full menu from lg (1024px) up; below that a sketchbook drawer (no overflow at 768px).
@@ -86,6 +87,12 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
           <Link href={ABOUT_HREF} className={linkCls('/about')}>Về mình</Link>
         </div>
 
+        <div className="flex shrink-0 items-center gap-1">
+        <ThemePicker
+          current="ladakh"
+          buttonClassName={`rounded-full px-2.5 py-1.5 transition-colors duration-500 hover:bg-black/5 ${text}`}
+          panelClassName="sheet text-ink font-hand text-lg"
+        />
         <button
           onClick={() => setOpen(!open)}
           className={`lg:hidden inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-hand text-lg ${text}`}
@@ -97,6 +104,7 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
           </svg>
           {open ? 'Đóng' : 'Mục lục'}
         </button>
+        </div>
       </nav>
 
       {open && (
