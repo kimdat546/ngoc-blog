@@ -25,7 +25,7 @@ export interface LadakhGLOptions {
 type V3 = [number, number, number];
 /** night rider on the dragon: frame width (~1/3 of the dragon's height), seat on the dragon (texture uv: back just
  *  behind the neck), rider pivot (its seat, uv of the spirit-ride crop), waving frame length (s) */
-const RIDE_W = 40, RIDE_SEAT: [number, number] = [0.75, 0.43], RIDE_PIV: [number, number] = [0.5, 0.93], RIDE_WAVE = 1.2;
+const RIDE_W = 66, RIDE_SEAT: [number, number] = [0.75, 0.43], RIDE_PIV: [number, number] = [0.5, 0.93], RIDE_WAVE = 1.2;
 const MODE = { plain: 0, sky: 1, lake: 2, dragon: 4, char: 5, ski: 6, glow: 7 } as const;
 const DEG = Math.PI / 180;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -655,8 +655,8 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
           const bob = Math.sin(clock * 3.1 + dragon.ph) * 0.6;
           const base = { depth: PAR.sky, mode: MODE.dragon, far: lerp(0.75, 0.3, g.night), glowK: 0.8, flip, margin: 4, outline: 0.35, wave: [0, 1.4, 4.2, 0.96] as [number, number, number, number] };
           const rect: [number, number, number, number] = [sx - piv[0] * rw, sy - piv[1] * rh + bob, rw, rh];
-          draws.push({ ...base, tex: 'spirit-ride', rect, pivot: piv, xf: [0, 0, rot, 1], alpha: fade * (1 - wk) });
-          if (wk > 0) draws.push({ ...base, tex: 'spirit-ride-wave', rect, pivot: piv, xf: [0, 0, rot, 1], alpha: fade * wk });
+          draws.push({ ...base, tex: 'spirit-ride', rect, pivot: piv, xf: [0, 0, rot, 1], alpha: 0.85 * fade * (1 - wk) });
+          if (wk > 0) draws.push({ ...base, tex: 'spirit-ride-wave', rect, pivot: piv, xf: [0, 0, rot, 1], alpha: 0.85 * fade * wk });
           stats.riderWave = Math.round(wk * 100) / 100;
           stats.riderAt = [st.l + sx * st.s, st.t + sy * st.s]; // hero-relative CSS px (screenshots)
         }
@@ -764,7 +764,9 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       { tex: 'cairn-l', rect: rectOf(L.cairnL), depth: PAR.near, mode: MODE.plain, far: 0.3, glowK: 0.4 },
       { tex: 'cairn-r', rect: rectOf(L.cairnR), depth: PAR.near, mode: MODE.plain, far: 0.3, glowK: 0.4 },
       { tex: 'bike', rect: rectOf(L.bike), depth: PAR.near, mode: MODE.char, far: 0.28, glowK: 0.3 },
-      { tex: 'cat-open', rect: rectOf(L.cat), depth: PAR.near, mode: MODE.char, far: 0.28, glowK: 0.3, outline: -0.55 },
+      // the cat lies in the seat's dip (body bottom sunk into the cushion): soft dark contact shadow under the belly, no rim
+      { tex: 'shadow', rect: [L.cat.x + L.cat.w * 0.06, L.cat.y + rectOf(L.cat)[3] - 9, L.cat.w * 0.86, 13], depth: PAR.near, mode: MODE.plain, far: 0.28, glowK: 0, alpha: 0.7 },
+      { tex: 'cat-open', rect: rectOf(L.cat), depth: PAR.near, mode: MODE.char, far: 0.28, glowK: 0.3 },
       { tex: 'girl', rect: rectOf(L.girl), depth: PAR.near, mode: MODE.char, far: 0.25, glowK: 0.3, margin: 40, hair: hairSway(dt) },
       // the helmet sits on the gravel in front of her rock: soft contact shadow under it
       { tex: 'shadow', rect: shadowRect(L.helmet), depth: PAR.near, mode: MODE.plain, far: 0.26, glowK: 0, alpha: 0.55 },

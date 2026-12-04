@@ -320,6 +320,24 @@ def _closed_eyes(rgb, a):
     return out
 
 
+def _cat_edge_clean(rgb, a, bg):
+    """Black cat on flat grey: the antialiased rim still carries the light-grey
+    background (a pale halo on the dark seat / night). Pull the alpha in by
+    ~1.5 px and repaint the outer 6 px band with the nearby interior fur colour,
+    so no grey survives on any background (also between legs / tail)."""
+    solid = a > 0.97
+    inner = ndi.binary_erosion(solid, iterations=6)
+    band = (a > 0) & ~inner
+    w = cv2.GaussianBlur(inner.astype(np.float32), (0, 0), 6) + 1e-4
+    fur = np.dstack([cv2.GaussianBlur(rgb[..., i] * inner, (0, 0), 6) for i in range(3)]) / w[..., None]
+    out = rgb.copy()
+    lum = rgb.mean(-1)
+    pale = band & ((lum > 110) | (np.sqrt(((rgb - np.array(bg)) ** 2).sum(-1)) < 60))
+    out[pale] = np.minimum(rgb[pale], fur[pale])
+    a2 = np.clip(cv2.GaussianBlur(ndi.binary_erosion(a > 0.5, iterations=2).astype(np.float32), (0, 0), 0.8) * 1.15, 0, 1)
+    return out, np.minimum(a, a2).astype(np.float32)
+
+
 def build_cat():
     """Curled loaf cat (flat light-grey bg, colour key + border flood fill like
     the bike, whiskers kept), facing right = toward the handlebars. Blink frame:
@@ -337,6 +355,10 @@ def build_cat():
         a_c = a_o
     else:
         rgb_c, a_c = _closed_eyes(rgb_o, a_o), a_o
+    bg = np.median(H.load(f"{name}-open" if name == "cat-loaf" else name)[:40].reshape(-1, 3), axis=0)
+    rgb_o, a_o = _cat_edge_clean(rgb_o, a_o, bg)
+    rgb_c, _ = _cat_edge_clean(rgb_c, a_c, bg)
+    a_c = a_o
     box = H.bbox(np.maximum(a_o, a_c))
     H.export("cat-open", rgb_o, a_o, (120, 200, 300), box=box, quality=82)
     H.export("cat-closed", rgb_c, a_c, (120, 200, 300), box=box, quality=82)
