@@ -402,6 +402,21 @@ def build_sleigh():
         export(k, rgb, a, (240, 360, 540), box=box, quality=82, extra={"ring": ring})
 
 
+def build_dragon_wear():
+    """Santa hat, scarf loop and scarf tails for the dragon fly-by (owner-painted sheet `dragon-hat-scarf`).
+    Each piece is keyed from its own region of the sheet (the sparkle watermark is masked by keyed())."""
+    if not want("dragon-wear"):
+        return
+    src = load("dragon-hat-scarf")
+    regions = {"dragon-hat": (300, 140, 1270, 720), "dragon-scarf-loop": (1580, 190, 2350, 700), "dragon-scarf-tails": (320, 740, 2260, 1450)}
+    for key, (x0, y0, x1, y1) in regions.items():
+        rgb = np.full_like(src, 0)
+        rgb[..., 0] = 255; rgb[..., 2] = 255  # magenta everywhere outside the region
+        rgb[y0:y1, x0:x1] = src[y0:y1, x0:x1]
+        rgb, a = keyed("dragon-hat-scarf", rgb=rgb, dilate=8)
+        export(key, rgb, a, (128, 256, 384), quality=84)
+
+
 PORT_BANDS = ("sky", "fells", "forest", "lake", "spruceL", "spruceR", "snowbank")
 
 
@@ -467,6 +482,7 @@ def main():
     build_characters()
     build_spirit()
     build_sleigh()
+    build_dragon_wear()
     if ONLY is None or ONLY == "port":
         build_port_crops()
     MANIFEST.parent.mkdir(parents=True, exist_ok=True)
