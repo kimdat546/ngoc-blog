@@ -373,6 +373,12 @@ def main():
             x, y, w, h = H.manifest["layers"][key]["box"]
             ax, ay = SPIRIT_ANCHOR[key]
             H.manifest["layers"][key]["anchor"] = [round((ax - x) / w, 4), round((ay - y) / h, 4)]
+    if want("spirit-ride"):  # night rider on the dragon's back (faces right) + waving frame, SAME crop box
+        cut = {k: flat_cutout(k, tol=12) for k in ("spirit-ride", "spirit-ride-wave")}
+        boxes = [H.bbox(a) for _, a in cut.values()]
+        box = (min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+        for k, (rgb, a) in cut.items():
+            H.export(k, rgb, a, (60, 100, 150), box=box, quality=82)
     if want("spirit-sit"):  # sitting spirit with beanie + scarf (page companions)
         rgb, a = flat_cutout("spirit-sit-scarf", tol=12)
         H.export("spirit-sit", rgb, a, (60, 100, 150), quality=82)

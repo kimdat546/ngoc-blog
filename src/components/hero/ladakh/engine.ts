@@ -23,6 +23,9 @@ export interface LadakhGLOptions {
 }
 
 type V3 = [number, number, number];
+/** night rider on the dragon: frame width (~1/3 of the dragon's height), seat on the dragon (texture uv: back just
+ *  behind the neck), rider pivot (its seat, uv of the spirit-ride crop), waving frame length (s) */
+const RIDE_W = 40, RIDE_SEAT: [number, number] = [0.75, 0.43], RIDE_PIV: [number, number] = [0.5, 0.93], RIDE_WAVE = 1.2;
 const MODE = { plain: 0, sky: 1, lake: 2, dragon: 4, char: 5, ski: 6, glow: 7 } as const;
 const DEG = Math.PI / 180;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -215,6 +218,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     'cairn-l': src('cairn-l', L.cairnL.w), 'cairn-r': src('cairn-r', L.cairnR.w), 'cat-open': src('cat-open', L.cat.w), 'cat-closed': src('cat-closed', L.cat.w),
     bike: src('bike', L.bike.w), helmet: src('helmet', L.helmet.w), girl: src('girl', L.girl.w), pup: src('pup', L.pup.w), dragon: src('dragon', L.dragon.w),
     hair: '/images/hero-ladakh/girl-hair.png', shadow: contactShadow(), puff: powderPuff(), spirit: src('spirit', L.spirit.w * 1.5),
+    'spirit-ride': src('spirit-ride', RIDE_W * 1.5), 'spirit-ride-wave': src('spirit-ride-wave', RIDE_W * 1.5),
     ...Object.fromEntries((['spirit-stumble', 'spirit-fallen', 'spirit-fallen-front'] as const).map((k) => [k, src(k, (assets.layers[k].box[2] / assets.layers.spirit.box[2]) * L.spirit.w * 1.5)])),
   };
   let disposed = false;
@@ -380,7 +384,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   };
 
   let shown = false;
-  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, dragon: false, ripples: 0, strokes: 0, blink: 0, ski: false, skiRuns: 0, skiAt: [0, 0] as number[], skiPhase: '' };
+  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, dragon: false, ride: false, riderWave: 0, riderAt: [0, 0] as number[], ripples: 0, strokes: 0, blink: 0, ski: false, skiRuns: 0, skiAt: [0, 0] as number[], skiPhase: '' };
   (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
 
   // camera pan: one offset per plane, near moves most (same direction for all)
@@ -436,7 +440,9 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     const [x, y] = at(k), [x2, y2] = at(Math.min(1, k + 0.02));
     return [x, y, x2 - x, y2 - y];
   };
-  let dragon: { t0: number; dur: number; x0: number; x1: number; y0: number; y1: number; dir: number; ph: number } | null = null;
+  /** at night the spirit rides each fly-by on the dragon's back (and doesn't ski); waves every 3–6 s */
+  let dragon: { t0: number; dur: number; x0: number; x1: number; y0: number; y1: number; dir: number; ph: number; ride: boolean; nextWave: number; waveT0: number } | null = null;
+  const smoothstep = (a: number, b: number, x: number) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   const SKY_FLOOR = 520; // frame y: below this the peaks start (bg-mask G); the shader also masks to G
   const off = (d: number): [number, number] => [-mouse.x * d * 16, -mouse.y * d * 4];
 
@@ -514,6 +520,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       hour = lerp(introFrom, target, u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
     } else hour = lerp(hour, target, Math.min(1, dt * 2));
     const g = grade(hour);
+    const nightNow = grade(target).night > 0.5; // target, not the intro sweep: decides ski vs dragon rider
 
     mouse.x += (mouse.tx - mouse.x) * Math.min(1, dt * 4);
     mouse.y += (mouse.ty - mouse.y) * Math.min(1, dt * 4);
@@ -566,10 +573,14 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       const half = L.dragon.w / 2 + 60;
       const a = visR() + half, b = visL() - half;
       const [x0, x1] = dir < 0 ? [a, b] : [b, a];
-      dragon = { t0: clock, dur: clamp(Math.abs(x1 - x0) / 120, 14, 24), x0, x1, y0, y1: clamp(y0 + rand(-50, 30), top - 40, SKY_FLOOR - 40), dir, ph: rand(0, 10) };
-      nextDragon = clock + (forceDragon ? rand(6, 10) : 0) + rand(45, 90);
+      const ride = nightNow;
+      dragon = { t0: clock, dur: clamp(Math.abs(x1 - x0) / 120, 14, 24), x0, x1, y0, y1: clamp(y0 + rand(-50, 30), top - 40, SKY_FLOOR - 40), dir, ph: rand(0, 10),
+        ride, nextWave: clock + rand(2, 4), waveT0: -99 };
+      nextDragon = clock + (forceDragon ? rand(6, 10) : 0) + (ride ? rand(30, 60) : rand(45, 90));
     }
     stats.dragon = !!dragon;
+    stats.ride = !!dragon?.ride;
+    if (!ski && clock >= nextSki && nightNow) nextSki = clock + rand(12, 20); // no skiing at night (rider on the dragon instead)
     if (!ski && clock >= nextSki) {
       ski = { t0: clock, dur: rand(7.5, 9.5), path: skiPath(), ph: rand(0, 10), turn: 0, rot: rand(0, 6),
         sparks: Array.from({ length: 14 }, () => ({ x: rand(-18, 18), v: rand(25, 60), d: rand(0, 0.35), s: rand(5, 10) })) };
@@ -630,6 +641,25 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
         const fade = clamp(u / 0.08, 0, 1) * clamp((1 - u) / 0.08, 0, 1);
         draws.push({ tex: 'dragon', rect: [x - r[2] / 2, y - r[3] / 2, r[2], r[3]], depth: PAR.sky, mode: MODE.dragon, far: lerp(0.75, 0.3, g.night), glowK: 0.8,
           pivot: [0.5, 0.5], xf: [0, 0, clamp(Math.atan(vy) * 0.6, -0.1, 0.1), 1], flip: dragon.dir < 0, margin: 20, alpha: 0.85 * fade, outline: 0.35 });
+        if (dragon.ride) {
+          // seat on the back just behind the neck (texture uv, head faces right), riding the same body wave as the shader
+          const fromHead = Math.abs(RIDE_SEAT[0] - 0.96), wgt = smoothstep(0.06, 0.7, fromHead);
+          const wave = Math.sin(fromHead * 1.4 * 6.2832 - clock * 4.2) * 9 * wgt;
+          const rot = clamp(Math.atan(vy) * 0.6, -0.1, 0.1), flip = dragon.dir < 0;
+          const lx = ((flip ? 1 - RIDE_SEAT[0] : RIDE_SEAT[0]) - 0.5) * r[2], ly = (RIDE_SEAT[1] - 0.5) * r[3] + wave;
+          const sx = x + Math.cos(rot) * lx - Math.sin(rot) * ly, sy = y + Math.sin(rot) * lx + Math.cos(rot) * ly;
+          if (clock >= dragon.nextWave) { dragon.waveT0 = clock; dragon.nextWave = clock + RIDE_WAVE + rand(3, 6); }
+          const tw = clock - dragon.waveT0, wk = clamp(Math.min(tw, RIDE_WAVE - tw) / 0.2, 0, 1); // cross-fade in/out 0.2 s
+          const rb = assets.layers['spirit-ride'].box, rw = RIDE_W, rh = (rb[3] / rb[2]) * rw;
+          const piv: [number, number] = [flip ? 1 - RIDE_PIV[0] : RIDE_PIV[0], RIDE_PIV[1]];
+          const bob = Math.sin(clock * 3.1 + dragon.ph) * 0.6;
+          const base = { depth: PAR.sky, mode: MODE.dragon, far: lerp(0.75, 0.3, g.night), glowK: 0.8, flip, margin: 4, outline: 0.35, wave: [0, 1.4, 4.2, 0.96] as [number, number, number, number] };
+          const rect: [number, number, number, number] = [sx - piv[0] * rw, sy - piv[1] * rh + bob, rw, rh];
+          draws.push({ ...base, tex: 'spirit-ride', rect, pivot: piv, xf: [0, 0, rot, 1], alpha: fade * (1 - wk) });
+          if (wk > 0) draws.push({ ...base, tex: 'spirit-ride-wave', rect, pivot: piv, xf: [0, 0, rot, 1], alpha: fade * wk });
+          stats.riderWave = Math.round(wk * 100) / 100;
+          stats.riderAt = [st.l + sx * st.s, st.t + sy * st.s]; // hero-relative CSS px (screenshots)
+        }
       }
     }
     if (ski) {
