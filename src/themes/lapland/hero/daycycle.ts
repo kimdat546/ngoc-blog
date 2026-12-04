@@ -92,3 +92,22 @@ export function skyLabel(s: Sky) {
   if (s.phase === 'dawn') return 'Trời đang hửng xanh';
   return 'Mặt trời chỉ ló một chút';
 }
+
+/**
+ * Night / blue-hour grade of a painted layer: rgb' = rgb·mul + add·alpha. The single source for the
+ * GL sprite shader (engine.ts) and the static DOM stage (SVG feColorMatrix in LaplandScene), so the
+ * canvas fade-in over the static stage shows no colour jump. `warm` adds the cabin's warm light on
+ * the characters (× lights × night), as in SPRITE_FS. Self-contained: LaplandScene inlines it
+ * (toString) into the pre-paint script.
+ */
+export function gradeAt(night: number, blue: number, depth: number, warm = 0, lights = 0) {
+  const bm = [0.64, 0.72, 1.0], ba = [0.0, 0.02, 0.07];
+  const nm = [0.30, 0.37, 0.58], na = [0.012, 0.025, 0.065];
+  const wm = [0.30, 0.17, 0.04];
+  const mx = (a: number, b: number, t: number) => a + (b - a) * t;
+  // far layers sit in more haze at night
+  const nn = Math.min(1, night * (1 + 0.1 * (1 - depth)));
+  const mul = [0, 1, 2].map((i) => mx(mx(1, bm[i], blue), nm[i], nn) + wm[i] * warm * lights * night) as [number, number, number];
+  const add = [0, 1, 2].map((i) => mx(mx(0, ba[i], blue), na[i], nn)) as [number, number, number];
+  return { mul, add };
+}

@@ -2,30 +2,54 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { LAYOUT, ORDER, Mode, boxStyle, spriteUrl, widths, Key, Placement } from './layout';
-import { currentSky, skyAt } from './daycycle';
+import { currentSky, skyAt, gradeAt } from './daycycle';
 
 /** Ngọc looks up at the sky when the night is this deep (same rule as the GL engine). */
 export const GAZE_NIGHT = 0.6;
-/** Hours (VN) with the gaze frame, as [from, to) ranges at minute resolution, for the pre-paint script. */
-const GAZE_RANGES: [number, number][] = (() => {
-  const out: [number, number][] = [];
-  let start = -1;
-  for (let m = 0; m <= 1440; m++) {
-    const on = m < 1440 && skyAt(m / 60).night > GAZE_NIGHT;
-    if (on && start < 0) start = m;
-    if (!on && start >= 0) { out.push([start / 60, m / 60]); start = -1; }
-  }
-  return out;
-})();
+/** Warm cabin light on the characters (girl, poodle), as the GL engine's `warm`. */
+const WARM = 0.55;
+
+/** night / blue / lights every 10 min (VN hour), for the pre-paint script (linear in between). */
+const SKY_TABLE = Array.from({ length: 145 }, (_, i) => {
+  const k = skyAt(i / 6);
+  return [k.night, k.blue, k.lights].map((v) => Math.round(v * 1000) / 1000);
+});
+
 /**
- * Runs while the HTML is parsed (before first paint, before hydration): picks the girl frame for
- * the current VN hour (honours ?t=) so the static stage never switches heads right after load.
- * It only adds a <style> to <head> (React tolerates extra head nodes); LaplandScene removes it
- * once it owns #hero[data-gaze].
+ * Light of the static stage for one sky: the GL sprite grade as SVG colour matrices (#lp-g plain,
+ * #lp-gw with the warm cabin light), the --lp-* vars, and which hour-only layers show (night sky,
+ * lit cabin, gaze frame; display:none otherwise, so their lazy images are never fetched by day).
+ * Self-contained (inlined into the pre-paint script with toString); `G` is gradeAt.
  */
-const GAZE_PRE = `(function(){try{var R=${JSON.stringify(GAZE_RANGES)},t=new URLSearchParams(location.search).get('t'),h,m=t&&t.match(/(\d{1,2}):(\d{2})$/);
+function applyStageLight(G: typeof gradeAt, n: number, b: number, l: number, gaze: boolean, warm: number) {
+  const m = (id: string, w: number) => {
+    const g = G(n, b, 0.5, w, l);
+    // + average of the shader's aurora-green spill on bright snow (aurora ≈ night here)
+    [0.03, 0.14, 0.1].forEach((v, i) => { g.mul[i] += v * n * 0.45; });
+    const el = document.getElementById(id);
+    if (el) el.setAttribute('values', `${g.mul[0]} 0 0 0 ${g.add[0]} 0 ${g.mul[1]} 0 0 ${g.add[1]} 0 0 ${g.mul[2]} 0 ${g.add[2]} 0 0 0 1 0`);
+  };
+  m('lp-g-m', 0);
+  m('lp-gw-m', warm);
+  let st = document.getElementById('lp-sky-css');
+  if (!st) { st = document.createElement('style'); st.id = 'lp-sky-css'; document.head.appendChild(st); }
+  const bl = b * (1 - n);
+  st.textContent = `#hero{--lp-night:${n};--lp-lights:${l};--lp-blue:${b}}`
+    + (n > 0.02 ? `.lp-only-night{display:block;opacity:${n}}` : '')
+    + (bl > 0.02 ? `.lp-only-blue{display:block;opacity:${bl}}` : '')
+    + (l > 0.3 ? `.lp-only-lit{display:block;opacity:${l}}` : '')
+    + (gaze ? '.lp-girl-normal{visibility:hidden}.lp-girl-gaze{display:block}' : '');
+}
+
+/**
+ * Runs while the HTML is parsed (before first paint and hydration): lights the static stage for the
+ * current VN hour (honours ?t=) so it already matches the GL canvas that fades in over it later.
+ * It only adds a <style> to <head> and sets the filter matrices (suppressHydrationWarning).
+ */
+const SKY_PRE = `(function(){try{var T=${JSON.stringify(SKY_TABLE)},G=(${gradeAt.toString()}),A=(${applyStageLight.toString()}),t=new URLSearchParams(location.search).get('t'),h,m=t&&t.match(/(\\d{1,2}):(\\d{2})$/);
 if(m)h=+m[1]+m[2]/60;else{var p={};new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date()).forEach(function(x){p[x.type]=x.value});h=+p.hour+p.minute/60}
-for(var i=0;i<R.length;i++)if(h>=R[i][0]&&h<R[i][1]){var s=document.createElement('style');s.id='lp-gaze-pre';s.textContent='.lp-girl-normal{visibility:hidden}.lp-girl-gaze{display:block}';document.head.appendChild(s);break}}catch(e){}})()`;
+h=(h%24+24)%24;var i=Math.floor(h*6),f=h*6-i,a=T[i],b=T[i+1],v=[0,1,2].map(function(k){return a[k]+(b[k]-a[k])*f});
+A(G,v[0],v[1],v[2],v[0]>${GAZE_NIGHT},${WARM})}catch(e){}})()`;
 
 const srcSet = (k: Key) => widths(k).map((w) => `${spriteUrl(k, w)} ${w}w`).join(', ');
 
@@ -68,7 +92,10 @@ function Layer({ mode, p, className, priority }: { mode: Mode; p: Placement; cla
   );
 }
 
-function Stage({ mode, night, lit }: { mode: Mode; night: boolean; lit: boolean }) {
+/** Blue-hour sky as SKY_FS paints it (cobalt → indigo, rose band low), over the day sky. */
+const BLUE_SKY = 'linear-gradient(180deg, #21336f 0%, #44509a 36%, #8a78b0 55%, #9179b0 62%, #9179b0 100%)';
+
+function Stage({ mode }: { mode: Mode }) {
   const lay = LAYOUT[mode].layers;
   return (
     <div className={`lp-stage lp-stage-${mode}`} data-mode={mode}>
@@ -77,24 +104,26 @@ function Stage({ mode, night, lit }: { mode: Mode; night: boolean; lit: boolean 
         if (id === 'sky') {
           return [
             <Layer key="sky" mode={mode} p={p} priority />,
-            night ? <Layer key="sky-night" mode={mode} p={{ ...p, key: p.key.replace('sky-day', 'sky-night') as Key }} className="lp-only-night" /> : null,
+            <div key="sky-blue" className="lp-only-blue" style={{ ...boxStyle(mode, p), background: BLUE_SKY }} />,
+            <Layer key="sky-night" mode={mode} p={{ ...p, key: p.key.replace('sky-day', 'sky-night') as Key }} className="lp-only-night" />,
           ];
         }
         if (id === 'cabin') {
           return [
             <Layer key="cabin-dark" mode={mode} p={{ ...p, key: 'cabin-dark' }} className="lp-shade" />,
-            lit ? <Layer key="cabin" mode={mode} p={p} className="lp-only-lit" /> : null,
+            // lit painting only through the window / fairy-light mask, like the GL cabin
+            <Layer key="cabin" mode={mode} p={p} className="lp-only-lit lp-cabin-lit" />,
           ];
         }
         if (id === 'girl') {
           // both frames: the night 'gaze' one is display:none by day (so lazy = never fetched) and
           // replaces the normal frame outright at night (never both: the heads sit differently)
           return [
-            <Layer key="girl" mode={mode} p={p} priority className="lp-shade lp-girl-normal" />,
-            <Layer key="girl-gaze" mode={mode} p={{ ...p, key: 'girl-gaze' }} className="lp-shade lp-girl-gaze" />,
+            <Layer key="girl" mode={mode} p={p} priority className="lp-shade-warm lp-girl-normal" />,
+            <Layer key="girl-gaze" mode={mode} p={{ ...p, key: 'girl-gaze' }} className="lp-shade-warm lp-girl-gaze" />,
           ];
         }
-        return <Layer key={id} mode={mode} p={p} priority={id === 'lake'} className="lp-shade" />;
+        return <Layer key={id} mode={mode} p={p} priority={id === 'lake'} className={id === 'poodle' ? 'lp-shade-warm' : 'lp-shade'} />;
       })}
     </div>
   );
@@ -108,8 +137,6 @@ function Stage({ mode, night, lit }: { mode: Mode; night: boolean; lit: boolean 
 export default function LaplandScene() {
   const ref = useRef<HTMLDivElement>(null);
   const [fallbackFx, setFallbackFx] = useState(false);
-  // night sky / lit cabin only load when the hour needs them (not in daytime first load)
-  const [need, setNeed] = useState({ night: false, lit: false });
 
   useEffect(() => {
     const root = ref.current;
@@ -118,13 +145,8 @@ export default function LaplandScene() {
     const apply = () => {
       const s = currentSky();
       hero.dataset.phase = s.phase;
-      hero.style.setProperty('--lp-night', String(s.night));
-      hero.style.setProperty('--lp-lights', String(s.lights));
-      hero.style.setProperty('--lp-blue', String(s.blue));
       hero.dataset.aurora = s.aurora > 0.3 ? 'on' : 'off';
-      hero.dataset.gaze = s.night > GAZE_NIGHT ? '1' : '0';
-      document.getElementById('lp-gaze-pre')?.remove();
-      setNeed({ night: s.night > 0.02, lit: s.lights > 0.3 });
+      applyStageLight(gradeAt, s.night, s.blue, s.lights, s.night > GAZE_NIGHT, WARM);
     };
     apply();
     const tick = window.setInterval(apply, 60_000);
@@ -172,9 +194,13 @@ export default function LaplandScene() {
 
   return (
     <div ref={ref} className="lp-scene" aria-hidden="true">
-      <script dangerouslySetInnerHTML={{ __html: GAZE_PRE }} />
-      <Stage mode="land" night={need.night} lit={need.lit} />
-      <Stage mode="port" night={need.night} lit={need.lit} />
+      <svg width="0" height="0" className="lp-grade-defs" aria-hidden="true">
+        <filter id="lp-g" colorInterpolationFilters="sRGB"><feColorMatrix id="lp-g-m" type="matrix" suppressHydrationWarning /></filter>
+        <filter id="lp-gw" colorInterpolationFilters="sRGB"><feColorMatrix id="lp-gw-m" type="matrix" suppressHydrationWarning /></filter>
+      </svg>
+      <script dangerouslySetInnerHTML={{ __html: SKY_PRE }} />
+      <Stage mode="land" />
+      <Stage mode="port" />
       {fallbackFx && (
         <div className="lp-fallback-fx">
           <div className="lp-css-aurora" />

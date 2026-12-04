@@ -1,6 +1,6 @@
 import { compile, createContext, frameLoop, loadTextures, Tex, LoopStats } from '@/components/hero/gl/core';
 import { LAYOUT, Mode, LayerId, Key, ORDER, DEPTH, rectOf, info, pickWidth, spriteUrl, aspect, widths, PORTRAIT_BELOW, BASE } from './layout';
-import { currentSky } from './daycycle';
+import { currentSky, gradeAt } from './daycycle';
 import { uploadTexture } from '@/components/hero/gl/core';
 import { FULL_VS, SKY_FS, SPRITE_VS, SPRITE_FS, SNOW_VS, SNOW_FS, PUFF_VS, PUFF_FS } from './shaders';
 
@@ -165,7 +165,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   // girl gaze: always at night, otherwise a few seconds every ~25 s. The two frames hold the head
   // in different places, so they swap outright (never blended: a cross-fade shows two heads);
   // starts in the frame the static DOM stage already shows (LaplandScene, same night > 0.6 rule)
-  let gaze = skyState.night > 0.6 ? 1 : 0, gazeT = 0, nextGaze = 8 + Math.random() * 10;
+  let gaze = skyState.night > 0.6 ? 1 : 0, gazeNod = -1, gazeT = 0, nextGaze = 8 + Math.random() * 10;
   // cat blink
   let blinkUntil = 0, nextBlink = 2 + Math.random() * 3;
   // poodle hop
@@ -186,15 +186,8 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   const spTotal = Object.values(SP).reduce((a, b) => a + b, 0);
   let spT = 0, spWaveBoost = 0;
 
-  const grade = (night: number, blue: number, depth: number): Grade => {
-    const b: Grade = { mul: [0.64, 0.72, 1.0], add: [0.0, 0.02, 0.07] };
-    const n: Grade = { mul: [0.30, 0.37, 0.58], add: [0.012, 0.025, 0.065] };
-    // far layers sit in more haze at night
-    const nn = Math.min(1, night * (1 + 0.1 * (1 - depth)));
-    const m = [0, 1, 2].map((i) => mix(mix(1, b.mul[i], blue), n.mul[i], nn)) as Grade['mul'];
-    const a = [0, 1, 2].map((i) => mix(mix(0, b.add[i], blue), n.add[i], nn)) as Grade['add'];
-    return { mul: m, add: a };
-  };
+  // shared with the static DOM stage (daycycle.ts), so the handoff has no colour jump
+  const grade = (night: number, blue: number, depth: number): Grade => gradeAt(night, blue, depth);
 
   const bindTex = (unit: number, t: Tex | undefined, prog: ReturnType<typeof compile>, name: string) => {
     gl.activeTexture(gl.TEXTURE0 + unit);
@@ -514,7 +507,13 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       if (nextGaze <= 0) { gazeT = 4.5; nextGaze = 22 + Math.random() * 12; }
     }
     const gazeTarget = night || gazeT > 0 ? 1 : 0;
-    gaze = gazeTarget;
+    // a quick nod (~150 ms squash about the bench) hides the swap; the frame flips at its lowest point
+    if (gazeTarget !== gaze && gazeNod < 0) gazeNod = 0;
+    if (gazeNod >= 0) {
+      gazeNod += dt;
+      if (gazeNod >= 0.075) gaze = gazeTarget;
+      if (gazeNod >= 0.15) gazeNod = -1;
+    }
     nextBlink -= dt;
     if (nextBlink <= 0) { blinkUntil = time + 0.16; nextBlink = 2.5 + Math.random() * 4.5; }
     if (hopT >= 0) { hopT += dt; if (hopT > 0.6) hopT = -1; }
@@ -606,7 +605,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     {
       const p = L().girl;
       const [x, y, w, h] = rectOf(p);
-      const br = Math.sin(time * 1.6) * 0.004;
+      const br = Math.sin(time * 1.6) * 0.004 - (gazeNod >= 0 ? Math.sin((gazeNod / 0.15) * Math.PI) * 0.012 : 0);
       const r = cssRect('girl', x, y - h * br, w, h * (1 + br));
       drawSprite({ tex: gaze ? tex['girl-gaze'] : tex.girl, rect: r, depth: 0.6, warm: 0.6 });
       // mug steam: 3 curling wisps from the centre of the rim (the mug sits lower in the gaze frame),
@@ -650,7 +649,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
         hero.dataset.gl = 'on';
         const hide = () => { if (alive) domStage.style.visibility = 'hidden'; };
         canvas.addEventListener('transitionend', hide, { once: true });
-        window.setTimeout(hide, 900);
+        window.setTimeout(hide, 1500);
       });
     }
     stats.mode = mode;
@@ -671,6 +670,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   (window as unknown as { __heroGL: unknown }).__heroGL = stats;
 
   canvas.style.opacity = '0';
+  canvas.style.transitionDuration = '1.2s'; // slow enough that the aurora / stars / steam ease in
   domStage.after(canvas); // above the static stage (same z-index, later in the DOM)
   loop.start();
 

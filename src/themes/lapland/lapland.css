@@ -130,12 +130,18 @@ html[data-theme='lapland'] .btn-forest {
 }
 /* static light by the hour (DOM fallback), driven by --lp-night / --lp-lights / --lp-blue */
 .lp-hero { --lp-night: 0; --lp-lights: 0.12; --lp-blue: 0; }
-.lp-shade { filter: brightness(calc(1 - var(--lp-night) * 0.58 - var(--lp-blue) * 0.15)) saturate(calc(1 - var(--lp-night) * 0.3)) hue-rotate(calc(var(--lp-night) * 12deg)); }
-.lp-only-night { opacity: var(--lp-night); }
-.lp-girl-gaze { display: none; }
-#hero[data-gaze='1'] .lp-girl-gaze { display: block; }
-#hero[data-gaze='1'] .lp-girl-normal { visibility: hidden; }
-.lp-only-lit { opacity: var(--lp-lights); filter: brightness(calc(1 - var(--lp-night) * 0.35)); }
+.lp-grade-defs { position: absolute; width: 0; height: 0; }
+/* same grade as the GL sprites (SVG matrices #lp-g / #lp-gw, set for the hour by LaplandScene) */
+.lp-shade { filter: url(#lp-g); }
+.lp-shade-warm { filter: url(#lp-gw); }
+/* hour-only layers: display:none (lazy images never fetched) until LaplandScene's style shows them */
+.lp-only-night, .lp-only-blue, .lp-only-lit, .lp-girl-gaze { display: none; }
+.lp-cabin-lit {
+  filter: brightness(calc(1 + var(--lp-night) * 0.25));
+  /* alpha = windows + fairy lights at mean twinkle (from cabin-lights.png, see SPRITE_FS) */
+  -webkit-mask: url(/images/lapland/cabin-lights-mask.webp?v=1) center / 100% 100% no-repeat;
+  mask: url(/images/lapland/cabin-lights-mask.webp?v=1) center / 100% 100% no-repeat;
+}
 
 .lp-hero-copy {
   position: absolute; z-index: 3;
