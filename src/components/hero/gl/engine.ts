@@ -594,7 +594,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     }
     if (spirit.moving && spiritFoot[1] > gy0) {
       // small soft stamp under its feet, a little sweep in the walking direction
-      grid.brush(spiritFoot[0] / cellW, (spiritFoot[1] - gy0) / cellH, spirit.dir * 0.35, 0.06, Math.max(1.2, (spiritFoot[2] * 0.9) / cellW));
+      grid.brush(spiritFoot[0] / cellW, (spiritFoot[1] - gy0) / cellH, spirit.dir * 0.35, 0.06, Math.max(1.2, (spiritFoot[2] * 0.9) / cellW), false); // no glowing trail at its feet
     }
     if (grid.step(dt, cellH / cellW)) {
       let mx = 0;
@@ -728,15 +728,16 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       flyData[o] = x; flyData[o + 1] = y; flyData[o + 2] = 0; flyData[o + 3] = f.s;
       flyData[o + 4] = pulse * clamp((g.night - 0.3) / 0.5, 0, 1);
     });
-    // the spirit carries a faint light at night: the last firefly sits at its chest, larger and steady
+    // the spirit carries a faint light at night only: the last firefly sits at its chest, large, dim and steady
     {
       const o = (NF - 1) * 5;
       const sp = portrait ? L.spiritPortrait : L.spirit; // frame px, like the fireflies
       const h = sp.w * aspect('spirit') * spirit.scale;
       flyData[o] = sp.x + sp.w / 2 + spirit.dx;
-      flyData[o + 1] = sp.y + sp.w * aspect('spirit') + spirit.dy - h * 0.55;
-      flyData[o + 3] = 26 + Math.sin(clock * 0.8) * 2;
-      flyData[o + 4] = 0.7 * clamp((g.night - 0.3) / 0.5, 0, 1);
+      flyData[o + 1] = sp.y + sp.w * aspect('spirit') + spirit.dy - h * 0.3; // chest, below the mask
+      flyData[o + 2] = 1; // soft: halo only, no hot core
+      flyData[o + 3] = 34 + Math.sin(clock * 0.8) * 2; // big and soft
+      flyData[o + 4] = 0.3 * clamp((g.night - 0.3) / 0.5, 0, 1); // faint, night only
     }
 
     // headline contrast: a darker shade behind the copy at night (CSS var)
@@ -839,7 +840,8 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       { tex: frame ? `spirit:${frame}` : 'spirit', rect: spR, depth: 0.95, mode: MODE.char, far: 0.3, glowK: 0.3, boil: true, pivot: [0.5, 1],
         xf: [0, 0, (spirit.rot + (spirit.moving ? 0 : look(spR[0] + spR[2] / 2) * 8) - w0 * 2 + wobble(clock * 0.4, 7) * 1.5) * DEG, 1], flip: spirit.flip },
       { tex: 'grass', rect: [L.grass.x, L.grass.y - 34, L.grass.w, L.grass.w * aspect('grass')], depth: 0.95, mode: MODE.grass, far: 0.25, glowK: 0.3, margin: 40,
-        mask: [spR[0] + spR[2] / 2, spR[1] + spR[3] * 0.95, spR[2] * 1.1, spR[3] * 0.42] },
+        // tight tuft over the feet only (a wider window showed the shifted grass's pale top edge as a halo)
+        mask: [spR[0] + spR[2] / 2, spR[1] + spR[3] * 1.0, spR[2] * 0.7, spR[3] * 0.2] },
       'blades',
       'flies',
     );

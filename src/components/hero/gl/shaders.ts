@@ -314,8 +314,9 @@ in vec4 aP;             // frame x, y, rotation, size
 in float aA;            // alpha
 uniform float uKind;    // 0 petal, 1 firefly
 ${MAP}
-out vec2 vQ; out float vA; out vec2 vCss;
+out vec2 vQ; out float vA; out vec2 vCss; out float vSoft;
 void main(){
+  vSoft = uKind > .5 ? aP.z : 0.; // firefly: rotation slot = 1 → soft glow, no core (the spirit's light)
   float c = cos(aP.z), s = sin(aP.z);
   vec2 l = aPos * vec2(uKind > .5 ? 1. : .62, 1.) * aP.w;
   l = vec2(c*l.x - s*l.y, s*l.x + c*l.y);
@@ -326,16 +327,16 @@ void main(){
 
 export const PETAL_FS = /* glsl */ `#version 300 es
 precision highp float;
-in vec2 vQ; in float vA; in vec2 vCss;
+in vec2 vQ; in float vA; in vec2 vCss; in float vSoft;
 uniform float uTime; uniform float uKind;
 ${GRADE}
 out vec4 o;
 void main(){
   if (uKind > .5) { // firefly: hot core + soft additive halo (alpha 0 → adds light)
     float d = length(vQ);
-    float core = smoothstep(.28, 0., d);
-    float halo = exp(-d*d*5.) * .6;
-    vec3 c = vec3(.85, 1., .55) * (core + halo) * vA;
+    float core = smoothstep(.28, 0., d) * (1. - vSoft);
+    float halo = exp(-d*d*5.) * mix(.6, .9, vSoft);
+    vec3 c = mix(vec3(.85, 1., .55), vec3(1., .9, .66), vSoft) * (core + halo) * vA;
     o = vec4(c, core * vA * .6);
     return;
   }

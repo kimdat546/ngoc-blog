@@ -20,7 +20,7 @@ export class SpringGrid {
   readonly out: Float32Array;
   settled = true;
   private acc = 0;
-  private brushQ: { x: number; y: number; vx: number; vy: number; r: number }[] = [];
+  private brushQ: { x: number; y: number; vx: number; vy: number; r: number; trail: boolean }[] = [];
 
   constructor(nx = 64, ny = 24) {
     this.nx = nx;
@@ -40,8 +40,8 @@ export class SpringGrid {
    * Queue a brush stamp in grid units (cells). sweep = −1..1 drag along the
    * stroke, press = 0..0.45 extra flattening for fast strokes, r = radius in cells.
    */
-  brush(cx: number, cy: number, sweep: number, press: number, r: number) {
-    this.brushQ.push({ x: cx, y: cy, vx: sweep, vy: press, r });
+  brush(cx: number, cy: number, sweep: number, press: number, r: number, trail = true) {
+    this.brushQ.push({ x: cx, y: cy, vx: sweep, vy: press, r, trail });
     this.settled = false;
   }
 
@@ -72,7 +72,7 @@ export class SpringGrid {
           const tf = w * Math.min(1, 0.55 + b.vy);
           if (tf > f[k]) f[k] += (tf - f[k]) * 0.5;
           hold[k] = Math.max(hold[k], w);
-          glow[k] = Math.max(glow[k], w);
+          if (b.trail) glow[k] = Math.max(glow[k], w);
         }
       }
     }

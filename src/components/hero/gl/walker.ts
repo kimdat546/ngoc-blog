@@ -35,13 +35,13 @@ type Seg = { kind: 'walk'; from: number; to: number; dur: number } | { kind: 'pa
 // 0 = home at the foot of the hill, 1 = up the slope toward the tree.
 const ROUTE: Seg[] = [
   { kind: 'pause', at: 0, dur: 7, look: 1 },
-  { kind: 'walk', from: 0, to: 0.45, dur: 40 },
+  { kind: 'walk', from: 0, to: 0.45, dur: 34 },
   { kind: 'pause', at: 0.45, dur: 4.5, look: 2 },
-  { kind: 'walk', from: 0.45, to: 1, dur: 46 },
+  { kind: 'walk', from: 0.45, to: 1, dur: 40 },
   { kind: 'pause', at: 1, dur: 6, look: 3 },
-  { kind: 'walk', from: 1, to: 0.25, dur: 60 },
+  { kind: 'walk', from: 1, to: 0.25, dur: 52 },
   { kind: 'pause', at: 0.25, dur: 3.5, look: 1 },
-  { kind: 'walk', from: 0.25, to: 0, dur: 22 },
+  { kind: 'walk', from: 0.25, to: 0, dur: 19 },
 ];
 const CYCLE = ROUTE.reduce((s, r) => s + r.dur, 0);
 
@@ -72,35 +72,32 @@ export function spiritPose(clock: number, span: [number, number], drawnCycle = f
   // the pause at the start of the cycle follows the last walk of the route (wrap-around)
   if (!prevWalk) prevWalk = [...ROUTE].reverse().find((s) => s.kind === 'walk') ?? null;
   const [run, rise] = span;
-  // A small, short-legged spirit WADDLES: no hop. Each step it rocks over onto the
-  // stance leg (rotation about the feet, alternating sides), with a tiny settle at
-  // each footfall; short, slow, deliberate steps and a slight forward lean.
-  const stepLen = 16; // frame px per step (short stride)
+  // A tiny, light creature pattering softly: no hop, just a small continuous
+  // sine sway about the feet (alternating each step), a barely-there settle at
+  // each footfall, small quick steps and a slight forward lean.
+  const stepLen = 12; // frame px per step (small steps)
   if (seg.kind === 'walk') {
     const u = ease(t / seg.dur);
     const k = seg.from + (seg.to - seg.from) * u;
     const dir = Math.sign(seg.to - seg.from) * Math.sign(run || 1); // screen direction
     const dist = Math.abs(seg.to - seg.from) * Math.hypot(run, rise) * u;
     const ph = dist / stepLen; // steps taken
-    const f = ph - Math.floor(ph); // 0 = footfall
-    // rock: sin alternates sign every step; shaped so it lingers on the stance leg
-    // and eases through upright between steps
-    const sn = Math.sin(ph * Math.PI);
-    const rock = Math.sign(sn) * Math.pow(Math.abs(sn), 0.65);
-    // footfall settle: 1 at contact, gone by mid-step
-    const settle = Math.pow(1 - f, 3) * (Math.floor(ph) > 0 ? 1 : 0);
-    // speed fades in/out with the ease, so the waddle does too
+    // one full sine per two steps: leans over each foot in turn, never holds
+    const rock = Math.sin(ph * Math.PI);
+    // footfall settle: a soft dip that peaks at contact (|sin| ≈ 0)
+    const settle = Math.pow(Math.cos(ph * Math.PI), 2) * Math.min(1, ph);
+    // speed fades in/out with the ease, so the sway does too
     const pace = Math.min(1, Math.min(t, seg.dur - t) / 1.6);
     return {
       dx: run * k,
-      dy: rise * k + settle * 1.6 * pace * art, // +y = down: sinks 1–2 px onto the foot
+      dy: rise * k + settle * 0.5 * pace * art, // +y = down: ≤0.5 px onto the foot
       scale: 1 - 0.08 * k,
-      rot: (dir * 2.5 + rock * 5 * art) * pace,
-      squash: 1 - settle * 0.03 * pace * art,
+      rot: (dir * 1 + rock * 1.8 * art) * pace,
+      squash: 1 - settle * 0.012 * pace * art,
       flip: dir > 0, // art faces left → mirror when walking right
       moving: true,
       dir,
-      stepLift: settle * pace * 0.25,
+      stepLift: settle * pace * 0.1,
       state: 'walk',
       stateT: t,
       dist,
