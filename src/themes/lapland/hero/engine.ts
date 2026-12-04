@@ -8,7 +8,7 @@ import { FULL_VS, SKY_FS, SPRITE_VS, SPRITE_FS, SNOW_VS, SNOW_FS, PUFF_VS, PUFF_
  * painted layers of layout.ts plus: sky day/blue-hour/night, stars, aurora
  * curtains (special on Christmas night) + shooting stars, aurora reflected on
  * the lake ice, cabin windows / fairy lights from the lit-vs-dark mask,
- * chimney smoke, mug steam + breath, 3-layer snow, the spirit's sled loop, cat
+ * chimney smoke, mug steam, 3-layer snow, the spirit's sled loop, cat
  * blink, Ngọc's sky gaze, poodle hop on tap, night dragon fly-bys, mouse /
  * scroll parallax. Runs on gl/core.ts (budgeted frame loop, pauses off-screen).
  *
@@ -479,10 +479,6 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       if (gaze > 0.01) drawSprite({ tex: tex['girl-gaze'], rect: r, alpha: gaze, depth: 0.6, warm: 0.6 });
       // mug steam: thin pale wisps from the rim only
       drawPuff(at('girl', 0.468, 0.358), { life: 3.6, rise: 75, drift: -6, size: 5, color: [0.97, 0.98, 1], opacity: 0.22 });
-      // breath: a small pale blue-white puff just in front of the mouth, only when it's cold (blue hour / night)
-      // and not while she looks up at the sky; drifts left, away from the face and scarf
-      const cold = Math.max(skyState.night, skyState.blue);
-      if (cold > 0.3 && gaze < 0.2) drawPuff(at('girl', 0.505, 0.238), { life: 7, rise: 8, drift: -26, size: 5, color: [0.88, 0.93, 1], opacity: 0.28 * Math.min(1, (cold - 0.3) * 3), burst: 0.16 });
     }
     // poodle: breathing + hop
     {
