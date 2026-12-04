@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { LAYOUT, ORDER, Mode, boxStyle, spriteUrl, widths, Key, Placement } from './layout';
+import { LAYOUT, ORDER, Mode, boxStyle, spriteUrl, widths, Key, Placement, iglooGround } from './layout';
 import { currentSky, skyAt, gradeAt } from './daycycle';
 
 /** Ngọc looks up at the sky when the night is this deep (same rule as the GL engine). */
@@ -94,6 +94,13 @@ function Layer({ mode, p, className, priority }: { mode: Mode; p: Placement; cla
 }
 
 /** Blue-hour sky as SKY_FS paints it (cobalt → indigo, rose band low), over the day sky. */
+/** frame-px box → % style (igloo ground blobs); same soft ellipses as critters.ts */
+const pct = (mode: Mode, b: [number, number, number, number], bg: string): React.CSSProperties => {
+  const [fw, fh] = LAYOUT[mode].frame;
+  return { position: 'absolute', left: `${(b[0] / fw) * 100}%`, top: `${(b[1] / fh) * 100}%`, width: `${(b[2] / fw) * 100}%`, height: `${(b[3] / fh) * 100}%`, background: bg };
+};
+const BLOB = (rgb: string, core: number, a: number) => `radial-gradient(closest-side, rgba(${rgb},${a}) 0%, rgba(${rgb},${a * 0.75}) ${core * 100}%, rgba(${rgb},0) 100%)`;
+
 const BLUE_SKY = 'linear-gradient(180deg, #21336f 0%, #44509a 36%, #8a78b0 55%, #9179b0 62%, #9179b0 100%)';
 
 function Stage({ mode }: { mode: Mode }) {
@@ -118,12 +125,16 @@ function Stage({ mode }: { mode: Mode }) {
         }
         if (id === 'igloo') {
           // day painting graded; the lit night painting (same outline) + its fairy lights fade in over it
+          const gr = iglooGround(p);
           return [
+            <div key="igloo-shadow" className="lp-shade" style={pct(mode, gr.shadow, BLOB('60,72,104', 0.35, 0.3))} />,
+            <div key="igloo-glow" className="lp-only-night" style={pct(mode, gr.glow, BLOB('255,196,112', 0.2, 0.55))} />,
             <Layer key="igloo" mode={mode} p={p} className="lp-shade" />,
             <Layer key="igloo-night" mode={mode} p={{ ...p, key: 'igloo-night' }} className="lp-only-night lp-shade-igloo" />,
             ...(['igloo-lights-0', 'igloo-lights-1', 'igloo-lights-2'] as const).map((k) => (
               <Layer key={k} mode={mode} p={{ ...p, key: k }} className="lp-only-night" />
             )),
+            <div key="igloo-drift" className="lp-shade" style={pct(mode, gr.drift, BLOB('246,248,252', 0.55, 0.9))} />,
           ];
         }
         if (id === 'girl') {

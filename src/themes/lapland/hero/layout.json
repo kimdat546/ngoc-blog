@@ -23,27 +23,27 @@
         "y": 390,
         "w": 2832
       },
-      "igloo": {
-        "key": "igloo-day",
-        "x": 430,
-        "y": 787.3,
-        "w": 135
-      },
       "lake": {
         "key": "lake",
         "x": 0,
         "y": 880,
         "w": 2752
       },
+      "igloo": {
+        "key": "igloo-day",
+        "x": 935,
+        "y": 874.5,
+        "w": 112
+      },
       "reindeer": {
         "key": "reindeer-stand",
-        "x": 760,
+        "x": 700,
         "y": 817.8,
         "w": 150
       },
       "calf": {
         "key": "reindeer-calf",
-        "x": 660,
+        "x": 600,
         "y": 900.6,
         "w": 64
       },
@@ -108,8 +108,8 @@
       720
     ],
     "calf": [
-      560,
-      700
+      500,
+      640
     ]
   },
   "port": {
@@ -136,17 +136,17 @@
         "y": 630,
         "w": 1421.1
       },
-      "igloo": {
-        "key": "igloo-day",
-        "x": 270,
-        "y": 1076.5,
-        "w": 125
-      },
       "lake": {
         "key": "port-ground",
         "x": 0,
         "y": 933.8,
         "w": 1300
+      },
+      "igloo": {
+        "key": "igloo-day",
+        "x": 560,
+        "y": 1261.3,
+        "w": 96
       },
       "reindeer": {
         "key": "reindeer-stand",

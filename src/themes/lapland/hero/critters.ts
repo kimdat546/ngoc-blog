@@ -1,5 +1,5 @@
-import type { Tex } from '@/components/hero/gl/core';
-import { LAYOUT, Mode, Key, rectOf } from './layout';
+import { uploadTexture, type Tex } from '@/components/hero/gl/core';
+import { LAYOUT, Mode, Key, rectOf, iglooGround } from './layout';
 
 /**
  * Hero extras on the snow (kept out of engine.ts so the compositor stays small):
@@ -14,6 +14,7 @@ import { LAYOUT, Mode, Key, rectOf } from './layout';
 
 type Rect = readonly [number, number, number, number];
 export interface CritterHost {
+  gl: WebGL2RenderingContext;
   mode: () => Mode;
   tex: Record<string, Tex>;
   /** CSS px rect of a frame-px box, with the parallax of layer `id` */
@@ -31,7 +32,20 @@ export function critterFiles(mode: Mode): [Key, number][] {
   return [['igloo-night', l.igloo.w], ...LIGHTS.map((k) => [k as Key, l.igloo.w] as [Key, number]), ['reindeer-graze', l.reindeer.w]];
 }
 
+/** Soft radial blob (white core → transparent), tinted per use: contact shadow, snow drift, glow spill. */
+function blob(gl: WebGL2RenderingContext, rgb: string, core: number) {
+  const cv = document.createElement('canvas');
+  cv.width = 128; cv.height = 64;
+  const c = cv.getContext('2d')!;
+  c.setTransform(1, 0, 0, 0.5, 0, 0); // ellipse = circle squashed
+  const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, `rgba(${rgb},1)`); g.addColorStop(core, `rgba(${rgb},0.75)`); g.addColorStop(1, `rgba(${rgb},0)`);
+  c.fillStyle = g; c.fillRect(0, 0, 128, 128);
+  return uploadTexture(gl, cv as unknown as HTMLImageElement);
+}
+
 export function createCritters(h: CritterHost) {
+  const fx = { shadow: blob(h.gl, '60,72,104', 0.35), drift: blob(h.gl, '246,248,252', 0.55), glow: blob(h.gl, '255,196,112', 0.2) };
   let time = 0;
   // adult
   let graze = false, nextPose = 4 + Math.random() * 5, twitch = -1, nextTwitch = 3 + Math.random() * 4;
@@ -71,9 +85,16 @@ export function createCritters(h: CritterHost) {
     const p = LAYOUT[h.mode()].layers.igloo;
     const [x, y, w, ht] = rectOf(p);
     const r = h.rect('igloo', x, y, w, ht);
-    h.draw({ tex: h.tex[p.key], rect: r, depth: 0.28 });
     const n = h.night();
+    const gr = iglooGround(p);
+    const at = (b: readonly [number, number, number, number]) => h.rect('igloo', b[0], b[1], b[2], b[3]);
+    // ground: contact shadow (fainter at night), warm glow spill on the snow at night
+    h.draw({ tex: fx.shadow, rect: at(gr.shadow), alpha: 0.32 * (1 - n * 0.4), depth: 0.28 });
+    if (n > 0.01) h.draw({ tex: fx.glow, rect: at(gr.glow), alpha: 0.55 * n, depth: 0, night: 0 });
+    h.draw({ tex: h.tex[p.key], rect: r, depth: 0.28 });
     if (n > 0.01) h.draw({ tex: h.tex['igloo-night'], rect: r, alpha: n, depth: 0.28, night: n * 0.35 });
+    // snow drift over the base edge, so the dome sits in the snow (no hard cut-out line)
+    h.draw({ tex: fx.drift, rect: at(gr.drift), alpha: 0.9, depth: 0.28 });
     const l = Math.max(n, h.lights());
     if (l > 0.05) {
       LIGHTS.forEach((k, i) => {
