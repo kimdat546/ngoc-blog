@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import LaplandScene from './LaplandScene';
 
 /** Hand-drawn snow bank that flows from the hero into the page (no paper edge). */
@@ -28,13 +27,10 @@ export default function LaplandHero() {
       <LaplandScene />
       <div className="lp-hero-copy">
         {/* handwritten title, written on line by line (CSS mask + pen nib; static under reduced motion) */}
-        <h1 className="lp-hero-title" aria-label="Mùa đông ở Lapland">
-          <span className="lp-write" style={{ ['--d' as string]: '0s', ['--t' as string]: '1.5s' }} aria-hidden="true">Mùa đông ở<i className="lp-nib" /></span>
-          <span className="lp-write" style={{ ['--d' as string]: '1.45s', ['--t' as string]: '1.15s' }} aria-hidden="true">Lapland<i className="lp-nib" /></span>
+        <h1 className="lp-hero-title" aria-label="Giáng sinh an lành">
+          <span className="lp-write" style={{ ['--d' as string]: '0s', ['--t' as string]: '1.4s' }} aria-hidden="true">Giáng sinh<i className="lp-nib" /></span>
+          <span className="lp-write" style={{ ['--d' as string]: '1.35s', ['--t' as string]: '1.1s' }} aria-hidden="true">an lành<i className="lp-nib" /></span>
         </h1>
-        <div className="lp-hero-actions">
-          <Link href="/posts" className="lp-btn lp-btn-red">Vào nhà đọc bài</Link>
-        </div>
       </div>
       <SnowEdge />
     </section>

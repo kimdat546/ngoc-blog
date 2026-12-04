@@ -28,12 +28,12 @@ const baseMetadata: Metadata = {
   },
 };
 
-// Seasonal theme (Christmas "Một mùa đông ở Lapland", 1/12–6/1): own favicon + description.
+// Seasonal Christmas theme (1/12–6/1): own favicon + description.
 export async function generateMetadata(): Promise<Metadata> {
   if (!isChristmas()) return baseMetadata;
   return {
     ...baseMetadata,
-    description: "Một mùa đông ở Lapland: chuyện nhỏ, ảnh đẹp và những đêm cực quang ở căn nhà gỗ của My Forest Blog.",
+    description: "Mùa Giáng sinh ở My Forest Blog: chuyện nhỏ, ảnh đẹp và những đêm tuyết rơi bên căn nhà gỗ.",
     icons: {
       icon: [{ url: "/lapland/icon.svg", type: "image/svg+xml" }, { url: "/lapland/favicon.ico", sizes: "48x48" }],
       apple: "/lapland/apple-icon.png",

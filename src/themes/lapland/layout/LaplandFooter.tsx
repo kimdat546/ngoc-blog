@@ -15,7 +15,7 @@ export default function LaplandFooter() {
             <LaplandMark className="w-11 h-11" mono />
             <span className="lp-brand text-white">My Forest Blog</span>
           </Link>
-          <p className="mt-4 text-glacier/90 text-sm leading-relaxed max-w-xs">Một mùa đông ở Lapland: chuyện nhỏ, ảnh đẹp và những đêm cực quang.</p>
+          <p className="mt-4 text-glacier/90 text-sm leading-relaxed max-w-xs">Mùa Giáng sinh ở căn nhà gỗ nhỏ: chuyện nhỏ, ảnh đẹp và những đêm tuyết rơi.</p>
         </div>
         <nav aria-label="Liên kết chân trang" className="text-sm">
           <p className="lp-label text-aurora mb-3">Đi đâu tiếp</p>
