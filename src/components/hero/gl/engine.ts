@@ -24,10 +24,19 @@ export interface HeroGLOptions {
 type V3 = [number, number, number];
 type Mode = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
 const MODE = { plain: 0, sky: 1, hills: 2, tree: 3, grass: 4, girl: 5, char: 6, sun: 7, dragon: 8} as const;
+import groundJson from './ground.json';
 import { spiritPose, spiritFrame, SPIRIT_SPAN_LANDSCAPE, SPIRIT_SPAN_PORTRAIT, type SpiritPose } from './walker';
 import spiritFramesJson from './spiritFrames.json';
 
 // optional walk-cycle sprite for the spirit (empty lists → single sprite)
+// painted ground line under the spirit's walk (frame px), see scripts/spirit-ground.py
+const GROUND = groundJson as { step: number; y: number[] };
+const groundAt = (x: number) => {
+  const f = Math.max(0, Math.min(GROUND.y.length - 1.001, x / GROUND.step));
+  const i = Math.floor(f);
+  return GROUND.y[i] + (GROUND.y[i + 1] - GROUND.y[i]) * (f - i);
+};
+const SPIRIT_SINK = 5; // feet sit just into the grass (frame px)
 const SF = spiritFramesJson as { width: number; height: number; walk: string[]; idle: string[]; look: string[] };
 
 const DEG = Math.PI / 180;
@@ -454,12 +463,13 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   // ---------- loop state
   let raf = 0, running = false, last = 0, shown = false;
   let due = 0, cap = 60, slowFor = 0, lowPower = false, idle = false;
+  const shadowData = new Float32Array(5);
   let spirit: SpiritPose = spiritPose(0, SPIRIT_SPAN_LANDSCAPE);
   const spiritFoot = [0, 0, 0];
   const IDLE_MS = 8000;
   const frameTimes: number[] = [];
   let qualityCooldown = 0, goodFor = 0, lastNight = -1;
-  const stats = { cap: 60, idle: false, dragon: false, settled: true, inputAgo: 0, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, pr: 0, w: 0, h: 0, blades: 0, renderer, hour: 0, sun: [0, 0], moon: [0, 0], grid: 0, night: 0 };
+  const stats = { cap: 60, idle: false, dragon: false, settled: true, inputAgo: 0, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, pr: 0, w: 0, h: 0, blades: 0, renderer, hour: 0, sun: [0, 0], moon: [0, 0], grid: 0, night: 0, spirit: [0, 0] };
   (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
   let fpsAcc = 0, fpsN = 0;
 
@@ -558,7 +568,17 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     }
 
     // ---- the spirit's stroll (walker.ts): pose for this frame + grass parting at its feet
-    spirit = spiritPose(clock, portrait ? SPIRIT_SPAN_PORTRAIT : SPIRIT_SPAN_LANDSCAPE, spiritFramesReady);
+    {
+      const span = portrait ? SPIRIT_SPAN_PORTRAIT : SPIRIT_SPAN_LANDSCAPE;
+      spirit = spiritPose(clock, span, spiritFramesReady);
+      // ground the feet on the painted ground line (ground.json, sampled from the grass
+      // layer) instead of the route's straight slope; keep only the walker's settle
+      const sp = portrait ? L.spiritPortrait : L.spirit;
+      const settle = spirit.dy - span[1] * (spirit.dx / (span[0] || 1));
+      const footX = sp.x + sp.w / 2 + spirit.dx;
+      const base = sp.y + sp.w * aspect('spirit');
+      spirit.dy = groundAt(footX) + SPIRIT_SINK - base + settle;
+    }
     {
       const sp = portrait ? L.spiritPortrait : L.spirit;
       const sw = sp.w * spirit.scale;
@@ -745,6 +765,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
     if (nv !== lastNight) { lastNight = nv; scene.style.setProperty('--night', String(nv)); }
 
     stats.hour = Math.round(hour * 100) / 100;
+    stats.spirit = [Math.round(spiritFoot[0]), Math.round(spiritFoot[1])]; // feet, canvas css px
     stats.sun = [Math.round(sunPos.x), Math.round(sunPos.y)];
     stats.moon = [Math.round(moonPos.x), Math.round(moonPos.y)];
     stats.night = Math.round(g.night * 100) / 100;
@@ -806,7 +827,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
       sp0[2] * spirit.scale * (2 - spirit.squash), spH * spirit.scale * spirit.squash];
     const w0 = windCPU(spR[0], spR[1]);
     const pupBob = wobble(clock * 0.45, 1) * 16;
-    const draws: (Draw | 'petals' | 'blades' | 'flies')[] = [
+    const draws: (Draw | 'petals' | 'blades' | 'flies' | 'shadow')[] = [
       { tex: 'sky', rect: rectOf(L.sky), depth: 0.04, mode: MODE.sky, far: 1, glowK: 1 },
       // the loose cloud is cut from the day sky → fade it out once the painted night sky takes over
       { tex: 'cloud-a', rect: rectOf(L.cloudA), depth: 0.14, mode: MODE.plain, far: 0.95, glowK: 0.9, xf: [wobble(clock * 0.02, 4) * 90, 0, 0, 1], alpha: 1 - nightMix(g) },
@@ -837,6 +858,7 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
         xf: [0, pupBob, (wobble(clock * 0.3, 2) * 3 + look(pupR[0] + pupR[2] / 2) * 6) * DEG, 1] },
       { tex: 'girl', rect: rectOf(p.girl), depth: 0.7, mode: MODE.girl, far: 0.3, glowK: 0.3, boil: true, margin: 8 },
       { tex: 'grass', rect: rectOf(L.grass), depth: 0.95, mode: MODE.grass, far: 0.25, glowK: 0.3, margin: 40 },
+      'shadow',
       { tex: frame ? `spirit:${frame}` : 'spirit', rect: spR, depth: 0.95, mode: MODE.char, far: 0.3, glowK: 0.3, boil: true, pivot: [0.5, 1],
         xf: [0, 0, (spirit.rot + (spirit.moving ? 0 : look(spR[0] + spR[2] / 2) * 8) - w0 * 2 + wobble(clock * 0.4, 7) * 1.5) * DEG, 1], flip: spirit.flip },
       // (no grass tuft over the spirit's feet: the soft-masked grass overdraw read as a pale haze; the crisp blades cover its toes)
@@ -846,6 +868,21 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
 
     const gy0 = clamp(st.t + 1000 * st.s + off(0.95)[1], 0, H - 40);
     for (const d of draws) {
+      if (d === 'shadow') { // soft contact shadow under the spirit's feet (fades at night)
+        const k = 0.42 * (1 - g.night * 0.85);
+        if (k < 0.02) continue;
+        shadowData[0] = spR[0] + spR[2] / 2; shadowData[1] = spR[1] + spR[3] - 1.5; shadowData[2] = 0;
+        shadowData[3] = spR[2] * 0.62; shadowData[4] = k;
+        gl.useProgram(petal.p);
+        common(petal, g, 0.95);
+        setGrade(petal.u, g, 0.35, 0.4);
+        gl.uniform1f(petal.u('uKind'), 2);
+        gl.bindBuffer(gl.ARRAY_BUFFER, petalInst);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, shadowData);
+        gl.bindVertexArray(petalVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, 1);
+        continue;
+      }
       if (d === 'petals' || d === 'flies') {
         const fly = d === 'flies';
         if (fly && g.night < 0.3) continue;

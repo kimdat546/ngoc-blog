@@ -312,7 +312,7 @@ export const PETAL_VS = /* glsl */ `#version 300 es
 in vec2 aPos;           // −1..1
 in vec4 aP;             // frame x, y, rotation, size
 in float aA;            // alpha
-uniform float uKind;    // 0 petal, 1 firefly
+uniform float uKind;    // 0 petal, 1 firefly, 2 contact shadow
 ${MAP}
 out vec2 vQ; out float vA; out vec2 vCss; out float vSoft;
 void main(){
@@ -332,6 +332,12 @@ uniform float uTime; uniform float uKind;
 ${GRADE}
 out vec4 o;
 void main(){
+  if (uKind > 1.5) { // contact shadow: flat soft ellipse, multiplies the ground darker
+    float d = length(vec2(vQ.x, vQ.y * 4.));
+    float a = exp(-d*d*3.) * smoothstep(1., .6, d) * vA;
+    o = vec4(vec3(.06, .09, .04) * a, a);
+    return;
+  }
   if (uKind > .5) { // firefly: hot core + soft additive halo (alpha 0 → adds light)
     float d = length(vQ);
     float core = smoothstep(.28, 0., d) * (1. - vSoft);
