@@ -103,3 +103,10 @@ html[data-lp-sky='night'] .lp-gramo.is-mini .lp-gramo-lit { filter: brightness(0
   .lp-gramo.is-mini { width: 50px; }
   .lp-gramo.is-mini .lp-gramo-tag { font-size: 12px; max-width: 46vw; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* themes-all: on phones the corner player sat over post text — smaller and faded until touched */
+@media (max-width: 639px) {
+  .lp-gramo-mini { left: 4px; bottom: 6px; opacity: 0.55; transition: opacity 0.3s; }
+  .lp-gramo-mini:hover, .lp-gramo-mini:focus-within, .lp-gramo-mini:active { opacity: 1; }
+  .lp-gramo.is-mini { width: 38px; }
+}
