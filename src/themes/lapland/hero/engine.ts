@@ -89,11 +89,16 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   want('sleigh-sleep', TEAM().sw);
   want('sleigh-drop', TEAM().sw);
   // the painted team (reindeer-flying.png, cut into two pairs, legs rigged by scripts/hero-lapland-assets.py):
-  // GALLOP[pair][frame] = 'reindeer-gallop-P-F', one stride per row; else the standing reindeer, rocked
-  const GALLOP = [0, 1].map((p) => Object.keys(assetsInfo).filter((k) => k.startsWith(`reindeer-gallop-${p}-`)).sort((a, b) => +a.split('-')[3] - +b.split('-')[3]) as Key[]);
-  const PAIRS = GALLOP[0].length > 0 && GALLOP[1].length === GALLOP[0].length;
+  // GALLOP_SET()[pair][frame] = 'reindeer-gallop(x)-P-F', one stride per row; else the standing reindeer, rocked
+  const gallopSet = (pre: string) => [0, 1].map((p) => Object.keys(assetsInfo).filter((k) => k.startsWith(`${pre}-${p}-`)).sort((a, b) => +a.split('-')[3] - +b.split('-')[3]) as Key[]);
+  const GALLOP_L = gallopSet('reindeer-gallop');
+  // phones: the same stride with a wider leg swing (reindeer-gallopx), so it still reads at ~60 css px a deer
+  const GALLOP_X = gallopSet('reindeer-gallopx');
+  const PAIRS = GALLOP_L[0].length > 0 && GALLOP_L[1].length === GALLOP_L[0].length;
+  const HAS_X = PAIRS && GALLOP_X[0].length === GALLOP_L[0].length && GALLOP_X[1].length === GALLOP_L[1].length;
+  const GALLOP_SET = () => (mode === 'port' && HAS_X ? GALLOP_X : GALLOP_L);
   const PAIR_W = 1.6; // a pair is this many reindeer widths wide
-  if (PAIRS) for (const k of [...GALLOP[0], ...GALLOP[1]]) want(k, TEAM().rw * PAIR_W);
+  if (PAIRS) for (const k of [...GALLOP_SET()[0], ...GALLOP_SET()[1]]) want(k, TEAM().rw * PAIR_W);
   want('reindeer-stand', TEAM().rw);
   for (const [k, w] of critterFiles(mode)) want(k, w);
 
@@ -338,7 +343,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   const deerRect = (d: Team, t: number, i: number) => {
     const p = teamPose(d, t);
     const ph = stride(i);
-    const k: Key = PAIRS ? GALLOP[i][Math.floor(ph * GALLOP[i].length) % GALLOP[i].length] : 'reindeer-stand';
+    const k: Key = PAIRS ? GALLOP_SET()[i][Math.floor(ph * GALLOP_SET()[i].length) % GALLOP_SET()[i].length] : 'reindeer-stand';
     const w = p.rw * (PAIRS ? PAIR_W : 1);
     const rh = w * rAspect(k);
     const back = i * w * (PAIRS ? 0.82 : 0.85); // from the back of the team
@@ -364,7 +369,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     const ru = d.dir < 0 ? 1 - ring[0] : ring[0];
     const gap = p.rw * 0.3;
     const rx = d.dir > 0 ? p.x - gap : p.x + p.tw + gap;
-    const ry = p.y + (PAIRS ? p.rw * PAIR_W * rAspect(GALLOP[0][0]) * 0.72 : p.rw * 0.45) + Math.sin(time * 2.1) * 4;
+    const ry = p.y + (PAIRS ? p.rw * PAIR_W * rAspect(GALLOP_SET()[0][0]) * 0.72 : p.rw * 0.45) + Math.sin(time * 2.1) * 4;
     const x = rx - ru * sw, y = ry - ring[1] * sh;
     const tilt = Math.sin(time * 1.1) * 0.025;
     const q = teamPose(d, lagT + 0.05);
@@ -393,7 +398,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   };
   /** reins of pair r: from each painted rein's cut point (assets.json `reins`) to the sleigh's front ring */
   const reinsOf = (r: ReturnType<typeof deerRect>, i: number, d: Team, sl: ReturnType<typeof sleighPose>, a: number) => {
-    const meta = info(GALLOP[i][0]) as unknown as { reins?: [number, number, number, number][]; box: number[] };
+    const meta = info(GALLOP_SET()[i][0]) as unknown as { reins?: [number, number, number, number][]; box: number[] };
     const thick = Math.max(1.6, 13 * r.w / meta.box[2]); // the painted reins are ~13 source px wide
     (meta.reins ?? []).forEach(([u, v, hx, hy], j) => {
       // heading in frame space: the art is mirrored when flying right, and tilted with the sprite
@@ -415,7 +420,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     // the spirit's slope starts right under the title, so the band runs down to the chimney and the spirit
     // fades out while the team passes over it (spiritVis)
     const bot = toF(at('cabin', 0.713, 0.0)[1]) - 40;
-    const ar = rAspect(GALLOP[0][0]);
+    const ar = rAspect(GALLOP_SET()[0][0]);
     // team box height ≈ leaders' lift + pair height + bob; width ≈ both pairs + gap + sleigh (≈ 1.2 rw)
     const hk = PAIR_W * ar * 1.25, wk = PAIR_W * 1.82 + 0.3 + 1.2;
     const rw = Math.max(70, Math.min(150, (W / s) * 0.86 / wk, (bot - top) / hk));

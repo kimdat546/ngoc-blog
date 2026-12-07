@@ -554,12 +554,12 @@ GALLOP_LEGS = {
 GALLOP_N = 8  # frames per stride; frame 0 = the painted pose (fully stretched)
 
 
-def gallop_angles(f, n=GALLOP_N):
+def gallop_angles(f, n=GALLOP_N, amp=1.0):
     """front / hind leg rotation (rad, y-down screen: negative turns a forward-reaching leg back under the body)
     of frame f: the painted stretch at 0, legs gathered under the belly mid-stride; the hind pair a bit later"""
     ph = 2 * np.pi * f / n
     # hind legs also kick back past the painted pose (push-off), so the back half gallops too, not just the front
-    return -0.66 * (0.5 - 0.5 * np.cos(ph)), -0.34 + 0.6 * (0.5 - 0.5 * np.cos(ph - 0.8))
+    return amp * -0.66 * (0.5 - 0.5 * np.cos(ph)), amp * (-0.34 + 0.6 * (0.5 - 0.5 * np.cos(ph - 0.8)))
 
 
 def rein_mask(col, a):
@@ -616,7 +616,7 @@ def trace_reins(col, a, pts):
     return m.astype(bool) & (a > 0.02)
 
 
-def rig_gallop(col, a, n, reins):
+def rig_gallop(col, a, n, reins, amp=1.0):
     # edge pixels carry keyed-out garbage colour (greenish where the magenta was unmixed): bleed solid colours out
     _, (iy, ix) = ndi.distance_transform_edt(a < 0.6, return_indices=True)
     col = np.where((a < 0.6)[..., None], col[iy, ix], col)
@@ -641,7 +641,7 @@ def rig_gallop(col, a, n, reins):
         legs.append((wx * t * t * (3 - 2 * t), X0 + pu * W, py, kind))
     frames = []
     for f in range(GALLOP_N):
-        ang = dict(zip("FH", gallop_angles(f)))
+        ang = dict(zip("FH", gallop_angles(f, amp=amp)))
         dx, dy = np.zeros_like(xx), np.zeros_like(yy)
         for w, px, py, kind in legs:
             th = -ang[kind] * w  # backward map: where an output pixel comes from
@@ -658,7 +658,7 @@ def rig_gallop(col, a, n, reins):
         lab, k = ndi.label(acc_a > 0.1)
         if k > 1:
             sz = ndi.sum(np.ones_like(acc_a), lab, range(1, k + 1))
-            acc_a = np.where(np.isin(lab, np.nonzero(sz < 600)[0] + 1), 0, acc_a)
+            acc_a = np.where(np.isin(lab, np.nonzero(sz < max(600, 0.02 * sz.max()))[0] + 1), 0, acc_a)
         frames.append((np.where(acc_a[..., None] > 1e-3, acc / np.maximum(acc_a[..., None], 1e-3), 0), acc_a))
     return frames
 
@@ -708,19 +708,22 @@ def build_reindeer_flying():
                     if len(r) <= 18:
                         ai[y0b + r[0] - 2:y0b + r[-1] + 3, x] = 0
             frames.append((col, ai))
-    for k in [k for k in manifest["layers"] if k.startswith("reindeer-gallop-")]:
+    for k in [k for k in manifest["layers"] if k.startswith(("reindeer-gallop-", "reindeer-gallopx-"))]:
         del manifest["layers"][k]
     if len(frames) == 2:  # the team painting: rig each pair's legs into a gallop, reins cut at the bodies
         for n, (col, a) in enumerate(frames):
             a, pts, rc = rein_exits(col, a)
-            fr = rig_gallop(col, a, n, trace_reins(col, a, pts))
-            b = [bbox(fa) for _, fa in fr]
-            box = (min(q[0] for q in b), min(q[1] for q in b), max(q[2] for q in b), max(q[3] for q in b))
-            bw, bh = box[2] - box[0], box[3] - box[1]
-            reins = [[round((x - box[0]) / bw, 4), round((y - box[1]) / bh, 4), round(dx, 3), round(dy, 3)] for x, y, dx, dy in pts]
-            for f, (rgb, fa) in enumerate(fr):
-                export(f"reindeer-gallop-{n}-{f}", rgb, fa, (120, 180, 270), box=box, quality=84,
-                       extra={"reins": reins, "reinColor": [int(c) for c in rc]} if f == 0 else None)
+            tr = trace_reins(col, a, pts)
+            # 'gallopx': phones (team ~60 css px per deer) get a wider swing so the stride still reads
+            for pre, amp, widths in (("reindeer-gallop", 1.0, (120, 180, 270)), ("reindeer-gallopx", 1.45, (120, 180))):
+                fr = rig_gallop(col, a, n, tr, amp)
+                b = [bbox(fa) for _, fa in fr]
+                box = (min(q[0] for q in b), min(q[1] for q in b), max(q[2] for q in b), max(q[3] for q in b))
+                bw, bh = box[2] - box[0], box[3] - box[1]
+                reins = [[round((x - box[0]) / bw, 4), round((y - box[1]) / bh, 4), round(dx, 3), round(dy, 3)] for x, y, dx, dy in pts]
+                for f, (rgb, fa) in enumerate(fr):
+                    export(f"{pre}-{n}-{f}", rgb, fa, widths, box=box, quality=84,
+                           extra={"reins": reins, "reinColor": [int(c) for c in rc]} if f == 0 else None)
         return
     if not frames:
         frames = synth_fly_frames()
