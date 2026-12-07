@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import assets from './assets.json';
-import { LAYOUT, Mode, boxStyle, spriteUrl, ver, BASE } from './layout';
+import { LAYOUT, Mode, DEPTH, boxStyle, spriteUrl, ver, BASE } from './layout';
 
 /**
- * Hero scene 2: inside the cabin (feedback 07/12 #5). Hovering the cabin (desktop, short intent delay)
- * or tapping it (touch) zooms into it and opens a warm room: a Christmas tree in the middle covered in
+ * Hero scene 2: inside the cabin (feedback 07/12 #5, owner review 23:22). Hovering / focusing the cabin
+ * swings its door open with warm light spilling onto the snow (CabinDoor); clicking, tapping or Enter zooms into it and opens a warm room: a Christmas tree in the middle covered in
  * twinkling lights, presents under it, Ngọc next to the white poodle with her tea, a flickering fire.
  * Way back: the mouse leaving the hero, a tap outside it, the close button or Escape. Keyboard: the
  * cabin is a real button. Reduced motion: no zoom, no twinkle/flicker, instant swap.
@@ -112,6 +112,27 @@ function Placeholder({ mode }: { mode: Mode }) {
   );
 }
 
+/** small flames painted in interior.png (u, v of the flame base, width in % of the room): lantern, 2 mantel candles */
+const FLAMES: [number, number, number][] = [[0.3445, 0.296, 0.9], [0.1145, 0.298, 0.75], [0.2628, 0.366, 0.75]];
+
+/** live fire over the painted one: flame tongues, flicker, rising embers, pulsing glow on the hearth/rug */
+function Fire({ box }: { box: number[] }) {
+  const [u, v, w, h] = box;
+  return (
+    <>
+      <div className="lp-int-hearthglow" style={{ left: `${(u - w * 0.9) * 100}%`, top: `${(v + h * 0.35) * 100}%`, width: `${w * 2.8 * 100}%`, height: `${h * 1.3 * 100}%` }} />
+      <div className="lp-int-fire" style={{ left: `${u * 100}%`, top: `${v * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }}>
+        {Array.from({ length: 7 }, (_, i) => (
+          <i key={i} className="lp-int-tongue" style={{ left: `${22 + i * 9 + (rnd(i + 20) - 0.5) * 6}%`, height: `${38 + rnd(i + 30) * 34 - Math.abs(i - 3) * 5}%`, width: `${13 + rnd(i + 50) * 7}%`, animationDuration: `${0.5 + rnd(i + 60) * 0.5}s, ${1.1 + rnd(i + 70) * 0.9}s`, animationDelay: `${-rnd(i + 80)}s, ${-rnd(i + 90) * 2}s` }} />
+        ))}
+        {Array.from({ length: 14 }, (_, i) => (
+          <i key={`e${i}`} className="lp-int-ember" style={{ left: `${28 + rnd(i + 100) * 46}%`, animationDuration: `${1.8 + rnd(i + 110) * 1.8}s`, animationDelay: `${-rnd(i + 120) * 3.6}s`, ['--dx' as string]: `${(rnd(i + 130) - 0.5) * 60}%` }} />
+        ))}
+      </div>
+    </>
+  );
+}
+
 function Room({ mode }: { mode: Mode }) {
   const a = ART[mode];
   if (!a) return <div className={`lp-int-stage lp-int-stage-${mode}`} data-mode={mode}><Placeholder mode={mode} /></div>;
@@ -134,8 +155,35 @@ function Room({ mode }: { mode: Mode }) {
       />
       <Bulbs list={(a.art.lights ?? []).map(([u, v, r], i) => [u, v, r * 1.3, rnd(i) * 2.4, 1.4 + rnd(i + 5) * 1.6] as const)} />
       {fire && <div className="lp-int-firelight" style={{ ['--fx' as string]: `${(fire[0] + fire[2] / 2) * 100}%`, ['--fy' as string]: `${(fire[1] + fire[3] * 0.6) * 100}%` }} />}
+      {fire && a.key === 'interior' && <Fire box={fire} />}
+      {a.key === 'interior' && FLAMES.map(([u, v, sz], i) => (
+        <i key={i} className="lp-int-candle" style={{ left: `${u * 100}%`, top: `${v * 100}%`, width: `${sz}%`, animationDelay: `${-rnd(i + 40) * 2}s` }}><b /></i>
+      ))}
     </div>
     </>
+  );
+}
+
+/** door of the painted cabin (u0, v0, u1, v1 of the cabin crop) and its two front windows */
+const DOOR = [0.671, 0.508, 0.751, 0.858];
+const WINDOWS = [[0.172, 0.512, 0.308, 0.738], [0.483, 0.542, 0.597, 0.712]];
+
+/** hover state of the cabin: door swung open on its left hinge, warm room light in the doorway,
+ * spilling over the porch onto the snow, windows glowing brighter */
+function CabinDoor({ mode }: { mode: Mode }) {
+  const b = boxStyle(mode, LAYOUT[mode].layers.cabin);
+  const [fw, fh] = LAYOUT[mode].frame;
+  const r = (q: number[]) => ({ left: `${q[0] * 100}%`, top: `${q[1] * 100}%`, width: `${(q[2] - q[0]) * 100}%`, height: `${(q[3] - q[1]) * 100}%` });
+  const dw = DOOR[2] - DOOR[0], dh = DOOR[3] - DOOR[1];
+  return (
+    <div className="lp-cabin-fx" aria-hidden="true" style={{ ...b, ['--cw' as string]: (parseFloat(String(b.width)) / 100) * fw, ['--ch' as string]: (parseFloat(String(b.height)) / 100) * fh } as React.CSSProperties}>
+      <div className="lp-cabin-spill" style={{ left: `${(DOOR[0] - 0.2) * 100}%`, top: `${(DOOR[3] - 0.07) * 100}%`, width: `${(dw + 0.4) * 100}%`, height: '30%' }} />
+      <div className="lp-cabin-snowglow" style={{ left: `${(DOOR[0] - 0.22) * 100}%`, top: `${(DOOR[3] + 0.02) * 100}%`, width: `${(dw + 0.5) * 100}%`, height: '22%' }} />
+      {WINDOWS.map((w, i) => <div key={i} className="lp-cabin-win" style={r(w)} />)}
+      <div className="lp-cabin-doorway" style={r(DOOR)}>
+        <div className="lp-cabin-door" style={{ backgroundImage: `url(${spriteUrl('cabin', 720)})`, backgroundSize: `${100 / dw}% ${100 / dh}%`, backgroundPosition: `${(DOOR[0] / (1 - dw)) * 100}% ${(DOOR[1] / (1 - dh)) * 100}%` }} />
+      </div>
+    </div>
   );
 }
 
@@ -147,6 +195,7 @@ export default function CabinInterior() {
   const closeBtn = useRef<HTMLButtonElement>(null);
   const lastHit = useRef<HTMLButtonElement | null>(null);
   const intent = useRef(0);
+  const parRaf = useRef(0);
   const busy = useRef<{ cancel?: () => void } | null>(null);
   const openRef = useRef(false);
 
@@ -227,6 +276,22 @@ export default function CabinInterior() {
     };
   }, [setRoom]);
 
+  const setDoor = useCallback((to: boolean) => {
+    const hero = root.current?.closest<HTMLElement>('#hero');
+    if (!hero) return;
+    if (to) hero.dataset.cabin = 'open'; else delete hero.dataset.cabin;
+    cancelAnimationFrame(parRaf.current);
+    if (!to) return;
+    // follow the GL engine's mouse parallax (cabin depth) so the door stays on the painted one
+    const tick = () => {
+      const st = (window as unknown as { __heroGL?: { parX?: number; parY?: number } }).__heroGL;
+      hero.style.setProperty('--lp-cab-px', String((st?.parX ?? 0) * DEPTH.cabin));
+      hero.style.setProperty('--lp-cab-py', String((st?.parY ?? 0) * DEPTH.cabin * 0.5));
+      if (hero.dataset.cabin === 'open') parRaf.current = requestAnimationFrame(tick);
+    };
+    tick();
+  }, []);
+
   const hitProps = (mode: Mode) => {
     const p = LAYOUT[mode].layers.cabin;
     const b = boxStyle(mode, p);
@@ -234,13 +299,13 @@ export default function CabinInterior() {
     const W = parseFloat(String(b.width)), H = parseFloat(String(b.height));
     return {
       style: { position: 'absolute', left: `${parseFloat(String(b.left)) + W * u0}%`, top: `${parseFloat(String(b.top)) + H * v0}%`, width: `${W * (u1 - u0)}%`, height: `${H * (v1 - v0)}%` } as React.CSSProperties,
-      onPointerEnter: (e: React.PointerEvent<HTMLButtonElement>) => {
-        if (e.pointerType !== 'mouse' || !window.matchMedia('(hover: hover)').matches) return;
-        lastHit.current = e.currentTarget;
-        window.clearTimeout(intent.current);
-        intent.current = window.setTimeout(() => setRoom(true), 380);
-      },
-      onPointerLeave: () => window.clearTimeout(intent.current),
+      // hover / focus: the door swings open and warm light spills out (outdoor scene stays)
+      onPointerEnter: (e: React.PointerEvent<HTMLButtonElement>) => { if (e.pointerType === 'mouse') setDoor(true); },
+      onPointerLeave: (e: React.PointerEvent<HTMLButtonElement>) => { if (e.pointerType === 'mouse') setDoor(false); },
+      onPointerDown: () => setDoor(true),
+      onFocus: () => setDoor(true),
+      onBlur: () => setDoor(false),
+      // click / tap / Enter: into the cabin
       onClick: (e: React.MouseEvent<HTMLButtonElement>) => { lastHit.current = e.currentTarget; setRoom(true, e.detail === 0); },
     };
   };
@@ -249,6 +314,7 @@ export default function CabinInterior() {
     <div ref={root} className="lp-int-root">
       {(['land', 'port'] as const).map((m) => (
         <div key={m} className={`lp-int-hitstage lp-stage-${m}`}>
+          <CabinDoor mode={m} />
           <button type="button" className="lp-cabin-hit" aria-label="Vào trong căn nhà gỗ" aria-expanded={open} aria-controls="lp-cabin-room" {...hitProps(m)} />
         </div>
       ))}
