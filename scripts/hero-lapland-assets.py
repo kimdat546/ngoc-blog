@@ -646,12 +646,13 @@ def rig_gallop(col, a, n, reins, amp=1.0):
     ys, xs = np.nonzero(ndi.binary_opening((a > 0.5) & ~reins, iterations=7))
     X0, Y0, W, H = xs.min(), ys.min(), xs.max() + 1 - xs.min(), ys.max() + 1 - ys.min()
     yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32)
-    F = 0.07 * W
+    F = 0.2 * W  # wide front/hind blend: the belly between them shears smoothly instead of pinching to a point
     legs = []
     for (u0, u1), (pu, pv), kind in GALLOP_LEGS[n]:
         wx = np.clip((xx - (X0 + u0 * W)) / F + 0.5, 0, 1) * np.clip(((X0 + u1 * W) - xx) / F + 0.5, 0, 1)
         py = Y0 + pv * H
-        t = np.clip((yy - (py - 0.02 * H)) / (0.12 * H), 0, 1)
+        # hind bend starts a bit lower so the belly doesn't get pinched where the front and hind fields meet
+        t = np.clip((yy - (py + (0.05 if kind == "H" else -0.02) * H)) / (0.12 * H), 0, 1)
         legs.append((wx * t * t * (3 - 2 * t), X0 + pu * W, py, kind))
     frames = []
     for f in range(GALLOP_N):
