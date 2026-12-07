@@ -561,8 +561,8 @@ def gallop_angles(f, n=GALLOP_N, amp=1.0):
     # hind legs also kick back past the painted pose (push-off), so the back half gallops too, not just the front
     if amp > 1:  # phones: bigger front swing; hind legs swing between a strong push-off and still angled back
         # (a single rotation can't fold the hock, so they never come to a straight dangle under the belly)
-        return amp * -0.66 * (0.5 - 0.5 * np.cos(ph)), -0.62 + 0.5 * (0.5 - 0.5 * np.cos(ph - 0.8))
-    return amp * -0.66 * (0.5 - 0.5 * np.cos(ph)), amp * (-0.34 + 0.6 * (0.5 - 0.5 * np.cos(ph - 0.8)))
+        return 0.35 - 0.7 * (0.5 - 0.5 * np.cos(ph)), -0.62 + 0.5 * (0.5 - 0.5 * np.cos(ph - 0.8))
+    return 0.3 - 0.66 * (0.5 - 0.5 * np.cos(ph)), -0.62 + 0.5 * (0.5 - 0.5 * np.cos(ph - 0.8))
 
 
 def rein_mask(col, a):
