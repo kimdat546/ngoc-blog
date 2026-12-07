@@ -360,6 +360,46 @@ def poodle_like_interior(rgb, a, box):
     return rgb
 
 
+# owner 23:25: no wisteria cluster on the poodle's ear; paint it over with the surrounding white curly fur
+EAR_FLOWER = (0.53, 0.14, 0.72, 0.40)  # u0, v0, u1, v1 of the poodle crop
+
+
+def remove_ear_flower(rgb, a, box):
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    rx0, ry0, rx1, ry1 = x0 + int(EAR_FLOWER[0] * w), y0 + int(EAR_FLOWER[1] * h), x0 + int(EAR_FLOWER[2] * w), y0 + int(EAR_FLOWER[3] * h)
+    sub = rgb[ry0:ry1, rx0:rx1].astype(np.float32)
+    ra = a[ry0:ry1, rx0:rx1]
+    f = sub / 255
+    mx, mn = f.max(-1), f.min(-1)
+    sat = (mx - mn) / np.maximum(mx, 1e-4)
+    m = (sat > 0.13) & (ra > 0)  # lavender petals + green leaves (the fur is near-neutral)
+    m = ndi.binary_closing(m, iterations=6)
+    m = ndi.binary_fill_holes(m)
+    lab, n = ndi.label(m)
+    if n:  # the cluster only, not stray tinted fur specks
+        sizes = ndi.sum(m, lab, range(1, n + 1))
+        m = np.isin(lab, 1 + np.flatnonzero(sizes > 60))
+    near = ndi.binary_dilation(m, iterations=14)
+    m |= near & (mx < 0.62) & (ra > 0) & ~ndi.binary_dilation(ra == 0, iterations=10)  # stray stem ink, not the ear contour
+    m = ndi.binary_dilation(m, iterations=5)  # with its ink outline
+    # leaf tips poking past the ear edge become transparent
+    a = a.copy()
+    edge = ndi.binary_dilation(ra == 0, iterations=8)
+    a[ry0:ry1, rx0:rx1] = np.where(m & edge, 0, ra)
+    m &= ~edge
+    fur = sub[~m & (ra > 0) & (sub.min(-1) > 225)]
+    base = np.median(fur, 0) if len(fur) else np.array([246, 246, 248], np.float32)
+    shadow = np.array([0.90, 0.91, 0.96], np.float32) * base  # the fur's cool lilac-grey curl shading
+    yy, xx = np.mgrid[0:m.shape[0], 0:m.shape[1]].astype(np.float32)
+    curl = np.clip(np.sin(xx * 0.09 + np.sin(yy * 0.05) * 2.4) * np.sin(yy * 0.08 + np.sin(xx * 0.045) * 2.0), 0, 1) ** 2
+    fill = base * (1 - curl[..., None] * 0.5) + shadow * (curl[..., None] * 0.5)
+    mm = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 2.0)[..., None]
+    out = rgb.copy()
+    out[ry0:ry1, rx0:rx1] = np.clip(sub * (1 - mm) + fill * mm + 0.5, 0, 255).astype(np.uint8)
+    return out, a
+
+
 BOW_AT = (0.40, 0.475)  # bow centre inside the poodle crop (fraction of box)
 
 def build_characters():
@@ -384,6 +424,7 @@ def build_characters():
         a = erase_regions(rgb, a, box, [(0.0, 0.08, 0.178, 0.35, 'all'), (0.0, 0.05, 0.25, 0.36, 'thin:121'), (0.62, 0.22, 1.0, 0.46, 'thin:61')])
         a = erase_regions(rgb, a, box, [(0.0, 0.12, 0.24, 0.36, 'round:45')])
         rgb = poodle_like_interior(rgb, a, box)
+        rgb, a = remove_ear_flower(rgb, a, box)
         export("poodle", rgb, a, (240, 480), box=box, quality=84)
     # no cat in the Christmas theme (owner is afraid of cats, feedback 07/12 #3): `cat-window` is not cut
 
