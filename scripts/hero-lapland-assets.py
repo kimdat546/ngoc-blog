@@ -557,7 +557,8 @@ def gallop_angles(f, n=GALLOP_N):
     """front / hind leg rotation (rad, y-down screen: negative turns a forward-reaching leg back under the body)
     of frame f: the painted stretch at 0, legs gathered under the belly mid-stride; the hind pair a bit later"""
     ph = 2 * np.pi * f / n
-    return -0.62 * (0.5 - 0.5 * np.cos(ph)), 0.55 * (0.5 - 0.5 * np.cos(ph - 0.8))
+    # hind legs also kick back past the painted pose (push-off), so the back half gallops too, not just the front
+    return -0.66 * (0.5 - 0.5 * np.cos(ph)), -0.34 + 0.6 * (0.5 - 0.5 * np.cos(ph - 0.8))
 
 
 def rein_mask(col, a):
