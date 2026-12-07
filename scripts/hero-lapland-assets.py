@@ -619,6 +619,7 @@ def rig_gallop(col, a, n, reins):
     _, (iy, ix) = ndi.distance_transform_edt(a < 0.6, return_indices=True)
     col = np.where((a < 0.6)[..., None], col[iy, ix], col)
     harness = ndi.binary_dilation((col[..., 0] - col[..., 1] > 45) & (col[..., 0] - col[..., 2] > 15) & (a > 0.3), iterations=2)
+    reins = reins & ndi.binary_dilation(rein_mask(col, a), iterations=2)  # just the strap, not the fur beside it
     top = (reins | harness) & (a > 0.02)  # laid on unwarped
     top_a = np.where(top, a, 0).astype(np.float32)
     # underneath: the reins painted out (fur where both sides are fur, else air)
@@ -651,6 +652,11 @@ def rig_gallop(col, a, n, reins):
         wa = cv2.remap(under_a, mx, my, cv2.INTER_LINEAR)
         acc = col * top_a[..., None] + wc * (1 - top_a[..., None])
         acc_a = top_a + wa * (1 - top_a)
+        # drop loose specks (rein edge crumbs) left floating in the air
+        lab, k = ndi.label(acc_a > 0.1)
+        if k > 1:
+            sz = ndi.sum(np.ones_like(acc_a), lab, range(1, k + 1))
+            acc_a = np.where(np.isin(lab, np.nonzero(sz < 600)[0] + 1), 0, acc_a)
         frames.append((np.where(acc_a[..., None] > 1e-3, acc / np.maximum(acc_a[..., None], 1e-3), 0), acc_a))
     return frames
 
