@@ -547,8 +547,9 @@ def synth_fly_frames():
 # ~12 % of the height, and the leg fields are blended across x, so the warp is continuous (no seams, no holes).
 # Reins and harness are lifted off first and laid back on unwarped.
 GALLOP_LEGS = {
-    0: [((-0.1, 0.52), (0.28, 0.58), "F"), ((0.52, 1.1), (0.72, 0.56), "H")],
-    1: [((-0.1, 0.51), (0.27, 0.59), "F"), ((0.51, 1.1), (0.70, 0.56), "H")],
+    # the front/hind split sits behind the tucked forehooves (u≈0.45-0.55), so they bend with their own leg
+    0: [((-0.1, 0.61), (0.28, 0.58), "F"), ((0.61, 1.1), (0.72, 0.56), "H")],
+    1: [((-0.1, 0.61), (0.27, 0.59), "F"), ((0.61, 1.1), (0.70, 0.56), "H")],
 }
 GALLOP_N = 8  # frames per stride; frame 0 = the painted pose (fully stretched)
 
