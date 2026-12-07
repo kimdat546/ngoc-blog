@@ -540,6 +540,121 @@ def synth_fly_frames():
         out.append((col.clip(0, 255), acc_a.clip(0, 1)))
     return out
 
+
+# leg rig for the painted team (feedback 07/12: "the reindeer don't gallop"). Per pair (art faces LEFT), one
+# entry per leg pair: x range (fraction of the fur box, feathered), shoulder/hip pivot (u, v) and 'F' front | 'H'
+# hind. The legs are bent, not cut: below each pivot the pixels rotate about it by an angle that ramps in over
+# ~12 % of the height, and the leg fields are blended across x, so the warp is continuous (no seams, no holes).
+# Reins and harness are lifted off first and laid back on unwarped.
+GALLOP_LEGS = {
+    0: [((-0.1, 0.52), (0.28, 0.58), "F"), ((0.52, 1.1), (0.72, 0.56), "H")],
+    1: [((-0.1, 0.51), (0.27, 0.59), "F"), ((0.51, 1.1), (0.70, 0.56), "H")],
+}
+GALLOP_N = 8  # frames per stride; frame 0 = the painted pose (fully stretched)
+
+
+def gallop_angles(f, n=GALLOP_N):
+    """front / hind leg rotation (rad, y-down screen: negative turns a forward-reaching leg back under the body)
+    of frame f: the painted stretch at 0, legs gathered under the belly mid-stride; the hind pair a bit later"""
+    ph = 2 * np.pi * f / n
+    return -0.62 * (0.5 - 0.5 * np.cos(ph)), 0.55 * (0.5 - 0.5 * np.cos(ph - 0.8))
+
+
+def rein_mask(col, a):
+    """painted reins: a pinkish mauve (blue above green, unlike the fur and the bright red harness) with dark edges"""
+    r_, g_, b_ = col[..., 0], col[..., 1], col[..., 2]
+    pink = (r_ - g_ > 25) & (b_ - g_ > 6) & (a > 0.25)
+    return pink | (ndi.binary_dilation(pink, iterations=5) & (np.maximum(np.maximum(r_, g_), b_) < 125) & (a > 0.25))
+
+
+def rein_exits(col, a):
+    """The painted reins stay painted across the bodies and are cut a few px behind the last fur; the engine
+    draws them on from those cut points to the sleigh. Returns the alpha, the cut points (x, y, dx, dy = the
+    rein's heading) and the rein colour."""
+    red = rein_mask(col, a)
+    xs = np.nonzero(ndi.binary_opening((a > 0.5) & ~red, iterations=7))[1]
+    t = int(xs.max() + 8)
+    a = a.copy()
+    a[:, t:] = 0
+    lab, n = ndi.label(red[:, t - 16:t])
+    pts = []
+    for i in range(1, n + 1):
+        yy, xx = np.nonzero(lab == i)
+        if len(yy) < 30 or yy.mean() > np.nonzero(a > 0.5)[0].max() - 0.25 * a.shape[0] * 0.5:  # (a hoof, not a rein)
+            continue
+        k = np.polyfit(xx, yy, 1)[0] if np.ptp(xx) > 6 else 0.0
+        L = np.hypot(1, k)
+        pts.append((float(t - 1), float(yy.mean() + k * (15 - xx.mean())), 1 / L, k / L))
+    rc = col[red & (a > 0.95)].reshape(-1, 3)
+    return a, pts, (np.median(rc, axis=0) if len(rc) else np.array([150, 90, 105]))
+
+
+def trace_reins(col, a, pts):
+    """Mask of the painted reins across the bodies: follow each rein back from its cut point (they're nearly
+    straight), re-centring on the mauve pixels, so they stay put with the body while the legs move under them."""
+    r_, g_, b_ = col[..., 0], col[..., 1], col[..., 2]
+    pink = (r_ - g_ > 25) & (b_ - g_ > 6) & (a > 0.5)
+    m = np.zeros(a.shape, np.uint8)
+    for x, y, dx, dy in pts:
+        path, miss, hd = [(x, y)], 0, (-dx, -dy)
+        while miss < 18 and 0 < x < a.shape[1] - 1:
+            x, y = x + hd[0] * 3, y + hd[1] * 3
+            ys = np.arange(int(y) - 7, int(y) + 8)
+            ys = ys[(ys >= 0) & (ys < a.shape[0])]
+            hit = ys[pink[ys, int(x)]]
+            if len(hit) >= 3:
+                ny = hit.mean()
+                hd = (hd[0], 0.85 * hd[1] + 0.15 * (ny - y) / 3 * abs(hd[0]))
+                y, miss = ny, 0
+                path.append((x, y))
+            else:
+                miss += 1
+        if len(path) > 1:
+            cv2.polylines(m, [np.round(np.array(path)).astype(np.int32)], False, 1, thickness=17)
+    return m.astype(bool) & (a > 0.02)
+
+
+def rig_gallop(col, a, n, reins):
+    # edge pixels carry keyed-out garbage colour (greenish where the magenta was unmixed): bleed solid colours out
+    _, (iy, ix) = ndi.distance_transform_edt(a < 0.6, return_indices=True)
+    col = np.where((a < 0.6)[..., None], col[iy, ix], col)
+    harness = ndi.binary_dilation((col[..., 0] - col[..., 1] > 45) & (col[..., 0] - col[..., 2] > 15) & (a > 0.3), iterations=2)
+    top = (reins | harness) & (a > 0.02)  # laid on unwarped
+    top_a = np.where(top, a, 0).astype(np.float32)
+    # underneath: the reins painted out (fur where both sides are fur, else air)
+    fur = ndi.binary_closing((a > 0.5) & ~reins, iterations=16) & reins
+    under_c = cv2.inpaint(np.clip(col, 0, 255).astype(np.uint8), (reins & (a > 0.02)).astype(np.uint8) * 255, 7, cv2.INPAINT_TELEA).astype(np.float32)
+    under_a = np.where(reins, np.where(fur, a.max(), 0), a).astype(np.float32)
+    under_a = np.where(reins & fur, 1.0, under_a)
+    ys, xs = np.nonzero(ndi.binary_opening((a > 0.5) & ~reins, iterations=7))
+    X0, Y0, W, H = xs.min(), ys.min(), xs.max() + 1 - xs.min(), ys.max() + 1 - ys.min()
+    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32)
+    F = 0.07 * W
+    legs = []
+    for (u0, u1), (pu, pv), kind in GALLOP_LEGS[n]:
+        wx = np.clip((xx - (X0 + u0 * W)) / F + 0.5, 0, 1) * np.clip(((X0 + u1 * W) - xx) / F + 0.5, 0, 1)
+        py = Y0 + pv * H
+        t = np.clip((yy - (py - 0.02 * H)) / (0.12 * H), 0, 1)
+        legs.append((wx * t * t * (3 - 2 * t), X0 + pu * W, py, kind))
+    frames = []
+    for f in range(GALLOP_N):
+        ang = dict(zip("FH", gallop_angles(f)))
+        dx, dy = np.zeros_like(xx), np.zeros_like(yy)
+        for w, px, py, kind in legs:
+            th = -ang[kind] * w  # backward map: where an output pixel comes from
+            c, s_ = np.cos(th), np.sin(th)
+            rx, ry = xx - px, yy - py
+            dx += px + c * rx - s_ * ry - xx
+            dy += py + s_ * rx + c * ry - yy
+        mx, my = xx + dx, yy + dy
+        wc = cv2.remap(under_c * under_a[..., None], mx, my, cv2.INTER_LINEAR)
+        wa = cv2.remap(under_a, mx, my, cv2.INTER_LINEAR)
+        acc = col * top_a[..., None] + wc * (1 - top_a[..., None])
+        acc_a = top_a + wa * (1 - top_a)
+        frames.append((np.where(acc_a[..., None] > 1e-3, acc / np.maximum(acc_a[..., None], 1e-3), 0), acc_a))
+    return frames
+
+
 def build_reindeer_flying():
     """Flying reindeer that pull Santa's sleigh (feedback 07/12 #2, replaces the dragon). Sources
     `reindeer-flying*.png` (one sheet with several poses, or one file per frame), all facing LEFT like
@@ -585,6 +700,20 @@ def build_reindeer_flying():
                     if len(r) <= 18:
                         ai[y0b + r[0] - 2:y0b + r[-1] + 3, x] = 0
             frames.append((col, ai))
+    for k in [k for k in manifest["layers"] if k.startswith("reindeer-gallop-")]:
+        del manifest["layers"][k]
+    if len(frames) == 2:  # the team painting: rig each pair's legs into a gallop, reins cut at the bodies
+        for n, (col, a) in enumerate(frames):
+            a, pts, rc = rein_exits(col, a)
+            fr = rig_gallop(col, a, n, trace_reins(col, a, pts))
+            b = [bbox(fa) for _, fa in fr]
+            box = (min(q[0] for q in b), min(q[1] for q in b), max(q[2] for q in b), max(q[3] for q in b))
+            bw, bh = box[2] - box[0], box[3] - box[1]
+            reins = [[round((x - box[0]) / bw, 4), round((y - box[1]) / bh, 4), round(dx, 3), round(dy, 3)] for x, y, dx, dy in pts]
+            for f, (rgb, fa) in enumerate(fr):
+                export(f"reindeer-gallop-{n}-{f}", rgb, fa, (120, 180, 270), box=box, quality=84,
+                       extra={"reins": reins, "reinColor": [int(c) for c in rc]} if f == 0 else None)
+        return
     if not frames:
         frames = synth_fly_frames()
         print(f"reindeer-fly: no reindeer-flying*.png, {len(frames)} gallop frames from the standing reindeer")

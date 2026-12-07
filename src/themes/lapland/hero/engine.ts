@@ -86,11 +86,12 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   const TEAM = () => (mode === 'port' ? { rw: 120, sw: 150 } : { rw: 140, sw: 180 }); // reindeer / sleigh width, frame px
   want('sleigh-sleep', TEAM().sw);
   want('sleigh-drop', TEAM().sw);
-  // painted gallop frames (reindeer-flying*.png → reindeer-fly-N) when present, else the standing reindeer
-  const FLY = Object.keys(assetsInfo).filter((k) => k.startsWith('reindeer-fly-')).sort((a, b) => +a.slice(13) - +b.slice(13)) as Key[];
-  // reindeer-flying.png (Mono 07/12) is one team painting cut into two pairs: each 'reindeer' slot shows a pair
-  const PAIRS = FLY.length === 2;
-  for (const k of FLY) want(k, TEAM().rw * (PAIRS ? 1.6 : 1));
+  // the painted team (reindeer-flying.png, cut into two pairs, legs rigged by scripts/hero-lapland-assets.py):
+  // GALLOP[pair][frame] = 'reindeer-gallop-P-F', one stride per row; else the standing reindeer, rocked
+  const GALLOP = [0, 1].map((p) => Object.keys(assetsInfo).filter((k) => k.startsWith(`reindeer-gallop-${p}-`)).sort((a, b) => +a.split('-')[3] - +b.split('-')[3]) as Key[]);
+  const PAIRS = GALLOP[0].length > 0 && GALLOP[1].length === GALLOP[0].length;
+  const PAIR_W = 1.6; // a pair is this many reindeer widths wide
+  if (PAIRS) for (const k of [...GALLOP[0], ...GALLOP[1]]) want(k, TEAM().rw * PAIR_W);
   want('reindeer-stand', TEAM().rw);
   for (const [k, w] of critterFiles(mode)) want(k, w);
 
@@ -316,30 +317,41 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   // ---------------------------------------------------------------- reindeer team + sleigh
   /** one pass of the team across the sky; dir 1 = left → right */
   type Team = { t: number; dir: 1 | -1; dur: number; y: number };
-  const flyKey = (ph: number, i = 0): Key => (PAIRS ? FLY[i] : FLY.length ? FLY[Math.floor(time * 9 + ph) % FLY.length] : 'reindeer-stand');
   const rAspect = (k: Key) => info(k).box[3] / info(k).box[2];
+  const STRIDE = 1.6; // gallop strides per second
+  /** stride phase 0..1 of pair i (0 = the painted stretch); the two pairs are out of step */
+  const stride = (i: number) => (time * STRIDE + i * 0.37) % 1;
   /** team box (frame px): x = left edge of both reindeer, tw = their span; plus the fade */
   const teamPose = (d: Team, t: number) => {
     const { rw, sw } = TEAM();
-    const tw = rw * (PAIRS ? 1.6 * 1.82 : 1.85);
+    const tw = rw * (PAIRS ? PAIR_W * 1.82 : 1.85);
     const u = Math.max(0, Math.min(1, t / d.dur));
     const x0 = d.dir > 0 ? -tw - 50 - sw * 1.4 : fw() + 50;
     const x1 = d.dir > 0 ? fw() + 50 : -tw - 50 - sw * 1.4;
     return { x: mix(x0, x1, u), y: d.y * fh() + Math.sin(t * 0.5 + d.y * 40) * 10 + Math.sin(t * 0.81 + 1.3) * 4, tw, rw, alpha: Math.min(1, u * 8, (1 - u) * 8) };
   };
-  /** reindeer i (0 = wheeler next to the sleigh, 1 = leader): rect (frame px) with its own gallop bob */
+  /** reindeer (pair) i (0 = wheelers next to the sleigh, 1 = leaders): rect (frame px), gallop frame, bob + pitch */
   const deerRect = (d: Team, t: number, i: number) => {
     const p = teamPose(d, t);
-    const k = flyKey(i * 2.5, i);
-    const w = p.rw * (PAIRS ? 1.6 : 1);
+    const ph = stride(i);
+    const k: Key = PAIRS ? GALLOP[i][Math.floor(ph * GALLOP[i].length) % GALLOP[i].length] : 'reindeer-stand';
+    const w = p.rw * (PAIRS ? PAIR_W : 1);
     const rh = w * rAspect(k);
     const back = i * w * (PAIRS ? 0.82 : 0.85); // from the back of the team
     const x = d.dir > 0 ? p.x + back : p.x + p.tw - back - w;
-    const y = p.y - i * rh * (PAIRS ? 0.2 : 0.12) + Math.sin(time * 5.2 + i * 1.7) * (FLY.length ? 3 : 5);
-    return { x, y, w, h: rh, k, alpha: p.alpha };
+    const c = Math.cos(ph * Math.PI * 2), sn = Math.sin(ph * Math.PI * 2);
+    // highest in the suspension (stretched, ph 0), lowest when the legs gather; the body pitches nose-down
+    // as the forelegs reach for the next stride and nose-up as the hind legs push
+    const y = p.y - i * rh * (PAIRS ? 0.2 : 0.12) - c * (PAIRS ? 0.022 : 0.03) * rh;
+    const pitch = PAIRS ? d.dir * (sn * 0.03 - c * 0.012) : -d.dir * (0.12 + sn * 0.06);
+    return { x, y, w, h: rh, k, alpha: p.alpha, angle: pitch, ph };
   };
-  /** point of a reindeer's art (art faces left; uv unflipped) in frame px */
-  const deerAt = (r: ReturnType<typeof deerRect>, d: Team, u: number, v: number) => [r.x + (d.dir > 0 ? 1 - u : u) * r.w, r.y + v * r.h] as const;
+  /** point of a reindeer's art (art faces left; uv unflipped) in frame px, following the sprite's tilt */
+  const deerAt = (r: ReturnType<typeof deerRect>, d: Team, u: number, v: number) => {
+    const px = (d.dir > 0 ? 1 - u : u) * r.w - r.w / 2, py = v * r.h - r.h / 2;
+    const c = Math.cos(r.angle), s = Math.sin(r.angle);
+    return [r.x + r.w / 2 + c * px - s * py, r.y + r.h / 2 + s * px + c * py] as const;
+  };
   const sleighPose = (d: Team, t: number) => {
     const lagT = t - 0.35; // trails the team's bob
     const p = teamPose(d, lagT);
@@ -348,7 +360,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     const ru = d.dir < 0 ? 1 - ring[0] : ring[0];
     const gap = p.rw * 0.3;
     const rx = d.dir > 0 ? p.x - gap : p.x + p.tw + gap;
-    const ry = p.y + (PAIRS ? p.rw * 1.6 * rAspect(FLY[0]) * 0.72 : p.rw * 0.45) + Math.sin(time * 2.1) * 4;
+    const ry = p.y + (PAIRS ? p.rw * PAIR_W * rAspect(GALLOP[0][0]) * 0.72 : p.rw * 0.45) + Math.sin(time * 2.1) * 4;
     const x = rx - ru * sw, y = ry - ring[1] * sh;
     const tilt = Math.sin(time * 1.1) * 0.025;
     const q = teamPose(d, lagT + 0.05);
@@ -358,36 +370,50 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       at: (u: number, v: number) => [x + (d.dir < 0 ? 1 - u : u) * sw, y + v * sh] as const,
     };
   };
-  const drawRein = (a: readonly [number, number], b: readonly [number, number], sag: number, alpha: number, thick: number) => {
-    // a sagging leather strap from a to b in 4 straight pieces
-    const N = 4;
+  /** a leather rein from a (leaving along the unit heading h) to b: a sagging quadratic curve in short straight
+   *  pieces that overlap, so there's never a crack; it starts tangent to the painted rein it continues */
+  const drawRein = (a: readonly [number, number], h: readonly [number, number], b: readonly [number, number], sag: number, alpha: number, thick: number) => {
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const cx = a[0] + h[0] * L * 0.4, cy = a[1] + h[1] * L * 0.4 + sag;
+    const N = Math.max(8, Math.ceil(L / 10));
     let prev = a;
     for (let i = 1; i <= N; i++) {
-      const k = i / N;
-      const pt = [mix(a[0], b[0], k), mix(a[1], b[1], k) + Math.sin(k * Math.PI) * sag] as const;
-      const len = Math.hypot(pt[0] - prev[0], pt[1] - prev[1]) + 1;
+      const k = i / N, m = 1 - k;
+      const pt = [m * m * a[0] + 2 * m * k * cx + k * k * b[0], m * m * a[1] + 2 * m * k * cy + k * k * b[1]] as const;
+      const len = Math.hypot(pt[0] - prev[0], pt[1] - prev[1]);
       const ang = Math.atan2(pt[1] - prev[1], pt[0] - prev[0]);
-      drawSprite({ tex: tex.rein, rect: cssRect(null, prev[0], prev[1] - thick / 2, len, thick, 6), pivot: [0, 0.5], angle: ang, alpha, depth: 0, warm: 0 });
+      const ov = thick * 0.5; // reach half a width back over the previous piece's end
+      drawSprite({ tex: tex.rein, rect: cssRect(null, prev[0] - Math.cos(ang) * ov, prev[1] - Math.sin(ang) * ov - thick / 2, len + ov * 2, thick, 6), pivot: [ov / (len + ov * 2), 0.5], angle: ang, alpha, depth: 0, warm: 0 });
       prev = pt;
     }
+  };
+  /** reins of pair r: from each painted rein's cut point (assets.json `reins`) to the sleigh's front ring */
+  const reinsOf = (r: ReturnType<typeof deerRect>, i: number, d: Team, sl: ReturnType<typeof sleighPose>, a: number) => {
+    const meta = info(GALLOP[i][0]) as unknown as { reins?: [number, number, number, number][]; box: number[] };
+    const thick = Math.max(1.6, 13 * r.w / meta.box[2]); // the painted reins are ~13 source px wide
+    (meta.reins ?? []).forEach(([u, v, hx, hy], j) => {
+      // heading in frame space: the art is mirrored when flying right, and tilted with the sprite
+      const fx = d.dir > 0 ? -hx : hx;
+      const c = Math.cos(r.angle), s = Math.sin(r.angle);
+      const h = [c * fx - s * hy, s * fx + c * hy] as const;
+      const p = deerAt(r, d, u, v);
+      const start = [p[0] - h[0] * thick * 1.5, p[1] - h[1] * thick * 1.5] as const; // tuck under the painted end
+      drawRein(start, h, [sl.rx, sl.ry - 3 + j * 3], 5 + j * 2, a, thick);
+    });
   };
   const drawTeam = (d: Team) => {
     const sl = sleighPose(d, d.t);
     const asleep = skyState.night < 0.5;
     const wheel = deerRect(d, d.t, 0), lead = deerRect(d, d.t, 1);
     const a = Math.min(wheel.alpha, sl.alpha);
-    // the fallback flies the standing pose: lean it forward a little and rock it like a gallop
-    const lean = FLY.length ? 0 : -d.dir * (0.12 + Math.sin(time * 5.2) * 0.06);
-    const deer = (r: typeof wheel, i: number) => drawSprite({ tex: tex[r.k], rect: cssRect(null, r.x, r.y, r.w, r.h, 6), flip: d.dir > 0, pivot: [0.5, 0.5], angle: lean + (FLY.length ? (PAIRS ? d.dir * Math.sin(time * 5.2 + i * 1.7) * 0.035 : 0) : Math.sin(time * 5.2 + i * 1.7) * 0.03), alpha: r.alpha, depth: 0, warm: 0 });
-    // far side strap first, then the leader, the wheeler, the sleigh and the near strap
-    // pairs: start where the painted reins end (right edge of the art, it faces left)
-    if (PAIRS) drawRein(deerAt(lead, d, 0.97, 0.66), deerAt(wheel, d, 0.22, 0.5), 6, a, 2.6);
-    else drawRein(deerAt(lead, d, 0.62, 0.42), deerAt(wheel, d, 0.3, 0.4), 6, a, 2.6);
-    deer(lead, 1);
-    drawRein(PAIRS ? deerAt(wheel, d, 0.97, 0.7) : deerAt(wheel, d, 0.55, 0.42), [sl.rx, sl.ry - 2], 8, a, 3.2);
-    deer(wheel, 0);
+    const deer = (r: typeof wheel) => drawSprite({ tex: tex[r.k], rect: cssRect(null, r.x, r.y, r.w, r.h, 6), flip: d.dir > 0, pivot: [0.5, 0.5], angle: r.angle, alpha: r.alpha, depth: 0, warm: 0 });
+    // leaders, their reins (passing behind the wheelers), the wheelers, their reins, then the sleigh over the ring
+    deer(lead);
+    if (PAIRS) reinsOf(lead, 1, d, sl, a);
+    deer(wheel);
+    if (PAIRS) reinsOf(wheel, 0, d, sl, a);
+    else drawRein(deerAt(wheel, d, 0.55, 0.42), [d.dir > 0 ? -1 : 1, 0], [sl.rx, sl.ry], 8, a, 3.2);
     drawSprite({ tex: tex[asleep ? 'sleigh-sleep' : 'sleigh-drop'], rect: cssRect(null, sl.x, sl.y, sl.sw, sl.sh, 6), flip: d.dir < 0, pivot: [d.dir < 0 ? 1 - 0.83 : 0.83, 0.52], angle: sl.tilt, alpha: sl.alpha, depth: 0, warm: 0 });
-    drawRein(deerAt(wheel, d, 0.45, 0.5), [sl.rx, sl.ry + 2], 12, a, 3.2);
     // a little sparkle dust under the hooves (they fly by Christmas magic)
     for (const r of [wheel, lead]) drawPuff(cssPt(...deerAt(r, d, 0.5, 0.95)), { life: 1.2, rise: -14, drift: -d.dir * 40, size: 4, color: [1, 0.92, 0.7], opacity: 0.55 * r.alpha, time: time + r.x * 0.01 });
     stats.team = cssPt(lead.x, lead.y);
@@ -710,9 +736,10 @@ function makeSleighBits(gl: WebGL2RenderingContext) {
   };
   const out: Record<string, ReturnType<typeof uploadTexture>> = {};
   out.rein = mk(64, 8, (c) => {
-    c.fillStyle = '#3b2416'; c.fillRect(0, 1, 64, 6);
-    c.fillStyle = '#7a4a2a'; c.fillRect(0, 2, 64, 3);
-    c.fillStyle = '#e0b24a'; for (let x = 4; x < 64; x += 16) c.fillRect(x, 2, 3, 4);
+    // the painted reins: mauve leather with a dark ink edge and a light top line
+    c.fillStyle = '#4a2632'; c.fillRect(0, 0, 64, 8);
+    c.fillStyle = '#a8606e'; c.fillRect(0, 1, 64, 6);
+    c.fillStyle = '#c98a95'; c.fillRect(0, 2, 64, 2);
   });
   const hand = getComputedStyle(document.documentElement).getPropertyValue('--font-lp-hand').trim() || 'cursive';
   out.zz = mk(64, 64, (c) => {
