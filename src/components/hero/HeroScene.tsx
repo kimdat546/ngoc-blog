@@ -105,14 +105,7 @@ export default function HeroScene() {
       // ---- clouds drift very slowly
       anims.push(animate(q('.hero-cloud-a'), { x: ['-4%', '6%'], duration: 70000, ease: 'inOutSine', loop: true, alternate: true }));
 
-      // ---- dragon: left → right (the art faces right) on a gently wavy line
-      if (!mobile) {
-        const dragon = q('.hero-dragon');
-        anims.push(animate(dragon, { x: ['-110%', '520%'], duration: 70000, ease: 'linear', loop: true }));
-        anims.push(animate(q('.hero-dragon-bob'), {
-          y: ['-30%', '30%'], rotate: [-1.5, 1.5], duration: 6800, ease: 'inOutSine', loop: true, alternate: true,
-        }));
-      }
+      // (no dragon fly-by: hidden on the owner's request, feedback 07/12)
 
       // ---- cloud pup floats
       anims.push(animate(qa('.hero-pup'), { y: ['-5%', '6%'], rotate: [-2.5, 2], duration: 3400, ease: 'inOutSine', loop: true, alternate: true }));
@@ -254,11 +247,6 @@ export default function HeroScene() {
           <div style={boxStyle(L.sky)}><Img p={L.sky} priority sizesOverride={SKY_SIZES} /></div>
         </Plane>
 
-        <Plane depth={0.1} className="portrait:hidden">
-          <div className="hero-dragon" style={boxStyle(L.dragon)}>
-            <div className="hero-dragon-bob w-full h-full"><Img p={L.dragon} lazy /></div>
-          </div>
-        </Plane>
 
         <Plane depth={0.14} className="portrait:hidden">
           <div className="hero-cloud-a" style={boxStyle(L.cloudA)}><Img p={L.cloudA} lazy /></div>

@@ -348,7 +348,6 @@ html[data-theme='christmas'] .btn-forest {
 .lp-footer { position: relative; background: var(--lp-polar-night); color: #fff; }
 .lp-footer .lp-knit { background: var(--lp-snowpaper); padding: 0; }
 .lp-footer-aurora { height: 3px; background: linear-gradient(90deg, transparent, var(--lp-aurora) 25%, var(--lp-aurora-violet) 60%, transparent); opacity: 0.8; filter: blur(0.5px); }
-.lp-footer-cat { position: absolute; right: 0.5rem; top: -4.6rem; width: 92px; height: auto; transform: scaleX(-1); filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.4)); }
 
 /* quiet mode + reduced motion: no decorative motion */
 @media (prefers-reduced-motion: reduce) {
@@ -459,7 +458,6 @@ html[data-theme='christmas'] .btn-forest {
   .lp-twinkle, .lp-sway, .lp-pulse { animation: none; }
 }
 }
-.lp-footer-cat { z-index: 3; }
 
 /* ================================================================== hero: short handwritten title */
 @layer components {
@@ -685,7 +683,6 @@ html[data-lp-sky='night'] .lp-wishes .lp-btn-outline { border-color: #fff; color
 .lp-foot-line { margin-top: 1rem; font-family: var(--font-lp-hand), 'Itim', cursive; font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.1rem); line-height: 1.3; color: #fff; text-shadow: 0 0 18px rgba(244, 196, 106, 0.45); }
 .lp-foot-nav { justify-self: end; text-align: right; }
 .lp-foot-treewrap { position: relative; }
-.lp-footer .lp-footer-cat { position: absolute; right: -58px; left: auto; top: auto; bottom: 2px; width: 64px; z-index: 3; transform: none; }
 @media (max-width: 767px) {
   .lp-foot-grid { grid-template-columns: 1fr; text-align: center; }
   .lp-foot-wish { order: -1; }
@@ -693,7 +690,6 @@ html[data-lp-sky='night'] .lp-wishes .lp-btn-outline { border-color: #fff; color
   .lp-foot-brand p { margin-left: auto; margin-right: auto; }
   .lp-foot-nav { justify-self: center; text-align: center; }
   .lp-foot-tree { width: 120px; }
-  .lp-footer .lp-footer-cat { right: -46px; width: 52px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -816,15 +812,13 @@ html[data-lp-sky='night'] .lp-wish-morebtn { border-color: #fff; color: #fff; }
 }
 @media (max-width: 639px) { .lp-wish-blank { min-height: 7rem; } .lp-wish-slots .lp-wish-text { font-size: 0.95rem; } }
 
-/* ---------- footer v2: painted tree + cat, snow drift with painted spruces */
+/* ---------- footer v2: painted tree (no cat), snow drift with painted spruces */
 .lp-foot-tree { width: 230px; height: auto; filter: drop-shadow(0 0 36px rgba(255, 210, 120, 0.45)); }
-.lp-footer .lp-footer-cat { right: -46px; bottom: 6px; width: 70px; }
 .lp-foot-ground { position: relative; height: 100px; margin-top: 0; pointer-events: none; }
 .lp-foot-drift { position: absolute; left: 0; bottom: 0; width: 100%; height: 90px; }
 .lp-foot-copy { position: relative; margin-top: -30px; padding-bottom: 0.9rem; text-align: center; font-size: 0.75rem; color: var(--lp-fjord); background: #eef4f8; }
 @media (max-width: 767px) {
   .lp-foot-tree { width: 180px; }
-  .lp-footer .lp-footer-cat { right: -40px; width: 56px; }
   .lp-foot-ground { height: 80px; }
 }
 }
@@ -898,7 +892,6 @@ html[data-lp-sky='night'] .lp-sp-pole { filter: brightness(0.86) drop-shadow(0 0
 .lp-foot-gifts .is-5 { left: 136px; width: 60px; bottom: -4px; z-index: 3; }
 .lp-foot-giftglow { position: absolute; left: 50%; bottom: -10px; width: 340px; height: 220px; transform: translateX(-50%); border-radius: 50%;
   background: radial-gradient(closest-side, rgba(255, 206, 120, 0.38), transparent); pointer-events: none; }
-.lp-footer .lp-foot-gifts .lp-footer-cat { right: -54px; bottom: 0; width: 66px; }
 @media (max-width: 767px) { .lp-foot-gifts { transform: scale(0.8); transform-origin: 50% 100%; } }
 
 /* signpost yard, compact (feedback 12/2026): boards zig-zag tighter on the poles, the gift sign stands beside them,

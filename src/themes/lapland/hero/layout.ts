@@ -43,7 +43,7 @@ export const pickWidth = (k: Key, want: number) => widths(k).find((w) => w >= wa
 export const rectOf = (p: Placement): [number, number, number, number] => [p.x, p.y, p.w, p.w * aspect(p.key)];
 
 /** Static paint order (back → front). The GL engine draws the same order plus its effects. */
-export const ORDER: LayerId[] = ['sky', 'fells', 'forest', 'lake', 'igloo', 'reindeer', 'calf', 'cabin', 'cat', 'girl', 'poodle', 'spruceL', 'spruceR', 'snowbank'];
+export const ORDER: LayerId[] = ['sky', 'fells', 'forest', 'lake', 'igloo', 'reindeer', 'calf', 'cabin', 'girl', 'poodle', 'spruceL', 'spruceR', 'snowbank'];
 
 /** Mouse parallax strength per layer (frame px at full deflection). */
 export const DEPTH: Record<LayerId, number> = {

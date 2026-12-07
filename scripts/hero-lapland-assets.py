@@ -297,6 +297,61 @@ def build_props():
         export("sled", rgb, a, (240, 480), quality=82)
 
 
+
+# feedback 07/12 #4: the hero poodle wears the same clothes as in the cabin interior painting:
+# pine-green sweater (the red knit becomes green, cream pattern stays) + the red plaid bow tie
+# cut from interior.png (bottom-right poodle) and pinned to the turtleneck.
+PINE = np.array([0.24, 0.36, 0.25])  # interior sweater green, linear-ish 0..1 multiplier base
+BOW_SRC = (2252, 1305, 2352, 1368)    # interior.png px around the bow tie
+
+
+def poodle_like_interior(rgb, a, box):
+    rgb = rgb.copy()
+    x0, y0, x1, y1 = box
+    h = y1 - y0
+    f = rgb.astype(np.float32) / 255
+    mx, mn = f.max(-1), f.min(-1)
+    sat = (mx - mn) / np.maximum(mx, 1e-4)
+    r, g, b = f[..., 0], f[..., 1], f[..., 2]
+    red = (r > g * 1.25) & (r > b * 1.2) & (sat > 0.32) & (a > 0)
+    rows = np.zeros_like(red)
+    rows[y0 + int(0.34 * h): y0 + int(0.86 * h), x0:x1] = True  # sweater band only (not the cheek blush)
+    m = (red & rows).astype(np.float32)
+    m = cv2.GaussianBlur(m, (0, 0), 1.2)[..., None]
+    lum = (0.30 * r + 0.59 * g + 0.11 * b)[..., None]
+    green = np.clip(lum / 0.42 * np.array([0.20, 0.38, 0.25]), 0, 1)
+    f = f * (1 - m) + green * m
+    rgb = (f * 255 + 0.5).astype(np.uint8)
+    # bow tie
+    src = np.asarray(Image.open(SRC / "interior.png").convert("RGB")).copy()
+    bx0, by0, bx1, by1 = BOW_SRC
+    bow = src[by0:by1, bx0:bx1].astype(np.float32) / 255
+    br, bg, bb = bow[..., 0], bow[..., 1], bow[..., 2]
+    bmx = bow.max(-1)
+    bsat = (bmx - bow.min(-1)) / np.maximum(bmx, 1e-4)
+    keep = (br > bg * 1.35) & (br > bb * 1.3) & (bsat > 0.4)  # red plaid (not the green sweater / brown floor)
+    keep = ndi.binary_closing(keep, iterations=3)
+    keep = ndi.binary_fill_holes(keep)
+    lab, n = ndi.label(keep)
+    if n:
+        sizes = ndi.sum(keep, lab, range(1, n + 1))
+        keep = lab == (1 + int(np.argmax(sizes)))
+    keep = ndi.binary_dilation(keep, iterations=1)  # take the ink outline with it
+    ba = cv2.GaussianBlur(keep.astype(np.float32), (0, 0), 0.8)
+    w = x1 - x0
+    scale = 0.22 * w / (bx1 - bx0)
+    nw, nh = int((bx1 - bx0) * scale), int((by1 - by0) * scale)
+    bowi = cv2.resize((bow * 255).astype(np.uint8), (nw, nh), interpolation=cv2.INTER_CUBIC).astype(np.float32)
+    bai = cv2.resize(ba, (nw, nh), interpolation=cv2.INTER_LINEAR)[..., None]
+    cx, cy = x0 + int(BOW_AT[0] * w), y0 + int(BOW_AT[1] * h)
+    px, py = cx - nw // 2, cy - nh // 2
+    reg = rgb[py:py + nh, px:px + nw].astype(np.float32)
+    rgb[py:py + nh, px:px + nw] = (reg * (1 - bai) + bowi * bai + 0.5).astype(np.uint8)
+    return rgb
+
+
+BOW_AT = (0.40, 0.475)  # bow centre inside the poodle crop (fraction of box)
+
 def build_characters():
     if want("girl"):
         cut = {k: keyed(k, dilate=4) for k in ("girl-lapland", "girl-lapland-gaze")}
@@ -307,12 +362,18 @@ def build_characters():
         for k, (rgb, a) in cut.items():
             a = erase_regions(rgb, a, box, steam[k])
             export("girl" if k == "girl-lapland" else "girl-gaze", rgb, a, SPRITE, box=box, quality=76)
-    if want("poodle"):
+    boy = sorted(SRC.glob("poodle-boy*.png"))
+    if want("poodle") and boy:
+        # the owner's poodle is a boy (feedback 07/12 #4): new painting with a bow tie replaces the old one
+        rgb, a = keyed(boy[0].stem, dilate=3)
+        export("poodle", rgb, a, (240, 480), quality=84)
+    elif want("poodle"):
         rgb, a = keyed("poodle-lapland", dilate=3)
         box = bbox(a)
         # cloud-pup smoke curls beside the head (read as breath): paint them out, keep the curly fur + flower
         a = erase_regions(rgb, a, box, [(0.0, 0.08, 0.178, 0.35, 'all'), (0.0, 0.05, 0.25, 0.36, 'thin:121'), (0.62, 0.22, 1.0, 0.46, 'thin:61')])
         a = erase_regions(rgb, a, box, [(0.0, 0.12, 0.24, 0.36, 'round:45')])
+        rgb = poodle_like_interior(rgb, a, box)
         export("poodle", rgb, a, (240, 480), box=box, quality=84)
     if want("cat"):
         rgb = load("cat-window")
@@ -460,6 +521,168 @@ def build_reindeer():
         export(k, rgb, a, (160, 240, 360, 540), box=box, quality=84)
     rgb, a = calf
     export("reindeer-calf", rgb, a, (120, 160, 240, 360), quality=84)
+
+
+
+FLY_FACES_RIGHT = {"reindeer-flying"}  # Mono 07/12: one team painting, two pairs facing right
+
+# stand cut (crop px): hip pivots of the front / hind legs, the row where legs leave the body, the x split
+FLY_LEGS = {"front": (515, 690), "hind": (790, 680), "top": 650, "blend": 60, "split": 650}
+FLY_POSES = [(52, 46), (34, 30), (16, 12), (34, 30)]  # (front forward, hind back) degrees per frame
+
+
+def synth_fly_frames():
+    """No painted flying poses: swing the standing reindeer's legs into a 'flying gallop' (front legs
+    reaching forward, hind legs kicked back) around their hips, 4 frames ping-ponging the stretch."""
+    src = load("reindeer-sheet")
+    rgb, a = keyed_region(src, (100, 40, 1000, 1040))
+    x0, y0, x1, y1 = bbox(a)
+    rgb, a = rgb[y0:y1, x0:x1].astype(np.float32), a[y0:y1, x0:x1].astype(np.float32)
+    P = 260
+    rgb = np.pad(rgb, ((P, P), (P, P), (0, 0)))
+    a = np.pad(a, ((P, P), (P, P)))
+    h, w = a.shape
+    L = FLY_LEGS
+    yy = np.arange(h, dtype=np.float32)[:, None] - P
+    xx = np.arange(w, dtype=np.float32)[None, :] - P
+    wl = np.clip((yy - L["top"]) / L["blend"], 0, 1) * np.ones_like(xx)  # 0 = body, 1 = leg
+    front = wl * (xx < L["split"])
+    hind = wl * (xx >= L["split"])
+    body_a = a * (1 - wl)
+    out = []
+    for fd, hd in FLY_POSES:
+        acc_c = rgb * body_a[..., None]
+        acc_a = body_a.copy()
+        for m, (px, py), ang in ((front, L["front"], -fd), (hind, L["hind"], hd)):
+            # art faces left: front legs swing toward the head (left), hind legs back (right)
+            M = cv2.getRotationMatrix2D((px + P, py + P), ang, 1.0)
+            la = cv2.warpAffine(a * m, M, (w, h), flags=cv2.INTER_LINEAR)
+            lc = cv2.warpAffine(rgb * (a * m)[..., None], M, (w, h), flags=cv2.INTER_LINEAR)
+            acc_c = acc_c * (1 - la[..., None]) + lc
+            acc_a = acc_a * (1 - la) + la
+        col = acc_c / np.maximum(acc_a, 1e-4)[..., None]
+        out.append((col.clip(0, 255), acc_a.clip(0, 1)))
+    return out
+
+def build_reindeer_flying():
+    """Flying reindeer that pull Santa's sleigh (feedback 07/12 #2, replaces the dragon). Sources
+    `reindeer-flying*.png` (one sheet with several poses, or one file per frame), all facing LEFT like
+    `reindeer-sheet`. Every pose (connected component, left -> right, top -> bottom) becomes a frame
+    `reindeer-fly-N`; all frames share one crop size, aligned on their centre, so they swap in place.
+    The engine plays them as a gallop cycle; without them it flies the standing reindeer."""
+    if not want("reindeer-fly"):
+        return
+    files = sorted(SRC.glob("reindeer-flying*.png"))
+    for k in [k for k in manifest["layers"] if k.startswith("reindeer-fly-")]:
+        del manifest["layers"][k]
+    frames = []
+    for f in files:
+        src = load(f.stem)
+        a = magenta_key(src)
+        a *= 1 - wm_mask(src.shape) / 255
+        # thin painted reins/traces would join the poses: open them away before splitting (the engine draws its own reins)
+        lab, n = ndi.label(ndi.binary_opening(a > 0.5, iterations=6))
+        sizes = ndi.sum(np.ones_like(a), lab, range(1, n + 1))
+        big = [i + 1 for i, sz in enumerate(sizes) if sz > sizes.max() * 0.25]
+        objs = ndi.find_objects(lab)
+        big.sort(key=lambda i: (round(objs[i - 1][0].start / 300), objs[i - 1][1].start))
+        for i in big:
+            ai = np.where(ndi.binary_dilation(lab == i, iterations=7), a, 0).astype(np.float32)
+            sl = objs[i - 1]  # cut rein stubs that leave the body's box
+            keep = np.zeros_like(ai)
+            keep[max(0, sl[0].start - 8):sl[0].stop + 8, max(0, sl[1].start - 4):sl[1].stop + 4] = 1
+            ai *= keep
+            col = despill_light(unmix_despill(src, ai), ai)
+            if f.stem in FLY_FACES_RIGHT:  # the engine wants the art facing left
+                col, ai = col[:, ::-1].copy(), ai[:, ::-1].copy()
+            # art now faces left: drop a rein running out ahead of the head (columns with only a thin line)
+            ys, xs = np.nonzero(ai > 0.5)
+            ymid = ys.min() + int(0.30 * (ys.max() - ys.min()))  # lower part: below the antlers and muzzle
+            # front half, chest height: short isolated vertical runs (empty above and below) are the rein
+            # running out ahead of the team, not deer (legs/neck give long runs)
+            y0b, y1b = ymid, ymid + (ys.max() - ys.min()) // 3
+            for x in range((xs.min() + xs.max()) // 2):
+                col_ = ai[y0b:y1b, x] > 0.5
+                lab1, n1 = ndi.label(col_)
+                for k in range(1, n1 + 1):
+                    r = np.nonzero(lab1 == k)[0]
+                    if len(r) <= 18:
+                        ai[y0b + r[0] - 2:y0b + r[-1] + 3, x] = 0
+            frames.append((col, ai))
+    if not frames:
+        frames = synth_fly_frames()
+        print(f"reindeer-fly: no reindeer-flying*.png, {len(frames)} gallop frames from the standing reindeer")
+    bbs = [bbox(a) for _, a in frames]
+    hw = max(b[2] - b[0] for b in bbs) // 2 + 2
+    hh = max(b[3] - b[1] for b in bbs) // 2 + 2
+    for n, ((rgb, a), b) in enumerate(zip(frames, bbs)):
+        cx, cy = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+        pad = hw + hh
+        rgb = np.pad(rgb, ((pad, pad), (pad, pad), (0, 0)))
+        a = np.pad(a, ((pad, pad), (pad, pad)))
+        export(f"reindeer-fly-{n}", rgb, a, (120, 180, 270), box=(cx + pad - hw, cy + pad - hh, cx + pad + hw, cy + pad + hh), quality=84)
+
+
+def build_interior():
+    """Hero scene 2, inside the cabin (feedback 07/12 #5): opaque paintings `interior*.png` (landscape) and
+    optionally `interior-portrait*.png` (phones) -> `interior` / `interior-port`. Also finds the twinkle points
+    (small bright warm blobs = fairy lights, u/v/r of the painting) and the fire (largest bright orange area,
+    u/v/w/h) so CabinInterior can put its twinkle + flicker overlay on them."""
+    if not want("interior"):
+        return
+    land = [f for f in sorted(SRC.glob("interior*.png")) if not f.stem.startswith("interior-portrait")]
+    for key, files in (("interior", land), ("interior-port", sorted(SRC.glob("interior-portrait*.png")))):
+        if not files:
+            print(f"{key}: no painting yet (CabinInterior shows its placeholder)")
+            continue
+        rgb = load(files[0].stem)
+        if rgb.shape[:2] == (H, W):
+            rgb = inpaint_wm(rgb)  # Gemini sparkle bottom-right
+        h, w = rgb.shape[:2]
+        hsv = cv2.cvtColor(rgb.clip(0, 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
+        # fairy lights: small warm spots much brighter than their surroundings (local contrast, so the
+        # smooth fire glow / lit walls don't count; the blue-white snow in the window is not warm)
+        v = hsv[..., 2]
+        pop = v - cv2.GaussianBlur(v, (0, 0), 9)
+        warm = (pop > 38) & (v > 190) & (hsv[..., 1] > 60) & (hsv[..., 0] < 35)
+        lab, n = ndi.label(warm)
+        lights = []
+        for i, sl in enumerate(ndi.find_objects(lab)):
+            hh, ww = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
+            cy, cx = (sl[0].start + sl[0].stop) // 2, (sl[1].start + sl[1].stop) // 2
+            if 3 <= hh <= 22 and 3 <= ww <= 22 and abs(hh - ww) <= max(hh, ww) * 0.6:
+                lights.append([round(cx / w, 4), round(cy / h, 4), round(max(hh, ww) / w, 4)])
+        # keep the dense strings (tree garlands): a light needs several neighbours within ~3 % of the width
+        P = np.array([[u * w, v * h] for u, v, _ in lights]) if lights else np.zeros((0, 2))
+        if len(P):
+            dd = np.hypot(P[:, None, 0] - P[None, :, 0], P[:, None, 1] - P[None, :, 1])
+            keep = (dd < w * 0.03).sum(1) >= 6
+            # then only the biggest chain of them (the Christmas tree), linked at < 3.5 % of the width
+            idx = np.where(keep)[0]
+            if len(idx):
+                comp = -np.ones(len(P), int)
+                c = 0
+                for i0 in idx:
+                    if comp[i0] >= 0:
+                        continue
+                    stack = [i0]; comp[i0] = c
+                    while stack:
+                        j = stack.pop()
+                        for k2 in idx[(dd[j, idx] < w * 0.035) & (comp[idx] < 0)]:
+                            comp[k2] = c; stack.append(k2)
+                    c += 1
+                biggest = np.bincount(comp[idx]).argmax()
+                lights = [l for l, cc in zip(lights, comp) if cc == biggest]
+        if len(lights) > 160:  # evenly thinned, not just the top rows
+            lights = [lights[int(i)] for i in np.linspace(0, len(lights) - 1, 160)]
+        fire = (hsv[..., 2] > 250) & (hsv[..., 0] < 22) & (hsv[..., 1] > 90)  # flames: the brightest saturated orange
+        flab, fn = ndi.label(ndi.binary_closing(fire, iterations=3))
+        extra = {"lights": lights}
+        if fn:
+            big = 1 + int(np.argmax(ndi.sum(fire, flab, range(1, fn + 1))))
+            ys, xs = np.where(flab == big)
+            extra["fire"] = [round(xs.min() / w, 4), round(ys.min() / h, 4), round((xs.max() - xs.min()) / w, 4), round((ys.max() - ys.min()) / h, 4)]
+        export(key, rgb, None, (960, 1440, 2048) if key == "interior" else (540, 720, 1080), quality=74, extra=extra)
 
 
 def build_igloo():
@@ -643,6 +866,8 @@ def main():
     build_sleigh()
     build_dragon_wear()
     build_reindeer()
+    build_reindeer_flying()
+    build_interior()
     build_igloo()
     build_port_ground()
     if ONLY is None or ONLY == "port":

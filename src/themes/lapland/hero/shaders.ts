@@ -6,6 +6,16 @@ float vnoise(vec2 p){
   vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
 }
+// gradient noise with a quintic fade: no visible cell grid (value noise left square cells / straight
+// seams in the stretched aurora rays, feedback 07/12 #15)
+vec2 grad2(vec2 i){ float a = hash(i) * 6.2831853; return vec2(cos(a), sin(a)); }
+float gnoise(vec2 p){
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f*f*f*(f*(f*6.-15.)+10.);
+  float a = dot(grad2(i), f), b = dot(grad2(i+vec2(1,0)), f-vec2(1,0));
+  float c = dot(grad2(i+vec2(0,1)), f-vec2(0,1)), d = dot(grad2(i+vec2(1,1)), f-vec2(1,1));
+  return 0.5 + 0.7*mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
 float fbm(vec2 p){ float s = 0., a = .5; for(int i=0;i<4;i++){ s += a*vnoise(p); p = p*2.03+vec2(1.7,9.2); a *= .5; } return s; }
 `;
 
@@ -23,14 +33,21 @@ vec3 auroraAt(vec2 q){
     float fi = float(i);
     // curtain base line (the bright lower hem), drifting slowly sideways
     float x = q.x + t*(0.010 + fi*0.004);
-    float base = uTop + 0.17 + fi*0.055 + 0.05*sin(x*1.7 + fi*2.1 + t*0.05) + 0.035*(fbm(vec2(x*1.4, fi*3.1 + t*0.03)) - .5);
+    float base = uTop + 0.17 + fi*0.055 + 0.05*sin(x*1.7 + fi*2.1 + t*0.05) + 0.035*(gnoise(vec2(x*1.4, fi*3.1 + t*0.03)) + 0.5*gnoise(vec2(x*2.9 + 4.1, fi*5.3 - t*0.05)) - .75);
     float height = (0.16 + 0.05*fi) * (1. + 0.55*uXmas);
     float d = base - q.y;                  // > 0 above the hem
-    if (d < -0.03 || d > height*1.6) continue;
+    if (d < -0.03 || d > height*1.8) continue;
     float hem = smoothstep(-0.03, 0.006, d) * exp(-max(d, 0.)/height*2.2);
-    // vertical rays: fine noise along x, stretched vertically, slowly shimmering
-    float rays = fbm(vec2(x*26. + fi*7., d*1.5 - t*0.25));
+    // vertical rays: sines along x with phases warped by slow smooth noise (no cells, no seams), a soft
+    // gradient-noise shimmer travelling up the rays; faded out smoothly at the top (no hard cut line)
+    float w = gnoise(vec2(x*5. + fi*7., t*0.06)) * 3.;
+    float r1 = sin(x*61. + fi*3. + w*2. + t*0.25);
+    float r2 = sin(x*143. - fi*5. + w*3.5 - t*0.4);
+    float r3 = sin(x*263. + w*5. + t*0.7);
+    float rays = clamp(0.5 + 0.28*r1 + 0.16*r2 + 0.08*r3, 0., 1.);
+    rays *= 0.75 + 0.5*clamp(gnoise(vec2(x*9. + fi*3., d*3. - t*0.2)), 0., 1.);
     rays = 0.35 + 0.95*pow(rays, 1.6);
+    rays *= smoothstep(height*1.8, height*1.2, d);
     float breathe = 0.75 + 0.25*sin(t*0.35 + fi*1.9);
     float side = smoothstep(-0.05, 0.35, q.x) * smoothstep(uFrameAspect + 0.05, uFrameAspect - 0.4, q.x);
     float k = hem * rays * breathe * side * (1. - fi*0.22);
@@ -110,6 +127,8 @@ void main(){
     float k = smoothstep(0.0025, 0.0, across) * smoothstep(tail, 0.0, along) * step(0.0, along) ;
     col += vec3(1.0, 0.97, 0.9) * k * uShoot.w;
   }
+  // ±½ LSB dither: no 8-bit banding in the dark sky gradients / soft aurora glow
+  col += (hash(gl_FragCoord.xy + fract(uTime)*91.) - 0.5) / 255.;
   o = vec4(col, 1);
 }
 `;

@@ -1,0 +1,116 @@
+/* Hero scene 2: inside the cabin (CabinInterior.tsx) */
+.lp-int-root { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.lp-int-hitstage { position: absolute; bottom: 0; }
+.lp-cabin-hit {
+  pointer-events: auto; cursor: zoom-in; background: transparent; border: 0; padding: 0;
+  border-radius: 18px; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
+.lp-cabin-hit:focus-visible { outline: 3px dashed rgba(255, 236, 190, 0.95); outline-offset: 4px; }
+#hero[data-interior='open'] .lp-cabin-hit { pointer-events: none; }
+
+.lp-int {
+  position: absolute; inset: 0; z-index: 4; overflow: hidden; container-type: size;
+  background: #2a1810; pointer-events: none; will-change: transform, opacity;
+}
+#hero[data-interior='open'] .lp-int { pointer-events: auto; }
+#hero[data-interior='closed'] .lp-int { visibility: hidden; }
+
+/* stages: cover the hero, like the outdoor scene (land 2752×1536 / port 1300×2310) */
+.lp-int-stage { position: absolute; bottom: 0; }
+.lp-int-stage img { position: absolute; max-width: none; pointer-events: none; user-select: none; }
+.lp-int-stage-land {
+  --sw: max(100cqw, calc(100cqh * 2752 / 1536));
+  width: var(--sw); aspect-ratio: 2752 / 1536; left: calc((100cqw - var(--sw)) / 2);
+}
+.lp-int-stage-port {
+  --sw: max(100cqw, calc(100cqh * 1300 / 2310));
+  width: var(--sw); aspect-ratio: 1300 / 2310; left: calc((100cqw - var(--sw)) / 2); display: none;
+}
+.lp-int-stage.lp-int-art { --sw: max(100cqw, calc(100cqh * var(--aw) / var(--ah))); top: 50%; bottom: auto; translate: 0 -50%; }
+.lp-int-art img { inset: 0; width: 100%; height: 100%; }
+/* one landscape painting on a phone: show ~62 % of its width (tree + Ngọc and the poodle) instead of a
+   26 % cover crop, on a blurred, darkened copy of itself */
+@media (max-aspect-ratio: 85/100) {
+  .lp-int-stage-port.lp-int-art.lp-int-from-land { --sw: 190cqw; left: calc(50cqw - var(--sw) * var(--focus, 0.58)); top: 52%;
+    -webkit-mask: linear-gradient(transparent, #000 7%, #000 93%, transparent); mask: linear-gradient(transparent, #000 7%, #000 93%, transparent); }
+  .lp-int-backdrop { position: absolute; inset: -40px; background-size: cover; background-position: 56% 50%; filter: blur(22px) brightness(0.55) saturate(1.1); }
+}
+@media (max-aspect-ratio: 85/100) {
+  .lp-int-stage-land { display: none; }
+  .lp-int-stage-port { display: block; }
+}
+
+/* placeholder room */
+.lp-int-wall {
+  position: absolute; inset: 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.16) 0 2px, transparent 2px 5.2%),
+    radial-gradient(70% 60% at 50% 55%, #8a5634 0%, #5d351f 55%, #3a1f12 100%);
+}
+.lp-int-floor {
+  position: absolute; left: 0; right: 0; bottom: 0;
+  background:
+    repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.18) 0 2px, transparent 2px 9%),
+    linear-gradient(180deg, #6b3f22, #3d2214);
+  box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.35);
+}
+.lp-int-window {
+  border: 10px solid #4a2a17; border-radius: 10px 10px 4px 4px; overflow: hidden;
+  background: linear-gradient(180deg, #8fb3dd 0%, #cfe0f2 60%, #e6eef8 61%, #ffffff 100%);
+  box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.4);
+}
+.lp-int-window::before { content: ''; position: absolute; inset: 0; opacity: var(--lp-night, 0);
+  background: linear-gradient(180deg, #16244a 0%, #2c4277 60%, #c9d6ea 61%, #eef3fa 100%); }
+.lp-int-window span { position: absolute; inset: 0; background:
+  linear-gradient(90deg, transparent 48%, #4a2a17 48% 52%, transparent 52%),
+  linear-gradient(180deg, transparent 47%, #4a2a17 47% 51%, transparent 51%),
+  radial-gradient(1.5px 1.5px at 20% 20%, #fff, transparent), radial-gradient(1.5px 1.5px at 70% 35%, #fff, transparent),
+  radial-gradient(2px 2px at 40% 12%, #fff, transparent), radial-gradient(1.5px 1.5px at 85% 15%, #fff, transparent); }
+.lp-int-garland { position: absolute; left: 4%; right: 4%; height: 7%; border-top: 0; }
+.lp-int-garland::before { content: ''; position: absolute; inset: 0; border-bottom: 3px solid #2f5a3a; border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+.lp-int-rug { border-radius: 50%; background: radial-gradient(closest-side, #a82f34 0%, #8e2329 62%, #d9b26a 64%, #8e2329 68%, transparent 71%); opacity: 0.95; }
+.lp-int-hearth { background: linear-gradient(180deg, #8d8279, #6c615a); border-radius: 8px 8px 0 0; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  background-image: radial-gradient(circle at 20% 30%, rgba(255,255,255,0.08) 0 12%, transparent 13%), radial-gradient(circle at 70% 60%, rgba(0,0,0,0.08) 0 10%, transparent 11%); background-color: #7c716a; }
+.lp-int-mantel { position: absolute; left: -6%; right: -6%; top: 0; height: 9%; background: #4a2a17; border-radius: 4px; box-shadow: 0 4px 8px rgba(0,0,0,0.4); }
+.lp-int-opening { position: absolute; left: 18%; right: 18%; top: 38%; bottom: 0; border-radius: 48% 48% 0 0 / 30% 30% 0 0; background: #1a0d08; overflow: hidden; }
+.lp-int-flame { position: absolute; left: 15%; right: 15%; bottom: 4%; height: 70%; border-radius: 50% 50% 40% 40% / 70% 70% 30% 30%;
+  background: radial-gradient(60% 70% at 50% 85%, #fff3b0 0%, #ffc24a 30%, #ff7a1f 60%, rgba(200, 50, 10, 0) 100%);
+  filter: blur(2px); transform-origin: 50% 100%; animation: lp-flame 0.9s ease-in-out infinite alternate; }
+.lp-int-flame-b { left: 30%; right: 8%; height: 52%; animation-duration: 0.67s; animation-delay: -0.3s; opacity: 0.85; }
+.lp-int-tree img, .lp-int-tree { position: absolute; }
+.lp-int-tree img { inset: 0; width: 100%; height: 100%; }
+.lp-int-warm { filter: sepia(0.12) saturate(1.05) brightness(1.02); }
+
+/* twinkling fairy lights (positions in % of their box) */
+.lp-int-bulb {
+  position: absolute; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; min-width: 4px;
+  background: radial-gradient(closest-side, #fff 0%, currentColor 35%, transparent 100%);
+  box-shadow: 0 0 10px 3px currentColor; mix-blend-mode: screen; opacity: 0.9;
+  animation: lp-bulb 2s ease-in-out infinite;
+}
+/* warm fire light spilling into the room, flickering */
+.lp-int-firelight {
+  position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light;
+  background: radial-gradient(45% 55% at var(--fx) var(--fy), rgba(255, 170, 70, 0.75), rgba(255, 140, 50, 0.25) 45%, transparent 75%);
+  animation: lp-firelight 2.3s steps(1, end) infinite, lp-firelight-soft 0.6s ease-in-out infinite alternate;
+}
+.lp-int-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 55%, transparent 55%, rgba(20, 8, 4, 0.55)); }
+.lp-int-close {
+  position: absolute; z-index: 2; right: max(1rem, 3%); top: max(5.5rem, 11%);
+  display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1.1rem; border-radius: 999px;
+  font-family: var(--font-lp-body, inherit); font-weight: 600; font-size: 0.95rem;
+  color: #3a1f12; background: rgba(255, 244, 222, 0.94); border: 2px solid #c8323f;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35); cursor: pointer;
+}
+.lp-int-close:hover { background: #fff; }
+.lp-int-close:focus-visible { outline: 3px solid #ffd27a; outline-offset: 3px; }
+
+@keyframes lp-bulb { 0%, 100% { opacity: 0.35; scale: 0.7; } 45% { opacity: 1; scale: 1.15; } }
+@keyframes lp-flame { from { transform: scale(0.94, 0.9) skewX(-3deg); } to { transform: scale(1.04, 1.08) skewX(3deg); } }
+@keyframes lp-firelight { 0% { opacity: 0.9; } 17% { opacity: 0.75; } 31% { opacity: 1; } 52% { opacity: 0.82; } 70% { opacity: 0.95; } 86% { opacity: 0.78; } }
+@keyframes lp-firelight-soft { from { filter: brightness(0.92); } to { filter: brightness(1.08); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-int-bulb, .lp-int-flame, .lp-int-firelight { animation: none; }
+  .lp-cabin-hit { cursor: pointer; }
+}

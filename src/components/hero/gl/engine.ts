@@ -454,7 +454,8 @@ export async function startHeroGL(scene: HTMLElement, stage: HTMLElement, opts: 
   // ---------- dragon fly-by: a near-straight, gently undulating line, either direction
   // dev: ?dragon=l|r forces an early fly-by in that direction
   const forceDragon = new URLSearchParams(window.location.search).get('dragon');
-  let nextDragon = forceDragon ? 1 : 4;
+  // the dragon is hidden on the owner's request (feedback 07/12): no fly-bys unless forced with ?dragon=l|r
+  let nextDragon = forceDragon ? 1 : Infinity;
   let dragon: { t0: number; dur: number; x0: number; x1: number; y0: number; y1: number; dir: number; ph: number } | null = null;
 
   // ---------- cat blink

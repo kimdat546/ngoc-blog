@@ -1,4 +1,6 @@
 import LaplandScene from './LaplandScene';
+import CabinInterior from './CabinInterior';
+import './interior.css';
 
 /** Hand-drawn snow bank that flows from the hero into the page (no paper edge). */
 function SnowEdge() {
@@ -27,11 +29,12 @@ export default function LaplandHero() {
       <LaplandScene />
       <div className="lp-hero-copy">
         {/* handwritten title, written on line by line (CSS mask + pen nib; static under reduced motion) */}
-        <h1 className="lp-hero-title" aria-label="Giáng sinh an lành">
-          <span className="lp-write" style={{ ['--d' as string]: '0s', ['--t' as string]: '1.4s' }} aria-hidden="true">Giáng sinh<i className="lp-nib" /></span>
-          <span className="lp-write" style={{ ['--d' as string]: '1.35s', ['--t' as string]: '1.1s' }} aria-hidden="true">an lành<i className="lp-nib" /></span>
+        <h1 className="lp-hero-title" aria-label="Merry Christmas">
+          <span className="lp-write" style={{ ['--d' as string]: '0s', ['--t' as string]: '1.4s' }} aria-hidden="true">Merry<i className="lp-nib" /></span>
+          <span className="lp-write" style={{ ['--d' as string]: '1.35s', ['--t' as string]: '1.1s' }} aria-hidden="true">Christmas<i className="lp-nib" /></span>
         </h1>
       </div>
+      <CabinInterior />
       <SnowEdge />
     </section>
   );

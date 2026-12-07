@@ -33,8 +33,6 @@ export default function LaplandFooter() {
               <Prop name="gift-red" big className="is-3" />
               <Prop name="gift-gold" big className="is-4" />
               <Prop name="gift-green" big className="is-5" />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/images/lapland/cat-closed-160.webp" alt="" aria-hidden="true" className="lp-footer-cat" loading="lazy" />
             </div>
             <p className="lp-foot-line">Chúc bạn một mùa Giáng sinh an lành và thật ấm áp.</p>
             <p className="lp-hand text-lantern/90 mt-2">Giáng sinh vui vẻ · Merry Christmas</p>
