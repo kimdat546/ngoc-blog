@@ -28,7 +28,7 @@ export default function XmasPost({ post, excerpt, body, comments, related }: { p
             <Holly className="xp-card-holly is-r" flip />
             <Link href="/posts" className="xp-back">← Tất cả câu chuyện</Link>
             <p className="lp-label xp-kicker">
-              ✦ {post.categorySlug ? <Link href={`/posts?category=${post.categorySlug}`}>{post.category}</Link> : post.category}
+              ✦ {post.categorySlug ? <Link href={`/category/${post.categorySlug}`}>{post.category}</Link> : post.category}
             </p>
             <h1 className="xp-title xp-title-post">{post.title}</h1>
             <p className="xp-meta lp-hand">{formatDateVN(post.date)} · {rt}</p>
@@ -40,6 +40,9 @@ export default function XmasPost({ post, excerpt, body, comments, related }: { p
             )}
           </div>
         </div>
+        <svg className="xp-band-edge" viewBox="0 0 1440 60" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 30C120 14 220 40 360 28S600 6 740 26 1000 48 1140 26 1360 10 1440 22V60H0z" fill="var(--xp-paper)" />
+        </svg>
       </header>
 
       <article className="container mx-auto px-5 sm:px-6 max-w-3xl xp-article">

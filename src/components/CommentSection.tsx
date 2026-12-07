@@ -43,7 +43,7 @@ export default function CommentSection({ postSlug, postId, postTitle }: Props) {
   }, [load]);
 
   return (
-    <section aria-labelledby="comments-title">
+    <section aria-labelledby="comments-title" className="comment-section">
       <p className="text-page-accent font-hand text-xl">để lại đôi dòng</p>
       <h2 id="comments-title" className="text-page text-3xl font-semibold">
         <span className="scribble-underline">Lời nhắn</span>
@@ -56,15 +56,8 @@ export default function CommentSection({ postSlug, postId, postTitle }: Props) {
             : `${comments.length} lời nhắn trong sổ`}
       </p>
 
-      <div className="sheet sheet-ruled relative mb-12 px-6 pb-6 pt-8 sm:px-10" style={{ ['--tilt' as string]: '-0.3deg' }}>
-        <span className="washi washi-top" aria-hidden="true" />
-        <div className="pl-6">
-          <CommentForm postSlug={postSlug} postId={postId} postTitle={postTitle} onPosted={load} />
-        </div>
-      </div>
-
       {comments.length > 0 && (
-        <ul className="space-y-8">
+        <ul className="comment-list mb-12 space-y-8">
           {comments.map((c, i) => {
             const isAnon = !c.name && !c.email;
             const date = formatDateVN(c.created_at);
@@ -72,7 +65,7 @@ export default function CommentSection({ postSlug, postId, postTitle }: Props) {
             return (
               <li
                 key={c.id}
-                className="sheet px-5 pb-5 pt-5 sm:px-7"
+                className="comment-note sheet px-5 pb-5 pt-5 sm:px-7"
                 style={{ ['--tilt' as string]: `${i % 2 ? 0.5 : -0.5}deg`, backgroundColor: i % 3 === 1 ? '#f3ecf9' : i % 3 === 2 ? '#eef4e6' : undefined }}
               >
                 <p className="flex flex-wrap items-baseline justify-between gap-2">
@@ -85,6 +78,13 @@ export default function CommentSection({ postSlug, postId, postTitle }: Props) {
           })}
         </ul>
       )}
+
+      <div className="comment-form-sheet sheet sheet-ruled relative px-6 pb-6 pt-8 sm:px-10" style={{ ['--tilt' as string]: '-0.3deg' }}>
+        <span className="washi washi-top" aria-hidden="true" />
+        <div className="pl-6">
+          <CommentForm postSlug={postSlug} postId={postId} postTitle={postTitle} onPosted={load} />
+        </div>
+      </div>
     </section>
   );
 }

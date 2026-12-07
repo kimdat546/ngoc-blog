@@ -5,6 +5,8 @@ import type { PostSummary } from '@/lib/blogData';
 import type { Category } from '@/lib/categoryData';
 import { FramedCard } from '../home/FramedPosts';
 import XmasBand from './XmasBand';
+import Pager from '@/components/Pager';
+import { postsHref, usePostsPage } from '@/lib/usePostsPage';
 
 const TAG_COLORS = ['#b3263a', '#2f6b4a', '#c9932e', '#1f3a5a'];
 
@@ -21,7 +23,8 @@ export default function XmasPostsBrowser({ posts, categories }: { posts: PostSum
 
   const pick = (c: Category | null) => {
     setCat(c ? c.name : null);
-    window.history.replaceState(null, '', c ? `/posts?category=${c.slug}` : '/posts');
+    window.history.replaceState(null, '', postsHref(c?.slug, 1));
+    pg.reset();
   };
 
   const shown = useMemo(() => {
@@ -30,6 +33,8 @@ export default function XmasPostsBrowser({ posts, categories }: { posts: PostSum
     if (q) { const s = q.toLowerCase(); r = r.filter((p) => p.searchText?.includes(s)); }
     return r;
   }, [posts, cat, q]);
+  const pg = usePostsPage(shown);
+  const catSlug = categories.find((c) => c.name === cat)?.slug ?? null;
   const desc = categories.find((c) => c.name === cat)?.description;
 
   return (
@@ -39,7 +44,7 @@ export default function XmasPostsBrowser({ posts, categories }: { posts: PostSum
         <label className="xp-search">
           <span className="sr-only">Tìm bài viết</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
-          <input type="search" placeholder="Tìm bài viết…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <input type="search" placeholder="Tìm bài viết…" value={q} onChange={(e) => { setQ(e.target.value); pg.reset(); }} />
         </label>
       </XmasBand>
 
@@ -60,13 +65,17 @@ export default function XmasPostsBrowser({ posts, categories }: { posts: PostSum
           </ul>
         )}
         {desc && <p className="xp-desc">{desc}</p>}
+        <div ref={pg.top} />
         <p className="xp-count lp-hand">{shown.length} bài viết{q ? ` cho “${q}”` : ''}</p>
         {shown.length === 0 ? (
           <p className="lp-hand text-xl text-center py-16 xp-muted">Chưa tìm thấy bài nào, thử từ khác nhé.</p>
         ) : (
-          <ul className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 mt-6">
-            {shown.map((p, i) => <FramedCard key={p.id} post={p} i={i} />)}
-          </ul>
+          <>
+            <ul className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3 mt-6">
+              {pg.shown.map((p, i) => <FramedCard key={p.id} post={p} i={i} />)}
+            </ul>
+            <Pager page={pg.page} pages={pg.pages} hrefFor={(n) => postsHref(catSlug, n)} onGo={pg.go} className="xp-pager" />
+          </>
         )}
       </div>
     </div>

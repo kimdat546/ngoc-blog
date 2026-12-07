@@ -30,10 +30,10 @@
   /* Christmas theme (src/themes/lapland). Keep in sync with --lp-* in lapland.css.
      --color-ink is overridden under html[data-theme='christmas'] there. */
   --color-polar-night: #0e1b2e;
-  --color-fjord: #1f3a5a;
+  --color-fjord: #1d3b2f;
   --color-glacier: #a9c7dd;
   --color-frost: #eaf2f7;
-  --color-snowpaper: #fbfaf6;
+  --color-snowpaper: #fbf5ea;
   --color-lingonberry: #b3263a;
   --color-lingonberry-dark: #8c1c2c;
   --color-spruce: #1e4a3a;
@@ -507,3 +507,15 @@ html:not([data-theme='forest']) .t-only-forest,
 html:not([data-theme='ladakh']) .t-only-ladakh,
 html:not([data-theme='christmas']) .t-only-christmas,
 html[data-theme='christmas'] .t-not-christmas { display: none !important; }
+
+/* /posts pagination (shared markup: src/components/Pager.tsx; themes restyle it) */
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6rem 1.1rem; margin-top: 3.5rem; }
+.pager-nums { display: flex; gap: .4rem; list-style: none; margin: 0; padding: 0; }
+.pager-num, .pager-step { display: inline-flex; align-items: center; justify-content: center; min-width: 2.6rem; height: 2.6rem; padding: 0 .7rem; border-radius: 999px; }
+.pager-step.is-off { opacity: .35; }
+.pager-gap { align-self: center; opacity: .6; }
+.pager-page { color: var(--page-ink); font-family: var(--font-hand, inherit); font-size: 1.15rem; }
+.pager-page .pager-num, .pager-page a.pager-step { border: 1.5px dashed color-mix(in srgb, currentColor 35%, transparent); }
+.pager-page a:hover { color: var(--page-accent); }
+.pager-page .pager-num.is-on { border: 2.5px solid var(--page-accent); color: var(--page-accent); font-weight: 700; background: color-mix(in srgb, var(--page-accent) 12%, transparent); }
+.pager a:focus-visible { outline: 3px solid var(--page-accent, #c9932e); outline-offset: 2px; }

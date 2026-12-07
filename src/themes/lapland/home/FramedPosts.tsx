@@ -2,7 +2,6 @@ import Link from 'next/link';
 import type { PostSummary } from '@/lib/blogData';
 import { contentfulImageUrl } from '@/lib/gallery';
 import { formatDateVN } from '@/lib/format';
-import Badge from './Badge';
 import { Bow, Garland, Holly, SnowCap } from './xmas';
 
 const TILT = ['-1.2deg', '0.8deg', '-0.5deg', '1.1deg', '-0.9deg', '0.6deg'];
@@ -23,7 +22,6 @@ export function FramedCard({ post, i }: { post: PostSummary; i: number }) {
           ) : (
             <div className="h-full w-full lp-frame-empty" />
           )}
-          <Badge slug={post.categorySlug || post.category} className="absolute right-2 top-2" />
         </div>
         <div className="px-4 pt-3 pb-4">
           <p className="lp-label text-spruce">{post.category}</p>
@@ -47,7 +45,6 @@ export default function FramedPosts({ posts }: { posts: PostSummary[] }) {
             <p className="lp-label lp-xlabel text-lingonberry">Bài mới mùa Noel</p>
             <h2 className="lp-title lp-h2 text-fjord">Mới viết bên lò sưởi Giáng sinh</h2>
           </div>
-          <p className="lp-hand text-birch text-lg">pha cốc ca cao rồi mở từng món quà nhé ↘</p>
         </div>
         {posts.length === 0 ? (
           <p className="lp-hand text-xl text-birch text-center py-12">Tuyết rơi dày quá, bài viết đang tới chậm một chút…</p>

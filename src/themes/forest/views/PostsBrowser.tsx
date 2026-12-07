@@ -3,6 +3,8 @@
 import type { PostSummary } from "@/lib/blogData";
 import type { Category } from "@/lib/categoryData";
 import { useEffect, useMemo, useState } from "react";
+import Pager from "@/components/Pager";
+import { postsHref, usePostsPage } from "@/lib/usePostsPage";
 import { Char } from "../components/ui";
 import { Dab, PlateSpread, SpreadHead } from "../components/plates";
 import { swatchFor } from "../components/palette";
@@ -21,7 +23,8 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
 
   const selectCategory = (next: string | null) => {
     setSlug(next);
-    window.history.replaceState(null, "", next ? `/posts?category=${next}` : "/posts");
+    window.history.replaceState(null, "", postsHref(next, 1));
+    pg.reset();
   };
 
   const filtered = useMemo(() => {
@@ -33,6 +36,7 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
     }
     return list;
   }, [posts, selected, searchTerm]);
+  const pg = usePostsPage(filtered);
 
   const chips = [{ id: "all", name: "Tất cả", slug: "" }, ...categories.filter((c) => c.slug)];
 
@@ -47,7 +51,7 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
           <label htmlFor="post-search" className="font-hand text-xl text-page-accent">
             Tìm trong rừng
           </label>
-          <input id="post-search" type="search" placeholder="ví dụ: Đà Lạt, tử đằng…" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="fr-field fr-field-page mt-1 text-lg" />
+          <input id="post-search" type="search" placeholder="ví dụ: Đà Lạt, tử đằng…" value={searchTerm} onChange={(e) => { setSearchTerm(e.target.value); pg.reset(); }} className="fr-field fr-field-page mt-1 text-lg" />
           <Char name="spirit" width={30} className="fr-extra -top-10 right-2" />
         </div>
       </div>
@@ -73,13 +77,15 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
 
       {selected?.description && <p className="text-page-muted mx-auto mt-10 max-w-2xl whitespace-pre-line text-center text-lg leading-relaxed">{selected.description}</p>}
 
+      <div ref={pg.top} />
       <p className="text-page-muted mt-10 font-hand text-lg" aria-live="polite">
         {filtered.length > 0 ? `${filtered.length} trang tranh` : ""}
       </p>
 
       {filtered.length > 0 ? (
         <div className="mt-14">
-          <PlateSpread posts={filtered} headingLevel={2} eager={1} notes={false} />
+          <PlateSpread posts={pg.shown} headingLevel={2} eager={1} notes={false} />
+          <Pager page={pg.page} pages={pg.pages} hrefFor={(n) => postsHref(slug, n)} onGo={pg.go} className="pager-page" />
         </div>
       ) : (
         <div className="relative mx-auto mt-12 max-w-md text-center">

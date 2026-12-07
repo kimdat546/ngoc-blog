@@ -5,8 +5,8 @@
 .xp-band { min-height: 420px; padding: 96px 0 92px; }
 .xp-band.is-small { min-height: 340px; }
 .xp-band-sky { position: absolute; inset: 0; z-index: -2;
-  background: linear-gradient(180deg, #6f9cc4 0%, #a9c6de 55%, #dfe9f1 100%); }
-html[data-lp-sky='night'] .xp-band-sky { background: linear-gradient(180deg, #0b1630 0%, #1b2f55 60%, #3a5273 100%); }
+  background: linear-gradient(180deg, #7ea5c0 0%, #b9cfd6 50%, #f1e2c6 100%); }
+html[data-lp-sky='night'] .xp-band-sky { background: radial-gradient(ellipse 70% 45% at 70% 100%, rgba(255, 170, 80, .28), transparent 70%), linear-gradient(180deg, #0c1a1c 0%, #132a24 55%, #2a3a2c 100%); }
 .xp-stars { position: absolute; inset: 0; opacity: 0; transition: opacity .6s;
   background-image: radial-gradient(1.2px 1.2px at 12% 18%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 33% 9%, #fff 50%, transparent 51%),
     radial-gradient(1.4px 1.4px at 58% 22%, #fff 50%, transparent 51%), radial-gradient(1px 1px at 74% 12%, #fff 50%, transparent 51%),
@@ -17,7 +17,13 @@ html[data-lp-sky='night'] .xp-stars { opacity: .9; }
 .xp-band-garland { z-index: 3; }
 .xp-spruce { position: absolute; bottom: 30px; z-index: -1; height: 78%; width: auto; pointer-events: none; }
 .xp-spruce.is-l { left: -40px; } .xp-spruce.is-r { right: -30px; }
-html[data-lp-sky='night'] .xp-spruce, html[data-lp-sky='night'] .xp-band-tree { filter: brightness(.62) saturate(.8); }
+html[data-lp-sky='night'] .xp-spruce { filter: brightness(.62) saturate(.8); }
+/* the band tree keeps its lights on, day and night */
+.xp-band-tree { filter: brightness(1.06) saturate(1.08) drop-shadow(0 0 22px rgba(255, 206, 110, .55)) drop-shadow(0 0 6px rgba(255, 226, 160, .5)); }
+.xp-band-treeglow { position: absolute; right: calc(9% - 40px); bottom: 20px; width: 300px; height: 330px; z-index: -1; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 210, 120, .42), rgba(255, 190, 90, .14) 60%, transparent); }
+@media (prefers-reduced-motion: no-preference) { html:not([data-quiet='1']) .xp-band-treeglow { animation: xp-glow 3.2s ease-in-out infinite; } }
+@keyframes xp-glow { 0%, 100% { opacity: .75; } 50% { opacity: 1; } }
 .xp-band-tree { position: absolute; right: 9%; bottom: 34px; height: 72%; width: auto; z-index: 0; }
 .xp-band-gift { position: absolute; bottom: 36px; width: 66px; z-index: 1; }
 .xp-band-gift.is-a { right: calc(9% + 150px); } .xp-band-gift.is-b { right: calc(9% - 30px); width: 54px; }
@@ -37,23 +43,42 @@ html[data-lp-sky='night'] .xp-spruce, html[data-lp-sky='night'] .xp-band-tree { 
 .xp-search input { flex: 1; background: none; border: 0; outline: none; font-size: 1rem; min-width: 0; }
 .xp-search:focus-within { box-shadow: 0 8px 26px rgba(15, 30, 60, .22), 0 0 0 3px #c9932e; }
 
-/* gift-tag chips */
-.xp-tags { display: flex; flex-wrap: wrap; gap: .9rem 1rem; margin: 1.6rem 0 .6rem; list-style: none; padding: 0; }
-.xp-tag { --tag: #b3263a; position: relative; display: inline-flex; align-items: center; gap: .55rem; padding: .5rem 1.05rem .5rem 1.6rem;
-  background: #fffaf0; color: #3a2a1a; font-family: var(--font-lp-hand), cursive; font-size: 1.08rem; border: 1.5px solid color-mix(in srgb, var(--tag) 45%, transparent);
-  clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%); transform: rotate(var(--rot, 0deg)); transition: transform .2s, background .2s, color .2s;
-  filter: drop-shadow(0 3px 4px rgba(40, 30, 20, .16)); }
-.xp-tag:hover { transform: rotate(0deg) translateY(-2px); }
-.xp-tag.is-on { background: var(--tag); color: #fff; }
-.xp-tag-hole { width: 7px; height: 7px; border-radius: 50%; background: var(--xp-paper); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tag) 60%, #000 0%); position: absolute; left: 12px; }
+/* category chips: baubles hanging from a string of fairy lights */
+.xp-tags { display: flex; flex-wrap: wrap; gap: 1.1rem .5rem; margin: 1.6rem 0 .6rem; list-style: none; padding: 0; }
+.xp-tags > li { position: relative; padding: 22px .55rem 0; display: flex; justify-content: center; }
+/* wire: a small sag per chip, joined chip to chip */
+.xp-tags > li::before { content: ''; position: absolute; top: 0; left: -.3rem; right: -.3rem; height: 12px; border-bottom: 2px solid #2f5a40; border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+/* thread from the wire to the cap */
+.xp-tags > li::after { content: ''; position: absolute; top: 12px; left: 50%; width: 1.5px; height: 10px; margin-left: -.75px; background: #c9932e; }
+.xp-tag { --tag: #b3263a; position: relative; display: inline-flex; align-items: center; gap: .55rem; padding: .48rem 1.1rem .48rem .8rem;
+  background: #fffaf0; color: #3a2a1a; font-family: var(--font-lp-hand), cursive; font-size: 1.08rem; border-radius: 999px;
+  border: 1.5px solid color-mix(in srgb, var(--tag) 45%, transparent);
+  transform: rotate(var(--rot, 0deg)); transform-origin: 50% -10px; transition: transform .25s, background .2s, color .2s, box-shadow .2s;
+  box-shadow: 0 3px 6px rgba(40, 30, 20, .14); }
+/* gold bauble cap */
+.xp-tag::before { content: ''; position: absolute; top: -6px; left: 50%; width: 16px; height: 6px; margin-left: -8px; border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(90deg, #a77a22, #f0cf6e, #a77a22); }
+.xp-tag:hover { transform: rotate(calc(var(--rot, 0deg) * -1)) translateY(-1px); }
+.xp-tag.is-on { background: radial-gradient(circle at 30% 25%, color-mix(in srgb, var(--tag) 70%, #fff), var(--tag) 60%); color: #fff; border-color: transparent;
+  box-shadow: 0 0 0 2px #e3b14d, 0 0 18px color-mix(in srgb, var(--tag) 55%, transparent), 0 4px 8px rgba(40, 30, 20, .2); }
+/* the fairy-light bulb */
+.xp-tag-hole { width: 9px; height: 9px; border-radius: 50%; flex: none; background: color-mix(in srgb, var(--tag) 80%, #ffd27a);
+  box-shadow: 0 0 6px 1px color-mix(in srgb, var(--tag) 70%, #ffd27a); }
+.xp-tag.is-on .xp-tag-hole { background: #fff4cf; box-shadow: 0 0 8px 2px rgba(255, 230, 160, .9); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-quiet='1']) .xp-tag-hole { animation: xp-bulb 2.4s ease-in-out infinite; }
+  html:not([data-quiet='1']) .xp-tags > li:nth-child(3n+1) .xp-tag-hole { animation-delay: -.8s; }
+  html:not([data-quiet='1']) .xp-tags > li:nth-child(3n+2) .xp-tag-hole { animation-delay: -1.6s; }
+}
+@keyframes xp-bulb { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 .xp-tag:focus-visible { outline: 3px solid #c9932e; outline-offset: 3px; }
 .xp-desc { color: #4a5566; max-width: 44rem; margin-top: 1rem; }
 .xp-count { color: #8a5a2b; margin-top: .6rem; font-size: 1.1rem; }
 .xp-muted { color: #6b7380; }
 
 /* post: Christmas card title */
-.xp-cardhead { padding: 90px 0 0; }
-.xp-cardhead .xp-band-sky { bottom: 38%; }
+.xp-cardhead { padding: 90px 0 64px; }
+.xp-cardhead .xp-band-edge { height: 40px; }
 .xp-card { position: relative; background: #fffdf7; color: #1d2a3a; border-radius: 6px; padding: 2.4rem 2.2rem 2rem; text-align: center;
   box-shadow: 0 18px 50px rgba(15, 30, 60, .25); border: 10px solid #fffdf7; outline: 2px solid #b3263a; outline-offset: -18px; }
 .xp-card .xp-title { text-shadow: none; color: #16263d; }
@@ -75,10 +100,9 @@ html[data-lp-sky='night'] .xp-spruce, html[data-lp-sky='night'] .xp-band-tree { 
 
 .xp-h2 { font-family: var(--font-lp-title), Georgia, serif; font-size: 1.9rem; text-align: center; color: #16263d; margin-bottom: 1.5rem; }
 .xp-ornaments { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem 2.6rem; list-style: none; padding: 0;
-  border-top: 4px solid #2f6b4a; border-radius: 50% 50% 0 0 / 14px 14px 0 0; padding-top: 0; }
+  padding-top: .5rem; }
 .xp-ornaments > li { display: flex; flex-direction: column; align-items: center; width: 180px; }
-.xp-orn-string { width: 2px; height: 34px; background: #c9932e; }
-.xp-ornaments > li:nth-child(2) .xp-orn-string { height: 64px; }
+.xp-orn-string { display: none; }
 .xp-orn { display: flex; flex-direction: column; align-items: center; text-align: center; transform-origin: 50% -30px; }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-quiet='1']) .xp-orn { animation: xp-swing 6s ease-in-out infinite; animation-delay: var(--d, 0s); }
@@ -97,7 +121,8 @@ html[data-lp-sky='night'] .xp-spruce, html[data-lp-sky='night'] .xp-band-tree { 
 
 @media (max-width: 720px) {
   .xp-band { min-height: 0; padding: 84px 0 80px; }
-  .xp-band-tree { right: -14%; height: 46%; opacity: .55; }
+  .xp-band-tree { right: -14%; height: 46%; opacity: .9; }
+  .xp-band-treeglow { right: -22%; width: 200px; height: 220px; }
   .xp-band-gift, .xp-band-stocking, .xp-spruce.is-l { display: none; }
   .xp-spruce.is-r { opacity: .5; height: 55%; }
   .xp-card { padding: 2.6rem 1.1rem 1.4rem; border-width: 6px; outline-offset: -12px; }
@@ -105,7 +130,6 @@ html[data-lp-sky='night'] .xp-spruce, html[data-lp-sky='night'] .xp-band-tree { 
   .xp-card-holly { width: 54px; }
   .xp-ornaments > li { width: 140px; }
   .xp-orn-ball { width: 118px; height: 118px; }
-  .xp-ornaments > li:nth-child(2) .xp-orn-string { height: 34px; }
 }
 
 /* band text: ink by day, snow-white by night (theme h1 colours must not win) */
@@ -117,7 +141,52 @@ html[data-lp-sky='night'] .xp-band, html[data-lp-sky='night'] .xp-band .xp-title
 html[data-lp-sky='night'] .xp-band .xp-sub { color: #f4f1ea; text-shadow: 0 2px 12px rgba(5, 10, 30, .6); }
 html[data-lp-sky='night'] .xp-band .xp-kicker { color: #f0cf6e; }
 @media (max-width: 720px) {
-  .xp-tags { flex-wrap: nowrap; overflow-x: auto; margin-left: -1.25rem; margin-right: -1.25rem; padding: .5rem 1.25rem .8rem; scrollbar-width: none; }
+  .xp-tags { flex-wrap: nowrap; overflow-x: auto; margin-left: -1.25rem; margin-right: -1.25rem; padding: .3rem 1.25rem .9rem; scrollbar-width: none; }
   .xp-tags > li { flex: none; }
   .xp-tag { font-size: 1rem; }
 }
+
+/* /posts pagination: little gold-capped baubles */
+.xp-pager { font-family: var(--font-lp-hand), cursive; font-size: 1.1rem; color: #3a2a1a; }
+.xp-pager .pager-num { position: relative; background: #fffaf0; box-shadow: 0 0 0 2px #c9932e, 0 4px 10px rgba(60, 30, 10, .15); transition: transform .2s, background .2s; }
+.xp-pager .pager-num::before { content: ''; position: absolute; top: -6px; left: 50%; width: 12px; height: 6px; margin-left: -6px; border-radius: 2px 2px 0 0; background: linear-gradient(90deg, #a77a22, #f0cf6e, #a77a22); }
+.xp-pager .pager-num:hover { transform: translateY(-2px); }
+.xp-pager .pager-num.is-on { background: radial-gradient(circle at 32% 30%, #e85a6c, #8d1a2c); color: #fff; box-shadow: 0 0 0 2px #c9932e, 0 0 16px rgba(240, 190, 90, .55); }
+.xp-pager a.pager-step { color: #2f6b4a; }
+.xp-pager a.pager-step:hover { color: #b3263a; }
+
+/* comments in Christmas dress (shared CommentSection/CommentForm, restyled only here) */
+.xp-comments .comment-section > p:first-child { color: #b3263a; font-family: var(--font-lp-hand), cursive; }
+.xp-comments #comments-title { color: #16263d; font-family: var(--font-lp-title), Georgia, serif; }
+.xp-comments .scribble-underline {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6 C 40 2, 70 9, 110 5 S 170 3, 198 6' fill='none' stroke='%23b3263a' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M2 6 C 40 2, 70 9, 110 5 S 170 3, 198 6' fill='none' stroke='%232f6b4a' stroke-width='3' stroke-dasharray='8 10' stroke-linecap='round'/%3E%3C/svg%3E"); }
+.xp-comments .comment-section > p[aria-live] { color: #6b4a2b; }
+.xp-comments .washi { display: none; }
+.xp-comments .sheet { transform: none; border-radius: 8px; background-image: none; background-color: #fffaf0 !important;
+  box-shadow: 0 0 0 1.5px rgba(201, 147, 46, .55), 0 12px 26px -14px rgba(90, 40, 10, .45); }
+/* each comment: a small card with a red/green ribbon down the left edge */
+.xp-comments .comment-note { padding-left: 2.1rem; }
+.xp-comments .comment-note::before { content: ''; position: absolute; left: .7rem; top: .9rem; bottom: .9rem; width: 5px; border-radius: 3px;
+  background: repeating-linear-gradient(180deg, #b3263a 0 10px, #fffaf0 10px 13px, #2f6b4a 13px 23px, #fffaf0 23px 26px); }
+.xp-comments .comment-note:nth-child(3n+2)::before { background: #2f6b4a; }
+.xp-comments .comment-note:nth-child(3n)::before { background: #c9932e; }
+.xp-comments .comment-note .text-wisteria { color: #b3263a; font-family: var(--font-lp-hand), cursive; }
+.xp-comments .comment-note p + p { color: #1d2a3a; }
+/* the form: a gift card with a red ribbon */
+.xp-comments .comment-form-sheet { padding-top: 2.4rem; overflow: hidden; }
+.xp-comments .comment-form-sheet::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 8px;
+  background: repeating-linear-gradient(-45deg, #b3263a 0 10px, #fffaf0 10px 14px, #2f6b4a 14px 24px, #fffaf0 24px 28px); }
+.xp-comments .comment-form-sheet > div { padding-left: 0; }
+.xp-comments .comment-form-sheet input, .xp-comments .comment-form-sheet textarea { color: #1d2a3a; border-color: rgba(138, 90, 43, .35); }
+.xp-comments .comment-form-sheet textarea { background: #fff; border-style: solid; border-radius: 8px; line-height: 1.6; }
+.xp-comments .comment-form-sheet input:focus, .xp-comments .comment-form-sheet textarea:focus { border-color: #b3263a; }
+.xp-comments .comment-form-sheet .btn-forest { background: #b3263a; color: #fff; border-radius: 999px; box-shadow: 0 6px 16px rgba(179, 38, 58, .3); }
+.xp-comments .comment-form-sheet .btn-forest:hover:not(:disabled) { background: #8f1c2d; }
+
+/* /posts + /category lists: no wooden frame, no hanging decor, just airy cards (home wall keeps its frames) */
+.xp-page .lp-frame-wrap { padding-top: 0; transform: none; }
+.xp-page .lp-frame-wrap:hover { transform: translateY(-4px); }
+.xp-page .lp-yarn, .xp-page .lp-frame-bow, .xp-page .lp-frame-snow, .xp-page .lp-frame-holly { display: none; }
+.xp-page .lp-frame { border: 0; border-image: none; border-radius: 14px; overflow: hidden; background: #fffdf8;
+  box-shadow: 0 1px 2px rgba(60, 40, 20, .06), 0 12px 28px -12px rgba(90, 50, 20, .22); transition: box-shadow .3s; }
+.xp-page .lp-frame:hover { box-shadow: 0 1px 2px rgba(60, 40, 20, .06), 0 18px 34px -12px rgba(150, 90, 30, .32); }

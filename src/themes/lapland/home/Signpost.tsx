@@ -75,7 +75,7 @@ export default function Signpost({ categories, counts }: { categories: Category[
   const groups = list.length > 5 ? [list.slice(0, half), list.slice(half)] : [list];
   const rot = (i: number) => (((i * 37) % 7) - 3) * 0.8;
   const desk = groups.map((g, gi) => g.map((c, i): Board => ({ c, dir: (i + gi) % 2 ? 'l' : 'r', wood: WOODS[(i + gi * 2) % 3], rot: rot(i + gi * 5) })));
-  const mob = list.map((c, i): Board => ({ c, dir: 'r', wood: WOODS[i % 3], rot: rot(i) }));
+  const mob = list.map((c, i): Board => ({ c, dir: i % 2 ? 'l' : 'r', wood: WOODS[i % 3], rot: rot(i) }));
   return (
     <section className="lp-section lp-yard" aria-labelledby="lp-signs">
       <div className="lp-yard-sky" aria-hidden="true"><span className="lp-yard-sun" /><span className="lp-yard-stars" /></div>
@@ -93,7 +93,6 @@ export default function Signpost({ categories, counts }: { categories: Category[
       <Snowfall n={22} />
       <div className="container mx-auto px-5 sm:px-6 relative z-[2]">
         <div className="lp-yard-head">
-          <p className="lp-label lp-xlabel lp-yard-kicker">Danh mục</p>
           <h2 id="lp-signs" className="lp-title lp-h2 lp-yard-title">Biển chỉ đường mùa Noel</h2>
           <p className="lp-hand lp-yard-note text-lg mt-1">muốn đọc gì thì theo biển, nhớ quàng khăn len nhé</p>
         </div>

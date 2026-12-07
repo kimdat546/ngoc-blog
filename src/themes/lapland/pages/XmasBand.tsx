@@ -19,6 +19,7 @@ export default function XmasBand({ kicker, title, children, small = false }: { k
       <img src="/images/lapland/spruce-l-360.webp" alt="" aria-hidden="true" className="xp-spruce is-l" loading="lazy" decoding="async" />
       <img src="/images/lapland/spruce-r-360.webp" alt="" aria-hidden="true" className="xp-spruce is-r" loading="lazy" decoding="async" />
       {/* eslint-enable @next/next/no-img-element */}
+      <span className="xp-band-treeglow" aria-hidden="true" />
       <PaintedTree size={320} className="xp-band-tree" />
       <Prop name="gift-red" className="xp-band-gift is-a" />
       <Prop name="gift-stripe" className="xp-band-gift is-b" />

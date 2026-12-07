@@ -3,6 +3,8 @@
 import type { PostSummary } from "@/lib/blogData";
 import type { Category } from "@/lib/categoryData";
 import { useEffect, useMemo, useState } from "react";
+import Pager from "@/components/Pager";
+import { postsHref, usePostsPage } from "@/lib/usePostsPage";
 import PostCard from "./PostCard";
 import Lungta from "./Lungta";
 import Companion from "./Companion";
@@ -22,7 +24,8 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
 
   const selectCategory = (next: string | null) => {
     setSlug(next);
-    window.history.replaceState(null, "", next ? `/posts?category=${next}` : "/posts");
+    window.history.replaceState(null, "", postsHref(next, 1));
+    pg.reset();
   };
 
   const filtered = useMemo(() => {
@@ -34,6 +37,7 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
     }
     return list;
   }, [posts, selected, searchTerm]);
+  const pg = usePostsPage(filtered);
 
   const flags = [{ name: "Tất cả", slug: "" }, ...categories.filter((c) => c.slug).map((c) => ({ name: c.name, slug: c.slug }))];
 
@@ -60,7 +64,7 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
             type="search"
             placeholder="ví dụ: Đà Lạt, tử đằng…"
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => { setSearchTerm(e.target.value); pg.reset(); }}
             className="mt-2 w-full border-0 border-b-2 border-dashed border-[#2b2b36]/40 bg-transparent px-1 py-2 text-lg text-ink placeholder:text-[#6b6573] focus:border-wisteria focus:outline-none"
           />
           <Cup className="absolute -bottom-3 -right-3 size-10 rotate-6 text-grass" />
@@ -78,17 +82,20 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
         <p className="text-page-muted mx-auto mt-8 max-w-2xl whitespace-pre-line text-center text-lg leading-relaxed">{selected.description}</p>
       )}
 
+      <div ref={pg.top} />
       <p className="text-page-muted mx-auto mt-8 max-w-6xl font-hand text-lg" aria-live="polite">
         {filtered.length > 0 ? `${filtered.length} trang trong sổ` : ""}
       </p>
 
       {filtered.length > 0 ? (
         <div className="mx-auto mt-6 grid max-w-6xl gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((post, i) => (
+          {pg.shown.map((post, i) => (
             <PostCard key={post.id} post={post} index={i} attach={i % 4 === 2 ? "pin" : "tape"} priority={i < 3} />
           ))}
         </div>
-      ) : (
+      ) : null}
+      {filtered.length > 0 && <Pager page={pg.page} pages={pg.pages} hrefFor={(n) => postsHref(slug, n)} onGo={pg.go} className="pager-page mx-auto max-w-6xl" />}
+      {filtered.length > 0 ? null : (
         <div className="sheet relative mx-auto mt-10 max-w-md px-8 py-10 text-center" style={{ ["--tilt" as string]: "-1deg" }}>
           <span className="washi washi-top" aria-hidden="true" />
           <p className="font-hand text-2xl text-wisteria">Hông tìm thấy trang nào hết :(</p>

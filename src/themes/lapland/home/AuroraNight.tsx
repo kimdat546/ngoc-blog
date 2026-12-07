@@ -5,6 +5,8 @@ import SledRunner from './SledRunner';
 import Snowfall from './Snowfall';
 
 const CAPS = ['#b3263a', '#24563f', '#c9932e'];
+// Each ornament's ribbon starts on the garland: the garland path (below) is at y ≈ 41 / 26 / 5 px over the three column centres.
+const DROPS = [5, 4.05, 2.75];
 
 /** Silhouette of snowy spruces + hills along the bottom of the night section. */
 function NightForest() {
@@ -45,12 +47,12 @@ export default function AuroraNight({ posts }: { posts: PostSummary[] }) {
           <p className="lp-hand text-glacier text-lg mt-1">Mấy bài mình thích đọc lại mỗi mùa Noel, treo lên cây như quả châu</p>
         </div>
         <svg className="lp-holy-garland" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 8 Q300 60 600 20 T1200 8" fill="none" stroke="#d9a63c" strokeWidth="2.4" strokeDasharray="1 7" strokeLinecap="round" />
-          <path d="M0 8 Q300 60 600 20 T1200 8" fill="none" stroke="#2f6b4a" strokeWidth="5" opacity=".55" />
+          <path d="M0 14 Q300 62 600 26 T1200 14" fill="none" stroke="#d9a63c" strokeWidth="2.4" strokeDasharray="1 7" strokeLinecap="round" />
+          <path d="M0 14 Q300 62 600 26 T1200 14" fill="none" stroke="#2f6b4a" strokeWidth="5" opacity=".55" />
         </svg>
         <ul className="lp-ornaments">
           {posts.map((p, i) => (
-            <li key={p.id} style={{ ['--cap' as string]: CAPS[i % CAPS.length], ['--drop' as string]: `${[2.2, 4.6, 1.4][i % 3]}rem`, ['--sw' as string]: `${-(i * 1.3)}s` }}>
+            <li key={p.id} style={{ ['--cap' as string]: CAPS[i % CAPS.length], ['--drop' as string]: `${DROPS[i % 3]}rem`, ['--sw' as string]: `${-(i * 1.3)}s` }}>
               <Link href={`/post/${p.slug}`} className="lp-ornament group">
                 <span className="lp-orn-ribbon" aria-hidden="true" />
                 <span className="lp-orn-cap" aria-hidden="true" />

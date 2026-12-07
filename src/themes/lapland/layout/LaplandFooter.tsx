@@ -3,7 +3,7 @@ import KnitBand from '../home/KnitBand';
 import Snowfall from '../home/Snowfall';
 import { LaplandMark } from '../Logo';
 import { Garland } from '../home/xmas';
-import { PaintedTree } from '../home/props';
+import { Prop } from '../home/props';
 
 export default function LaplandFooter() {
   return (
@@ -22,11 +22,17 @@ export default function LaplandFooter() {
               <LaplandMark className="w-11 h-11" mono />
               <span className="lp-brand text-white">My Forest Blog</span>
             </Link>
-            <p className="mt-4 text-glacier/90 text-sm leading-relaxed max-w-xs">Mùa Giáng sinh ở căn nhà gỗ nhỏ: chuyện nhỏ, ảnh đẹp, ca cao nóng và những đêm tuyết rơi.</p>
+            <p className="mt-4 text-glacier/90 text-sm leading-relaxed max-w-xs">Một mùa Giáng sinh an lành ở khu rừng nhỏ, chuyện nhỏ, ảnh đẹp, trà nóng và những đêm tuyệt vời</p>
           </div>
           <div className="lp-foot-wish">
-            <div className="lp-foot-treewrap">
-              <PaintedTree className="lp-foot-tree" size={520} />
+            {/* a pile of painted presents (the wishes wall right above already has the tree) */}
+            <div className="lp-foot-treewrap lp-foot-gifts" aria-hidden="true">
+              <span className="lp-foot-giftglow" />
+              <Prop name="gift-blue" big className="is-1" />
+              <Prop name="gift-stripe" big className="is-2" />
+              <Prop name="gift-red" big className="is-3" />
+              <Prop name="gift-gold" big className="is-4" />
+              <Prop name="gift-green" big className="is-5" />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/images/lapland/cat-closed-160.webp" alt="" aria-hidden="true" className="lp-footer-cat" loading="lazy" />
             </div>

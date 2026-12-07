@@ -96,6 +96,7 @@ export default function WishesWall() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!token) { setErr('Bạn tích vào ô xác minh phía trên rồi bấm treo lời chúc lại nha.'); return; }
     setBusy(true); setErr(''); setOk(false);
     try {
       const r = await fetch('/api/comments', {
@@ -123,6 +124,10 @@ export default function WishesWall() {
   const rest = list.slice(SLOTS);
   const rows: Wish[][] = [];
   for (let i = 0; i < rest.length; i += 3) rows.push(rest.slice(i, i + 3));
+  // the tree holds the newest six; the next ones hang on garlands right below it, older ones behind "Xem thêm"
+  const OPEN_ROWS = 2;
+  const shownRows = all ? rows : rows.slice(0, OPEN_ROWS);
+  const hidden = rows.slice(OPEN_ROWS).reduce((n, r) => n + r.length, 0);
   const pick = () => {
     const t = document.getElementById('lp-wish-text') as HTMLTextAreaElement | null;
     t?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -172,14 +177,15 @@ export default function WishesWall() {
 
         {rest.length > 0 && (
           <div className="lp-wish-more">
-            {!all ? (
-              <div className="text-center"><button type="button" onClick={() => setAll(true)} className="lp-btn lp-btn-outline lp-btn-sm lp-wish-morebtn">Xem thêm {rest.length} lời chúc</button></div>
-            ) : rows.map((r, ri) => (
+            {shownRows.map((r, ri) => (
               <div key={ri} className="lp-wish-row">
                 <svg className="lp-wish-line" viewBox="0 0 600 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 4 Q300 44 600 4" /></svg>
                 <ul className="lp-wish-list">{r.map((w) => <WishTag key={w.id} w={w} fresh={w.id === fresh} />)}</ul>
               </div>
             ))}
+            {!all && hidden > 0 && (
+              <div className="text-center mt-6"><button type="button" onClick={() => setAll(true)} className="lp-btn lp-btn-outline lp-btn-sm lp-wish-morebtn">Xem thêm {hidden} lời chúc</button></div>
+            )}
           </div>
         )}
 
@@ -202,7 +208,7 @@ export default function WishesWall() {
           <div className="mt-4"><Turnstile ref={ts} onToken={setToken} /></div>
           <div className="mt-4 flex flex-wrap items-center gap-3 justify-between">
             <span className="text-xs text-birch">{content.length}/{WISH_MAX}</span>
-            <button type="submit" disabled={busy || !content.trim() || !token} className="lp-btn lp-btn-red disabled:opacity-50 disabled:cursor-not-allowed">{busy ? 'Đang treo…' : 'Treo lời chúc lên cây'}</button>
+            <button type="submit" disabled={busy || !content.trim()} className="lp-btn lp-btn-red disabled:opacity-50 disabled:cursor-not-allowed">{busy ? 'Đang treo…' : 'Treo lời chúc lên cây'}</button>
           </div>
           {ok && <p className="lp-hand text-spruce text-lg mt-3" role="status">Lời chúc đã lên cây rồi, cảm ơn bạn nhiều nhé! ✨</p>}
           {err && <p className="text-lingonberry text-sm mt-3" role="alert">{err}</p>}
