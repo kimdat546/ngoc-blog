@@ -307,7 +307,12 @@ def build_characters():
         for k, (rgb, a) in cut.items():
             a = erase_regions(rgb, a, box, steam[k])
             export("girl" if k == "girl-lapland" else "girl-gaze", rgb, a, SPRITE, box=box, quality=76)
-    if want("poodle"):
+    boy = sorted(SRC.glob("poodle-boy*.png"))
+    if want("poodle") and boy:
+        # the owner's poodle is a boy (feedback 07/12 #4): new painting with a bow tie replaces the old one
+        rgb, a = keyed(boy[0].stem, dilate=3)
+        export("poodle", rgb, a, (240, 480), quality=84)
+    elif want("poodle"):
         rgb, a = keyed("poodle-lapland", dilate=3)
         box = bbox(a)
         # cloud-pup smoke curls beside the head (read as breath): paint them out, keep the curly fur + flower
@@ -460,6 +465,107 @@ def build_reindeer():
         export(k, rgb, a, (160, 240, 360, 540), box=box, quality=84)
     rgb, a = calf
     export("reindeer-calf", rgb, a, (120, 160, 240, 360), quality=84)
+
+
+def build_reindeer_flying():
+    """Flying reindeer that pull Santa's sleigh (feedback 07/12 #2, replaces the dragon). Sources
+    `reindeer-flying*.png` (one sheet with several poses, or one file per frame), all facing LEFT like
+    `reindeer-sheet`. Every pose (connected component, left -> right, top -> bottom) becomes a frame
+    `reindeer-fly-N`; all frames share one crop size, aligned on their centre, so they swap in place.
+    The engine plays them as a gallop cycle; without them it flies the standing reindeer."""
+    if not want("reindeer-fly"):
+        return
+    files = sorted(SRC.glob("reindeer-flying*.png"))
+    for k in [k for k in manifest["layers"] if k.startswith("reindeer-fly-")]:
+        del manifest["layers"][k]
+    frames = []
+    for f in files:
+        src = load(f.stem)
+        a = magenta_key(src)
+        a *= 1 - wm_mask(src.shape) / 255
+        lab, n = ndi.label(ndi.binary_dilation(a > 0.5, iterations=8))
+        sizes = ndi.sum(np.ones_like(a), lab, range(1, n + 1))
+        big = [i + 1 for i, sz in enumerate(sizes) if sz > sizes.max() * 0.25]
+        objs = ndi.find_objects(lab)
+        big.sort(key=lambda i: (round(objs[i - 1][0].start / 300), objs[i - 1][1].start))
+        for i in big:
+            ai = np.where(lab == i, a, 0).astype(np.float32)
+            col = despill_light(unmix_despill(src, ai), ai)
+            frames.append((col, ai))
+    if not frames:
+        print("reindeer-fly: no reindeer-flying*.png yet (engine uses the fallback)")
+        return
+    bbs = [bbox(a) for _, a in frames]
+    hw = max(b[2] - b[0] for b in bbs) // 2 + 2
+    hh = max(b[3] - b[1] for b in bbs) // 2 + 2
+    for n, ((rgb, a), b) in enumerate(zip(frames, bbs)):
+        cx, cy = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
+        pad = hw + hh
+        rgb = np.pad(rgb, ((pad, pad), (pad, pad), (0, 0)))
+        a = np.pad(a, ((pad, pad), (pad, pad)))
+        export(f"reindeer-fly-{n}", rgb, a, (120, 180, 270), box=(cx + pad - hw, cy + pad - hh, cx + pad + hw, cy + pad + hh), quality=84)
+
+
+def build_interior():
+    """Hero scene 2, inside the cabin (feedback 07/12 #5): opaque paintings `interior*.png` (landscape) and
+    optionally `interior-portrait*.png` (phones) -> `interior` / `interior-port`. Also finds the twinkle points
+    (small bright warm blobs = fairy lights, u/v/r of the painting) and the fire (largest bright orange area,
+    u/v/w/h) so CabinInterior can put its twinkle + flicker overlay on them."""
+    if not want("interior"):
+        return
+    land = [f for f in sorted(SRC.glob("interior*.png")) if not f.stem.startswith("interior-portrait")]
+    for key, files in (("interior", land), ("interior-port", sorted(SRC.glob("interior-portrait*.png")))):
+        if not files:
+            print(f"{key}: no painting yet (CabinInterior shows its placeholder)")
+            continue
+        rgb = load(files[0].stem)
+        if rgb.shape[:2] == (H, W):
+            rgb = inpaint_wm(rgb)  # Gemini sparkle bottom-right
+        h, w = rgb.shape[:2]
+        hsv = cv2.cvtColor(rgb.clip(0, 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
+        # fairy lights: small warm spots much brighter than their surroundings (local contrast, so the
+        # smooth fire glow / lit walls don't count; the blue-white snow in the window is not warm)
+        v = hsv[..., 2]
+        pop = v - cv2.GaussianBlur(v, (0, 0), 9)
+        warm = (pop > 38) & (v > 190) & (hsv[..., 1] > 60) & (hsv[..., 0] < 35)
+        lab, n = ndi.label(warm)
+        lights = []
+        for i, sl in enumerate(ndi.find_objects(lab)):
+            hh, ww = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
+            cy, cx = (sl[0].start + sl[0].stop) // 2, (sl[1].start + sl[1].stop) // 2
+            if 3 <= hh <= 22 and 3 <= ww <= 22 and abs(hh - ww) <= max(hh, ww) * 0.6:
+                lights.append([round(cx / w, 4), round(cy / h, 4), round(max(hh, ww) / w, 4)])
+        # keep the dense strings (tree garlands): a light needs several neighbours within ~3 % of the width
+        P = np.array([[u * w, v * h] for u, v, _ in lights]) if lights else np.zeros((0, 2))
+        if len(P):
+            dd = np.hypot(P[:, None, 0] - P[None, :, 0], P[:, None, 1] - P[None, :, 1])
+            keep = (dd < w * 0.03).sum(1) >= 6
+            # then only the biggest chain of them (the Christmas tree), linked at < 3.5 % of the width
+            idx = np.where(keep)[0]
+            if len(idx):
+                comp = -np.ones(len(P), int)
+                c = 0
+                for i0 in idx:
+                    if comp[i0] >= 0:
+                        continue
+                    stack = [i0]; comp[i0] = c
+                    while stack:
+                        j = stack.pop()
+                        for k2 in idx[(dd[j, idx] < w * 0.035) & (comp[idx] < 0)]:
+                            comp[k2] = c; stack.append(k2)
+                    c += 1
+                biggest = np.bincount(comp[idx]).argmax()
+                lights = [l for l, cc in zip(lights, comp) if cc == biggest]
+        if len(lights) > 160:  # evenly thinned, not just the top rows
+            lights = [lights[int(i)] for i in np.linspace(0, len(lights) - 1, 160)]
+        fire = (hsv[..., 2] > 250) & (hsv[..., 0] < 22) & (hsv[..., 1] > 90)  # flames: the brightest saturated orange
+        flab, fn = ndi.label(ndi.binary_closing(fire, iterations=3))
+        extra = {"lights": lights}
+        if fn:
+            big = 1 + int(np.argmax(ndi.sum(fire, flab, range(1, fn + 1))))
+            ys, xs = np.where(flab == big)
+            extra["fire"] = [round(xs.min() / w, 4), round(ys.min() / h, 4), round((xs.max() - xs.min()) / w, 4), round((ys.max() - ys.min()) / h, 4)]
+        export(key, rgb, None, (960, 1440, 2048) if key == "interior" else (540, 720, 1080), quality=74, extra=extra)
 
 
 def build_igloo():
@@ -643,6 +749,8 @@ def main():
     build_sleigh()
     build_dragon_wear()
     build_reindeer()
+    build_reindeer_flying()
+    build_interior()
     build_igloo()
     build_port_ground()
     if ONLY is None or ONLY == "port":

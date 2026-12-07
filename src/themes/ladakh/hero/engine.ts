@@ -392,7 +392,8 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
 
   // ---------- dragon: rare, small (distant) fly-bys through the open sky above the snow range
   const forceDragon = new URLSearchParams(window.location.search).get('dragon');
-  let nextDragon = forceDragon ? 1.5 : rand(12, 25);
+  // hidden on the owner's request (feedback 07/12): no fly-bys (so no night rider) unless forced with ?dragon=l|r
+  let nextDragon = forceDragon ? 1.5 : Infinity;
   // ---------- little spirit skiing down the snow faces of the far range (mountain plane, clipped off the sky)
   // the owner's drawn line (A just below the snow peak → 3 S-bends → B where the snow meets the ochre foothills),
   // extracted from their marked screenshot and registered onto the frame (frame px, top → bottom)
@@ -574,7 +575,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     }
     stats.dragon = !!dragon;
     stats.ride = !!dragon?.ride;
-    if (!ski && clock >= nextSki && nightNow) nextSki = clock + rand(12, 20); // no skiing at night (rider on the dragon instead)
+    if (!ski && clock >= nextSki && nightNow && forceDragon) nextSki = clock + rand(12, 20); // night skiing too, unless a dragon (with its rider) is forced
     if (!ski && clock >= nextSki) {
       ski = { t0: clock, dur: rand(7.6, 8.4), ph: rand(0, 10), turn: 0, rot: rand(0, 6),
         sparks: Array.from({ length: 14 }, () => ({ x: rand(-18, 18), v: rand(25, 60), d: rand(0, 0.35), s: rand(5, 10) })) };
