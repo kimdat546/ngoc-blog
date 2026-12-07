@@ -83,7 +83,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   files['ice'] = `${BASE}/lake-ice.png?v=1`;
   // Santa's sleigh pulled by two flying reindeer (asleep by day, tossing presents at night); the dragon
   // that used to pull it is hidden on the owner's request (feedback 07/12 #2)
-  const TEAM = () => (mode === 'port' ? { rw: 120, sw: 150 } : { rw: 140, sw: 180 }); // reindeer / sleigh width, frame px
+  const TEAM = () => (mode === 'port' ? { rw: 160, sw: 195 } : { rw: 140, sw: 180 }); // reindeer / sleigh width, frame px (phones: larger so the stride reads)
   want('sleigh-sleep', TEAM().sw);
   want('sleigh-drop', TEAM().sw);
   // the painted team (reindeer-flying.png, cut into two pairs, legs rigged by scripts/hero-lapland-assets.py):
