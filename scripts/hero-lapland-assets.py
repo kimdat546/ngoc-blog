@@ -337,6 +337,16 @@ def poodle_like_interior(rgb, a, box):
         sizes = ndi.sum(keep, lab, range(1, n + 1))
         keep = lab == (1 + int(np.argmax(sizes)))
     keep = ndi.binary_dilation(keep, iterations=1)  # take the ink outline with it
+    keep &= ~((bmx > 0.55) & (bsat < 0.38))  # fur / cream caught between the lobes
+    keep &= (br > bg * 1.15) | (bmx < 0.3)     # only plaid red or ink: no green/brown sweater above the knot
+    keep = ndi.binary_opening(keep, iterations=1)
+    lab, n = ndi.label(keep)
+    if n:
+        keep = lab == (1 + int(np.argmax(ndi.sum(keep, lab, range(1, n + 1)))))
+    keep = ndi.binary_fill_holes(keep)
+    # the chin fur in the notch between the lobe tops (enclosed by ink, so the hole fill took it): red only there
+    red = (br > bg * 1.4) & (bsat > 0.4)
+    keep[:13, 30:66] &= red[:13, 30:66]
     ba = cv2.GaussianBlur(keep.astype(np.float32), (0, 0), 0.8)
     w = x1 - x0
     scale = 0.22 * w / (bx1 - bx0)
