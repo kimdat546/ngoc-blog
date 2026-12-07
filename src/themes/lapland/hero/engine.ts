@@ -432,8 +432,8 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     stats.portBand = [Math.round(top), Math.round(bot), Math.round(rw)];
   };
   /** the team's silhouette in ink a CSS px around, under the sprite: a thin contour so the legs read on snow */
-  const contour = (o: DrawOpts, ink: [number, number, number], a: number, k = 1) => {
-    const d = Math.max(0.8, 1.1 * s * 2.2) * k;
+  const contour = (o: DrawOpts, ink: [number, number, number], a: number) => {
+    const d = Math.max(0.8, 1.1 * s * 2.2);
     for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) drawSprite({ ...o, rect: [o.rect[0] + dx, o.rect[1] + dy, o.rect[2], o.rect[3]], ink, alpha: (o.alpha ?? 1) * a });
   };
   /** phones: 0 while the team (sleigh … leaders) is over the spirit's slope, so its sled doesn't cross the reins */
@@ -455,7 +455,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     const a = Math.min(wheel.alpha, sl.alpha);
     const deer = (r: typeof wheel) => {
       const o: DrawOpts = { tex: tex[r.k], rect: cssRect(null, r.x, r.y, r.w, r.h, 6), flip: d.dir > 0, pivot: [0.5, 0.5], angle: r.angle, alpha: r.alpha, depth: 0, warm: 0 };
-      if (mode === 'port') contour(o, skyState.night > 0.5 ? [0.05, 0.07, 0.12] : [0.17, 0.11, 0.1], skyState.night > 0.5 ? 0.75 : 1, skyState.night > 0.5 ? 1 : 1.35);
+      if (mode === 'port') contour(o, skyState.night > 0.5 ? [0.05, 0.07, 0.12] : [0.24, 0.16, 0.14], skyState.night > 0.5 ? 0.75 : 0.9);
       drawSprite(o);
     };
     // leaders, their reins (passing behind the wheelers), the wheelers, their reins, then the sleigh over the ring
