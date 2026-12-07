@@ -83,7 +83,9 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   files['ice'] = `${BASE}/lake-ice.png?v=1`;
   // Santa's sleigh pulled by two flying reindeer (asleep by day, tossing presents at night); the dragon
   // that used to pull it is hidden on the owner's request (feedback 07/12 #2)
-  const TEAM = () => (mode === 'port' ? { rw: 160, sw: 195 } : { rw: 140, sw: 180 }); // reindeer / sleigh width, frame px (phones: larger so the stride reads)
+  // reindeer / sleigh width, frame px; phones size and place the team per pass (planPortTeam)
+  const portTeam = { rw: 150, sw: 180, y: 0.3 };
+  const TEAM = () => (mode === 'port' ? { rw: portTeam.rw, sw: portTeam.sw } : { rw: 140, sw: 180 });
   want('sleigh-sleep', TEAM().sw);
   want('sleigh-drop', TEAM().sw);
   // the painted team (reindeer-flying.png, cut into two pairs, legs rigged by scripts/hero-lapland-assets.py):
@@ -219,6 +221,8 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     lit?: Tex; ice?: Tex; warm?: number;
     /** grade as if the night were this deep (lit night paintings keep their glow) */
     night?: number;
+    /** draw the sprite's silhouette in this flat colour (contours) */
+    ink?: [number, number, number];
   }
   const drawSprite = (o: DrawOpts) => {
     // a texture of the other frame (phone rotated after start) is not loaded: skip
@@ -233,8 +237,8 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     gl.uniform3f(spr.u('uWave'), o.wave?.[0] ?? 0, o.wave?.[1] ?? 1, o.wave?.[2] ?? 0);
     gl.uniform1f(spr.u('uAlpha'), o.alpha ?? 1);
     const g = grade(o.night ?? skyState.night, skyState.blue, o.depth ?? 0.5);
-    gl.uniform3f(spr.u('uMul'), ...g.mul);
-    gl.uniform3f(spr.u('uAdd'), ...g.add);
+    gl.uniform3f(spr.u('uMul'), ...(o.ink ? [0, 0, 0] as [number, number, number] : g.mul));
+    gl.uniform3f(spr.u('uAdd'), ...(o.ink ?? g.add));
     gl.uniform1f(spr.u('uNight'), skyState.night);
     gl.uniform1f(spr.u('uLights'), skyState.lights);
     gl.uniform1f(spr.u('uWarm'), o.warm ?? 0);
@@ -401,12 +405,52 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       drawRein(start, h, [sl.rx, sl.ry - 3 + j * 3], 5 + j * 2, a, thick);
     });
   };
+  /** phones: fly in the open band under the title and above the spirit's fell slope and the chimney, the team
+   *  scaled to fit the screen width with margin and the band height (frame px) */
+  const planPortTeam = () => {
+    const hr = hero.getBoundingClientRect();
+    const tb = Math.max(0, ...[...hero.querySelectorAll('.lp-write')].map((e) => e.getBoundingClientRect().bottom - hr.top));
+    const toF = (cy: number) => (cy - oy) / s;
+    const top = toF(tb) + 16;
+    // the spirit's slope starts right under the title, so the band runs down to the chimney and the spirit
+    // fades out while the team passes over it (spiritVis)
+    const bot = toF(at('cabin', 0.713, 0.0)[1]) - 40;
+    const ar = rAspect(GALLOP[0][0]);
+    // team box height ≈ leaders' lift + pair height + bob; width ≈ both pairs + gap + sleigh (≈ 1.2 rw)
+    const hk = PAIR_W * ar * 1.25, wk = PAIR_W * 1.82 + 0.3 + 1.2;
+    const rw = Math.max(70, Math.min(150, (W / s) * 0.86 / wk, (bot - top) / hk));
+    portTeam.rw = rw; portTeam.sw = rw * 1.2;
+    const used = rw * hk;
+    portTeam.y = (top + Math.max(0, (bot - top - used) / 2) + rw * PAIR_W * ar * 0.25) / fh();
+    stats.portBand = [Math.round(top), Math.round(bot), Math.round(rw)];
+  };
+  /** the team's silhouette in ink a CSS px around, under the sprite: a thin contour so the legs read on snow */
+  const contour = (o: DrawOpts, ink: [number, number, number], a: number) => {
+    const d = Math.max(0.8, 1.1 * s * 2.2);
+    for (const [dx, dy] of [[d, 0], [-d, 0], [0, d], [0, -d]]) drawSprite({ ...o, rect: [o.rect[0] + dx, o.rect[1] + dy, o.rect[2], o.rect[3]], ink, alpha: (o.alpha ?? 1) * a });
+  };
+  /** phones: 0 while the team (sleigh … leaders) is over the spirit's slope, so its sled doesn't cross the reins */
+  let spiritVis = 1;
+  const stepSpiritVis = (dt: number) => {
+    let want = 1;
+    if (team && mode === 'port') {
+      const sl = sleighPose(team, team.t), lead = deerRect(team, team.t, 1);
+      const x0 = Math.min(sl.x, lead.x) - 40, x1 = Math.max(sl.x + sl.sw, lead.x + lead.w) + 40;
+      const sp = LAYOUT.port.spirit;
+      if (x1 > Math.min(sp.a[0], sp.b[0]) - sp.h && x0 < Math.max(sp.a[0], sp.b[0]) + sp.h) want = 0;
+    }
+    spiritVis += (want - spiritVis) * Math.min(1, dt * 4);
+  };
   const drawTeam = (d: Team) => {
     const sl = sleighPose(d, d.t);
     const asleep = skyState.night < 0.5;
     const wheel = deerRect(d, d.t, 0), lead = deerRect(d, d.t, 1);
     const a = Math.min(wheel.alpha, sl.alpha);
-    const deer = (r: typeof wheel) => drawSprite({ tex: tex[r.k], rect: cssRect(null, r.x, r.y, r.w, r.h, 6), flip: d.dir > 0, pivot: [0.5, 0.5], angle: r.angle, alpha: r.alpha, depth: 0, warm: 0 });
+    const deer = (r: typeof wheel) => {
+      const o: DrawOpts = { tex: tex[r.k], rect: cssRect(null, r.x, r.y, r.w, r.h, 6), flip: d.dir > 0, pivot: [0.5, 0.5], angle: r.angle, alpha: r.alpha, depth: 0, warm: 0 };
+      if (mode === 'port') contour(o, skyState.night > 0.5 ? [0.05, 0.07, 0.12] : [0.24, 0.16, 0.14], skyState.night > 0.5 ? 0.75 : 0.9);
+      drawSprite(o);
+    };
     // leaders, their reins (passing behind the wheelers), the wheelers, their reins, then the sleigh over the ring
     deer(lead);
     if (PAIRS) reinsOf(lead, 1, d, sl, a);
@@ -449,7 +493,7 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       const w = b[2] * sc, h = b[3] * sc;
       const flip = !!o.flip;
       const axu = flip ? 1 - an[0] : an[0];
-      drawSprite({ tex: tex[k], rect: cssRect('fells', x - axu * w, y - an[1] * h, w, h), depth: 0.12, pivot: [axu, an[1]], warm: 0, ...o });
+      drawSprite({ tex: tex[k], rect: cssRect('fells', x - axu * w, y - an[1] * h, w, h), depth: 0.12, pivot: [axu, an[1]], warm: 0, ...o, alpha: (o.alpha ?? 1) * spiritVis });
     };
     if (t < SP.wave) {
       const k: SF = Math.floor(t / 0.55) % 2 ? 'spirit-wave' : 'spirit-sled';
@@ -550,7 +594,8 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       nextTeam -= dt;
       if (!team && nextTeam <= 0) {
         const dir: 1 | -1 = teamParam === 'l' ? -1 : teamParam === 'r' ? 1 : Math.random() < 0.5 ? 1 : -1;
-        team = { t: 0, dir, dur: mode === 'port' ? 9 : 14, y: (mode === 'port' ? 0.2 : 0.16) + Math.random() * 0.06 };
+        if (mode === 'port') planPortTeam();
+        team = { t: 0, dir, dur: mode === 'port' ? 9 : 14, y: mode === 'port' ? portTeam.y : 0.16 + Math.random() * 0.06 };
         nextTeam = (teamParam ? 6 : 45) + Math.random() * 35;
       }
     }
@@ -617,13 +662,18 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     eve.step(dt, eveInfo);
     eve.draw(eveInfo);
 
-    // reindeer + Santa's sleigh through the sky (behind the fells)
-    if (team) drawTeam(team);
-    drawBits();
+    // reindeer + Santa's sleigh through the sky: behind the fells; on phones in front of the far forest, in
+    // the open band under the title (planPortTeam)
+    const teamFront = mode === 'port';
+    if (team && !teamFront) drawTeam(team);
+    if (!teamFront) drawBits();
 
     drawLayer('fells', { depth: 0.1 });
-    spiritDraw();
+    stepSpiritVis(dt);
+    if (spiritVis > 0.01) spiritDraw();
     drawLayer('forest', { depth: 0.2 });
+    if (team && teamFront) drawTeam(team);
+    if (teamFront) drawBits();
     critters.step(dt);
     drawSnow(0, 0.33);
     // the painted portrait ground has its own lake (no ice mask for it)
