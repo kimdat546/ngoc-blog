@@ -47,7 +47,7 @@ export const ORDER: LayerId[] = ['sky', 'fells', 'forest', 'lake', 'igloo', 'rei
 
 /** Mouse parallax strength per layer (frame px at full deflection). */
 export const DEPTH: Record<LayerId, number> = {
-  sky: 4, fells: 8, forest: 13, igloo: 14, lake: 18, reindeer: 18, calf: 18, cabin: 22, cat: 22, girl: 28, poodle: 28, spruceL: 48, spruceR: 48, snowbank: 40,
+  sky: 4, fells: 8, forest: 13, igloo: 14, lake: 18, reindeer: 18, calf: 18, cabin: 22, girl: 28, poodle: 28, spruceL: 48, spruceR: 48, snowbank: 40,
 };
 
 /**

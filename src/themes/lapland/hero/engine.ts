@@ -14,8 +14,7 @@ import { FULL_VS, SKY_FS, SPRITE_VS, SPRITE_FS, SNOW_VS, SNOW_FS, PUFF_VS, PUFF_
  * painted layers of layout.ts plus: sky day/blue-hour/night, stars, aurora
  * curtains (special on Christmas night) + shooting stars, aurora reflected on
  * the lake ice, cabin windows / fairy lights from the lit-vs-dark mask,
- * chimney smoke, mug steam, 3-layer snow, the spirit's sled loop, cat
- * blink, Ngọc's sky gaze, poodle hop on tap, Santa's sleigh pulled by flying reindeer, mouse /
+ * chimney smoke, mug steam, 3-layer snow, the spirit's sled loop (no cat: owner request), Ngọc's sky gaze, poodle hop on tap, Santa's sleigh pulled by flying reindeer, mouse /
  * scroll parallax. Runs on gl/core.ts (budgeted frame loop, pauses off-screen).
  *
  * Reindeer pair + glass igloo: critters.ts.
@@ -170,8 +169,6 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
   // in different places, so they swap outright (never blended: a cross-fade shows two heads);
   // starts in the frame the static DOM stage already shows (LaplandScene, same night > 0.6 rule)
   let gaze = skyState.night > 0.6 ? 1 : 0, gazeNod = -1, gazeT = 0, nextGaze = 8 + Math.random() * 10;
-  // cat blink
-  let blinkUntil = 0, nextBlink = 2 + Math.random() * 3;
   // poodle hop
   let hopT = -1;
   // reindeer team + sleigh fly-by (?team=l|r or the old ?dragon=l|r: early pass in that direction)
@@ -519,8 +516,6 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       if (gazeNod >= 0.075) gaze = gazeTarget;
       if (gazeNod >= 0.15) gazeNod = -1;
     }
-    nextBlink -= dt;
-    if (nextBlink <= 0) { blinkUntil = time + 0.16; nextBlink = 2.5 + Math.random() * 4.5; }
     if (hopT >= 0) { hopT += dt; if (hopT > 0.6) hopT = -1; }
     spT = (spT + dt * (spWaveBoost > 0 && spT < SP.wave ? 0.3 : 1)) % spTotal;
     spWaveBoost = Math.max(0, spWaveBoost - dt);

@@ -385,41 +385,7 @@ def build_characters():
         a = erase_regions(rgb, a, box, [(0.0, 0.12, 0.24, 0.36, 'round:45')])
         rgb = poodle_like_interior(rgb, a, box)
         export("poodle", rgb, a, (240, 480), box=box, quality=84)
-    if want("cat"):
-        rgb = load("cat-window")
-        # grey band at the bottom: rows where most pixels are grey (not magenta, low saturation)
-        r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
-        grey = (np.abs(r - g) < 20) & (np.abs(b - g) < 20) & (g > 120)
-        band = np.where(grey.mean(1) > 0.6)[0]
-        y_cut = int(band.min()) - 4 if len(band) else H
-        print("cat band from", y_cut)
-        a_all = magenta_key(rgb)
-        a_all[y_cut - 30:] = np.minimum(a_all[y_cut - 30:], 0) if False else a_all[y_cut - 30:]
-        a_all[y_cut:] = 0
-        a_all *= 1 - wm_mask(rgb.shape) / 255
-        a_all = np.where(grey & (np.arange(H)[:, None] > y_cut - 80), 0, a_all)
-        cuts = {}
-        for side, x0, x1 in (("cat-open", 0, W // 2), ("cat-closed", W // 2, W)):
-            a = np.zeros_like(a_all)
-            a[:, x0:x1] = a_all[:, x0:x1]
-            a = keep_components(a, dilate=4)
-            a = erode_alpha(a, 1)
-            cuts[side] = (unmix_despill(rgb, a), a)
-        # register the closed one onto the open one (same pose)
-        bo, bc = bbox(cuts["cat-open"][1], 0), bbox(cuts["cat-closed"][1], 0)
-        dx = (bc[0] - bo[0])
-        dy = (bc[3] - bo[3])
-        rc, ac = cuts["cat-closed"]
-        M = np.float32([[1, 0, -dx], [0, 1, -dy]])
-        rc, ac = cv2.warpAffine(rc, M, (W, H)), cv2.warpAffine(ac, M, (W, H))
-        ro, ao = cuts["cat-open"]
-        box = bbox(np.maximum(ao, ac))
-        # faces right in the source; the sill is on the cabin's front-left window, cat looks left (toward the bench)
-        for k, (c, al) in (("cat-open", (ro, ao)), ("cat-closed", (rc, ac))):
-            c2, a2 = c[:, ::-1].copy(), al[:, ::-1].copy()
-            bx = (W - box[2], box[1], W - box[0], box[3])
-            export(k, c2, a2, (160, 320), box=bx, quality=84)
-
+    # no cat in the Christmas theme (owner is afraid of cats, feedback 07/12 #3): `cat-window` is not cut
 
 SPIRIT = {
     "spirit-sled": "spirit-sled",
@@ -798,8 +764,6 @@ def apply_port_ground(L):
             L["port"].setdefault("ground_base", {})[lid] = base = P[lid]["y"]
         P[lid]["y"] = base + PORT_DY
     P.update(json.loads(json.dumps(PORT_GROUND)))
-    c = P["cabin"]
-    P["cat"] = {"key": "cat-open", "x": round(c["x"] + 0.1767 * c["w"], 1), "y": round(c["y"] + 0.4233 * c["w"], 1), "w": round(0.1209 * c["w"], 1)}
     sp = L["port"]["spirit"]
     if "ground_base" in L["port"] and "spirit" not in L["port"]["ground_base"]:
         L["port"]["ground_base"]["spirit"] = [sp["a"][1], sp["b"][1]]
