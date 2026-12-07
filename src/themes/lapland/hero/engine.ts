@@ -397,10 +397,12 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
     }
   };
   /** reins of pair r: from each painted rein's cut point (assets.json `reins`) to the sleigh's front ring */
-  const reinsOf = (r: ReturnType<typeof deerRect>, i: number, d: Team, sl: ReturnType<typeof sleighPose>, a: number) => {
-    const meta = info(GALLOP_SET()[i][0]) as unknown as { reins?: [number, number, number, number][]; box: number[] };
+  /** behind = the reins that run behind a leg in the painting: drawn under the pair, from inside the body */
+  const reinsOf = (r: ReturnType<typeof deerRect>, i: number, d: Team, sl: ReturnType<typeof sleighPose>, a: number, behind = false) => {
+    const meta = info(GALLOP_SET()[i][0]) as unknown as { reins?: [number, number, number, number, number?][]; box: number[] };
     const thick = Math.max(1.6, 13 * r.w / meta.box[2]); // the painted reins are ~13 source px wide
-    (meta.reins ?? []).forEach(([u, v, hx, hy], j) => {
+    (meta.reins ?? []).forEach(([u, v, hx, hy, b], j) => {
+      if (!!b !== behind) return;
       // heading in frame space: the art is mirrored when flying right, and tilted with the sprite
       const fx = d.dir > 0 ? -hx : hx;
       const c = Math.cos(r.angle), s = Math.sin(r.angle);
@@ -457,8 +459,10 @@ export async function startLaplandGL(hero: HTMLElement, domStage: HTMLElement, o
       drawSprite(o);
     };
     // leaders, their reins (passing behind the wheelers), the wheelers, their reins, then the sleigh over the ring
+    if (PAIRS) reinsOf(lead, 1, d, sl, a, true);
     deer(lead);
     if (PAIRS) reinsOf(lead, 1, d, sl, a);
+    if (PAIRS) reinsOf(wheel, 0, d, sl, a, true);
     deer(wheel);
     if (PAIRS) reinsOf(wheel, 0, d, sl, a);
     else drawRein(deerAt(wheel, d, 0.55, 0.42), [d.dir > 0 ? -1 : 1, 0], [sl.rx, sl.ry], 8, a, 3.2);

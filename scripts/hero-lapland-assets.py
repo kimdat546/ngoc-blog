@@ -597,23 +597,34 @@ def trace_reins(col, a, pts):
     r_, g_, b_ = col[..., 0], col[..., 1], col[..., 2]
     pink = (r_ - g_ > 25) & (b_ - g_ > 6) & (a > 0.5)
     m = np.zeros(a.shape, np.uint8)
+    paths = []
     for x, y, dx, dy in pts:
         path, miss, hd = [(x, y)], 0, (-dx, -dy)
         while miss < 18 and 0 < x < a.shape[1] - 1:
             x, y = x + hd[0] * 3, y + hd[1] * 3
-            ys = np.arange(int(y) - 7, int(y) + 8)
+            ys = np.arange(int(y) - 12, int(y) + 13)
             ys = ys[(ys >= 0) & (ys < a.shape[0])]
             hit = ys[pink[ys, int(x)]]
             if len(hit) >= 3:
-                ny = hit.mean()
-                hd = (hd[0], 0.85 * hd[1] + 0.15 * (ny - y) / 3 * abs(hd[0]))
+                # the run nearest the predicted y (another rein may cross the window)
+                runs = np.split(hit, np.nonzero(np.diff(hit) > 1)[0] + 1)
+                ny = min((r.mean() for r in runs if len(r) >= 3), key=lambda m: abs(m - y), default=None)
+                if ny is None:
+                    miss += 1
+                    continue
+                if len(path) >= 2:  # heading from the last few hits (steep reins too)
+                    px_, py_ = path[max(0, len(path) - 4)]
+                    L = np.hypot(x - px_, ny - py_)
+                    if L > 1e-3:
+                        hd = ((x - px_) / L, (ny - py_) / L)
                 y, miss = ny, 0
                 path.append((x, y))
             else:
                 miss += 1
         if len(path) > 1:
             cv2.polylines(m, [np.round(np.array(path)).astype(np.int32)], False, 1, thickness=17)
-    return m.astype(bool) & (a > 0.02)
+        paths.append(path)
+    return m.astype(bool) & (a > 0.02), paths
 
 
 def rig_gallop(col, a, n, reins, amp=1.0):
@@ -713,14 +724,31 @@ def build_reindeer_flying():
     if len(frames) == 2:  # the team painting: rig each pair's legs into a gallop, reins cut at the bodies
         for n, (col, a) in enumerate(frames):
             a, pts, rc = rein_exits(col, a)
-            tr = trace_reins(col, a, pts)
+            tr, paths = trace_reins(col, a, pts)
+            # a rein whose painted run stops short of the harnesses goes behind a leg there; when the leg swings
+            # away it would end in the air. Erase that stub; the engine draws the rein behind the pair instead,
+            # from a point inside the body (flag 1), so the body hides it wherever it should be hidden.
+            ys_, xs_ = np.nonzero(a > 0.5)
+            fx0, fW = xs_.min(), xs_.max() - xs_.min()
+            pts2 = []
+            for (x, y, dx, dy), path in zip(pts, paths):
+                ex, ey = path[-1]
+                if ex > fx0 + 0.5 * fW:  # never reached the girth
+                    stub = np.zeros(a.shape, np.uint8)
+                    cv2.polylines(stub, [np.round(np.array(path)).astype(np.int32)], False, 1, thickness=19)
+                    stub = stub.astype(bool)
+                    a = np.where(stub, 0, a)
+                    tr = tr & ~stub
+                    pts2.append((ex - dx * 0.06 * fW, ey - dy * 0.06 * fW, dx, dy, 1))
+                else:
+                    pts2.append((x, y, dx, dy, 0))
             # 'gallopx': phones (team ~60 css px per deer) get a wider swing so the stride still reads
             for pre, amp, widths in (("reindeer-gallop", 1.0, (120, 180, 270)), ("reindeer-gallopx", 1.45, (120, 180))):
                 fr = rig_gallop(col, a, n, tr, amp)
                 b = [bbox(fa) for _, fa in fr]
                 box = (min(q[0] for q in b), min(q[1] for q in b), max(q[2] for q in b), max(q[3] for q in b))
                 bw, bh = box[2] - box[0], box[3] - box[1]
-                reins = [[round((x - box[0]) / bw, 4), round((y - box[1]) / bh, 4), round(dx, 3), round(dy, 3)] for x, y, dx, dy in pts]
+                reins = [[round((x - box[0]) / bw, 4), round((y - box[1]) / bh, 4), round(dx, 3), round(dy, 3), b_] for x, y, dx, dy, b_ in pts2]
                 for f, (rgb, fa) in enumerate(fr):
                     export(f"{pre}-{n}-{f}", rgb, fa, widths, box=box, quality=84,
                            extra={"reins": reins, "reinColor": [int(c) for c in rc]} if f == 0 else None)
