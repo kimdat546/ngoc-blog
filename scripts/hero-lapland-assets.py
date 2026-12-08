@@ -48,9 +48,14 @@ def load(name):
     return np.asarray(Image.open(SRC / f"{name}.png").convert("RGB")).astype(np.float32)
 
 
+# Gemini sparkle positions per painting size (h, w): centre, radius
+WM_AT = {(H, W): (WM_CENTER, WM_R), (1530, 2720): ((2600, 1410), 44)}
+
+
 def wm_mask(shape):
     m = np.zeros(shape[:2], np.uint8)
-    cv2.circle(m, WM_CENTER, WM_R, 255, -1)
+    c, r = WM_AT.get(shape[:2], (WM_CENTER, WM_R))
+    cv2.circle(m, c, r, 255, -1)
     return m
 
 
@@ -302,7 +307,10 @@ def build_props():
 # pine-green sweater (the red knit becomes green, cream pattern stays) + the red plaid bow tie
 # cut from interior.png (bottom-right poodle) and pinned to the turtleneck.
 PINE = np.array([0.24, 0.36, 0.25])  # interior sweater green, linear-ish 0..1 multiplier base
-BOW_SRC = (2252, 1305, 2352, 1368)    # interior.png px around the bow tie
+BOW_SRC = (2252, 1305, 2352, 1368)    # interior-old.png px around the bow tie
+# the bow is cut from the first interior painting (kept as interior-old.png after the 08/12 repaint) so
+# the hero poodle stays exactly as approved; interior.png is only the fallback
+BOW_PAINTING = "interior-old" if (SRC / "interior-old.png").exists() else "interior"
 
 
 def poodle_like_interior(rgb, a, box):
@@ -323,7 +331,7 @@ def poodle_like_interior(rgb, a, box):
     f = f * (1 - m) + green * m
     rgb = (f * 255 + 0.5).astype(np.uint8)
     # bow tie
-    src = np.asarray(Image.open(SRC / "interior.png").convert("RGB")).copy()
+    src = np.asarray(Image.open(SRC / f"{BOW_PAINTING}.png").convert("RGB")).copy()
     bx0, by0, bx1, by1 = BOW_SRC
     bow = src[by0:by1, bx0:bx1].astype(np.float32) / 255
     br, bg, bb = bow[..., 0], bow[..., 1], bow[..., 2]
@@ -836,6 +844,33 @@ def build_reindeer_flying():
         export(f"reindeer-fly-{n}", rgb, a, (120, 180, 270), box=(cx + pad - hw, cy + pad - hh, cx + pad + hw, cy + pad + hh), quality=84)
 
 
+def find_small_flames(hsv):
+    """Candle + lantern flames on the mantel (upper-left part of the room) -> [u, v of the flame base,
+    width in % of the room]. Bright warm blobs: a candle flame is a tall narrow blob with a wider bright
+    candle body just under it; the lantern is a cluster of tall bright glass panes (flame = their middle,
+    lower half)."""
+    h, w = hsv.shape[:2]
+    core = (hsv[..., 2] > 238) & (hsv[..., 0] < 40) & (hsv[..., 1] > 25)
+    core[: int(0.05 * h)] = 0
+    core[int(0.34 * h):] = 0
+    core[:, int(0.42 * w):] = 0
+    lab, _ = ndi.label(core)
+    blobs = [(sl[1].start, sl[0].start, sl[1].stop, sl[0].stop) for sl in ndi.find_objects(lab)]
+    tall = [b for b in blobs if 30 <= b[3] - b[1] <= 75 and b[2] - b[0] >= 12 and b[3] - b[1] >= 1.6 * (b[2] - b[0])]
+    out, panes = [], []
+    for x0, y0, x1, y1 in tall:
+        body = [b for b in blobs if b[1] - y1 <= 12 and b[1] >= y1 - 6 and b[2] - b[0] > 2 * (x1 - x0) and b[0] <= x0 and b[2] >= x1]
+        if body:
+            out.append([round((x0 + x1) / 2 / w, 4), round(y1 / h, 4), round((x1 - x0) * 1.2 / w * 100, 3)])
+        else:
+            panes.append((x0, y0, x1, y1))
+    if len(panes) >= 3:
+        x0, y0 = min(b[0] for b in panes), min(b[1] for b in panes)
+        x1, y1 = max(b[2] for b in panes), max(b[3] for b in panes)
+        out.append([round((x0 + x1) / 2 / w, 4), round((y0 + (y1 - y0) * 0.8) / h, 4), round((x1 - x0) * 0.3 / w * 100, 3)])
+    return out
+
+
 def build_interior():
     """Hero scene 2, inside the cabin (feedback 07/12 #5): opaque paintings `interior*.png` (landscape) and
     optionally `interior-portrait*.png` (phones) -> `interior` / `interior-port`. Also finds the twinkle points
@@ -843,13 +878,13 @@ def build_interior():
     u/v/w/h) so CabinInterior can put its twinkle + flicker overlay on them."""
     if not want("interior"):
         return
-    land = [f for f in sorted(SRC.glob("interior*.png")) if not f.stem.startswith("interior-portrait")]
+    land = [f for f in sorted(SRC.glob("interior*.png")) if not f.stem.startswith(("interior-portrait", "interior-old"))]
     for key, files in (("interior", land), ("interior-port", sorted(SRC.glob("interior-portrait*.png")))):
         if not files:
             print(f"{key}: no painting yet (CabinInterior shows its placeholder)")
             continue
         rgb = load(files[0].stem)
-        if rgb.shape[:2] == (H, W):
+        if rgb.shape[:2] in WM_AT:
             rgb = inpaint_wm(rgb)  # Gemini sparkle bottom-right
         h, w = rgb.shape[:2]
         hsv = cv2.cvtColor(rgb.clip(0, 255).astype(np.uint8), cv2.COLOR_RGB2HSV).astype(np.float32)
@@ -888,9 +923,11 @@ def build_interior():
                 lights = [l for l, cc in zip(lights, comp) if cc == biggest]
         if len(lights) > 160:  # evenly thinned, not just the top rows
             lights = [lights[int(i)] for i in np.linspace(0, len(lights) - 1, 160)]
-        fire = (hsv[..., 2] > 250) & (hsv[..., 0] < 22) & (hsv[..., 1] > 90)  # flames: the brightest saturated orange
+        # flames: the brightest saturated orange in the lower half of the room (above it: the mug rim, star, candles)
+        fire = (hsv[..., 2] > 235) & (hsv[..., 0] < 22) & (hsv[..., 1] > 90)
+        fire[: int(0.4 * h)] = 0
         flab, fn = ndi.label(ndi.binary_closing(fire, iterations=3))
-        extra = {"lights": lights}
+        extra = {"lights": lights, "flames": find_small_flames(hsv)}
         if fn:
             big = 1 + int(np.argmax(ndi.sum(fire, flab, range(1, fn + 1))))
             ys, xs = np.where(flab == big)

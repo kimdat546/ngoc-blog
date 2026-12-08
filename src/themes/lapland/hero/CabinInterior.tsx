@@ -16,7 +16,7 @@ import { LAYOUT, Mode, DEPTH, boxStyle, spriteUrl, ver, BASE } from './layout';
  * overlay). Until it exists, a placeholder room built from the painted sprites is shown.
  */
 
-type Art = { box: number[]; widths: number[]; lights?: number[][]; fire?: number[] };
+type Art = { box: number[]; widths: number[]; lights?: number[][]; fire?: number[]; flames?: number[][] };
 const LAYERS = assets.layers as Record<string, Art | undefined>;
 const ART: Record<Mode, { key: string; art: Art } | null> = {
   land: LAYERS.interior ? { key: 'interior', art: LAYERS.interior } : null,
@@ -112,8 +112,6 @@ function Placeholder({ mode }: { mode: Mode }) {
   );
 }
 
-/** small flames painted in interior.png (u, v of the flame base, width in % of the room): lantern, 2 mantel candles */
-const FLAMES: [number, number, number][] = [[0.3445, 0.296, 0.9], [0.1145, 0.298, 0.75], [0.2628, 0.366, 0.75]];
 
 /** live fire over the painted one: flame tongues, flicker, rising embers, pulsing glow on the hearth/rug */
 function Fire({ box }: { box: number[] }) {
@@ -148,7 +146,7 @@ function Room({ mode }: { mode: Mode }) {
       <img
         src={`${BASE}/${a.key}-${a.art.widths[a.art.widths.length - 1]}.webp?v=${ver(a.key as never)}`}
         srcSet={a.art.widths.map((w) => `${BASE}/${a.key}-${w}.webp?v=${ver(a.key as never)} ${w}w`).join(', ')}
-        sizes={fromLand ? '190vw' : '100vw'}
+        sizes={fromLand ? '150vw' : '100vw'}
         alt=""
         draggable={false}
         className="block h-full w-full"
@@ -156,7 +154,7 @@ function Room({ mode }: { mode: Mode }) {
       <Bulbs list={(a.art.lights ?? []).map(([u, v, r], i) => [u, v, r * 1.3, rnd(i) * 2.4, 1.4 + rnd(i + 5) * 1.6] as const)} />
       {fire && <div className="lp-int-firelight" style={{ ['--fx' as string]: `${(fire[0] + fire[2] / 2) * 100}%`, ['--fy' as string]: `${(fire[1] + fire[3] * 0.6) * 100}%` }} />}
       {fire && a.key === 'interior' && <Fire box={fire} />}
-      {a.key === 'interior' && FLAMES.map(([u, v, sz], i) => (
+      {a.key === 'interior' && (a.art.flames ?? []).map(([u, v, sz], i) => (
         <i key={i} className="lp-int-candle" style={{ left: `${u * 100}%`, top: `${v * 100}%`, width: `${sz}%`, animationDelay: `${-rnd(i + 40) * 2}s` }}><b /></i>
       ))}
     </div>
