@@ -878,7 +878,10 @@ def build_interior():
     u/v/w/h) so CabinInterior can put its twinkle + flicker overlay on them."""
     if not want("interior"):
         return
-    land = [f for f in sorted(SRC.glob("interior*.png")) if not f.stem.startswith(("interior-portrait", "interior-old"))]
+    land = [f for f in sorted(SRC.glob("interior*.png")) if not f.stem.startswith(("interior-portrait", "interior-old", "interior-fixed"))]
+    # interior-fixed.png = interior.png with the second (lower) mug painted out by scripts/interior-onemug.py
+    if (SRC / "interior-fixed.png").exists() and land and land[0].stem == "interior":
+        land = [SRC / "interior-fixed.png"]
     for key, files in (("interior", land), ("interior-port", sorted(SRC.glob("interior-portrait*.png")))):
         if not files:
             print(f"{key}: no painting yet (CabinInterior shows its placeholder)")
