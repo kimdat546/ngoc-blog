@@ -582,28 +582,38 @@ def synth_fly_frames():
     return out
 
 
-# leg rig for the painted team (feedback 07/12: "the reindeer don't gallop"). Per pair (art faces LEFT), one
-# entry per leg pair: x range (fraction of the fur box, feathered), shoulder/hip pivot (u, v) and 'F' front | 'H'
-# hind. The legs are bent, not cut: below each pivot the pixels rotate about it by an angle that ramps in over
-# ~12 % of the height, and the leg fields are blended across x, so the warp is continuous (no seams, no holes).
-# Reins and harness are lifted off first and laid back on unwarped.
+# leg rig for the painted team (feedback 07/12: "the reindeer don't gallop"; 08/12: "the thighs keep getting
+# bigger and smaller"). Rigid pieces, no bending: per pair (art faces LEFT) each leg group is a polygon (px from the
+# top-left of the fur box) whose top edge is the cut line under the belly/haunch, a pivot on that line and 'F' front |
+# 'H' hind. The body (shoulders, haunches, thighs) is never moved or scaled; each piece is cut out and rotated as
+# one solid about its pivot, drawn behind the body. The piece reaches SEAM px past its cut (hidden under the body)
+# so the small wedge that opens at the joint is filled by the leg's own fur. Far-deer pieces first (drawn under).
+# Reins and harness are lifted off first and laid back on top unmoved.
 GALLOP_LEGS = {
-    # the front/hind split sits behind the tucked forehooves (u≈0.45-0.55), so they bend with their own leg
-    0: [((-0.1, 0.61), (0.28, 0.58), "F"), ((0.61, 1.1), (0.72, 0.56), "H")],
-    1: [((-0.1, 0.61), (0.27, 0.59), "F"), ((0.61, 1.1), (0.70, 0.56), "H")],
+    0: [
+        ([(940, 620), (1260, 620), (1260, 960), (1000, 960), (905, 740)], (1000, 625), "H"),
+        ([(425, 655), (600, 655), (600, 780), (425, 780)], (480, 658), "F"),
+        ([(600, 668), (700, 690), (800, 712), (905, 692), (1010, 1020), (600, 1020)], (730, 705), "H"),
+        ([(100, 575), (300, 635), (345, 655), (345, 880), (100, 880)], (270, 630), "F"),
+    ],
+    1: [
+        ([(940, 597), (1240, 597), (1240, 940), (1080, 940), (1050, 850), (958, 700)], (1000, 605), "H"),
+        ([(385, 662), (555, 662), (600, 692), (650, 702), (650, 800), (385, 800)], (480, 665), "F"),
+        ([(600, 667), (850, 727), (935, 700), (1045, 850), (1075, 1000), (600, 1000)], (760, 702), "H"),
+        ([(100, 580), (340, 649), (360, 870), (-80, 870), (-80, 677)], (270, 637), "F"),
+    ],
 }
-GALLOP_N = 8  # frames per stride; frame 0 = the painted pose (fully stretched)
+GALLOP_N = 8  # frames per stride
+GALLOP_SEAM = 26  # px a leg piece reaches above its cut line, under the body
 
 
 def gallop_angles(f, n=GALLOP_N, amp=1.0):
-    """front / hind leg rotation (rad, y-down screen: negative turns a forward-reaching leg back under the body)
-    of frame f: the painted stretch at 0, legs gathered under the belly mid-stride; the hind pair a bit later"""
+    """front / hind leg rotation (rad, y-down screen: positive swings the hooves forward = left) of frame f: front
+    legs reach forward then sweep back under the chest; the hind pair pushes off back, a bit later. Kept small so a
+    rigid piece never shows a hard joint; phones (amp > 1) swing wider so the stride reads at ~60 css px."""
+    s = lambda p: 0.5 - 0.5 * np.cos(p)
     ph = 2 * np.pi * f / n
-    # hind legs also kick back past the painted pose (push-off), so the back half gallops too, not just the front
-    if amp > 1:  # phones: bigger front swing; hind legs swing between a strong push-off and still angled back
-        # (a single rotation can't fold the hock, so they never come to a straight dangle under the belly)
-        return 0.35 - 0.7 * (0.5 - 0.5 * np.cos(ph)), -0.62 + 0.5 * (0.5 - 0.5 * np.cos(ph - 0.8))
-    return 0.3 - 0.66 * (0.5 - 0.5 * np.cos(ph)), -0.62 + 0.5 * (0.5 - 0.5 * np.cos(ph - 0.8))
+    return amp * (0.14 - 0.36 * s(ph)), amp * (-0.22 + 0.3 * s(ph - 0.8))
 
 
 def rein_mask(col, a):
@@ -686,28 +696,42 @@ def rig_gallop(col, a, n, reins, amp=1.0):
     under_a = np.where(reins & fur, 1.0, under_a)
     ys, xs = np.nonzero(ndi.binary_opening((a > 0.5) & ~reins, iterations=7))
     X0, Y0, W, H = xs.min(), ys.min(), xs.max() + 1 - xs.min(), ys.max() + 1 - ys.min()
-    yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32)
-    F = 0.2 * W  # wide front/hind blend: the belly between them shears smoothly instead of pinching to a point
-    legs = []
-    for (u0, u1), (pu, pv), kind in GALLOP_LEGS[n]:
-        wx = np.clip((xx - (X0 + u0 * W)) / F + 0.5, 0, 1) * np.clip(((X0 + u1 * W) - xx) / F + 0.5, 0, 1)
-        py = Y0 + pv * H
-        # hind bend starts a bit lower so the belly doesn't get pinched where the front and hind fields meet
-        t = np.clip((yy - (py + (0.05 if kind == "H" else -0.02) * H)) / (0.12 * H), 0, 1)
-        legs.append((wx * t * t * (3 - 2 * t), X0 + pu * W, py, kind))
+    hgt, wid = a.shape
+    polys = []
+    for poly, _, _ in GALLOP_LEGS[n]:
+        m = np.zeros((hgt, wid), np.uint8)
+        cv2.fillPoly(m, [np.round(np.array([(X0 + x, Y0 + y) for x, y in poly])).astype(np.int32)], 1)
+        polys.append(m)
+    # leg pieces carry fur where the girth was (it stays on the body, laid on top), never a swinging copy of it
+    leg_c = cv2.inpaint(np.clip(under_c, 0, 255).astype(np.uint8), (harness & (a > 0.02)).astype(np.uint8) * 255, 7, cv2.INPAINT_TELEA).astype(np.float32)
+    pieces, body_a = [], under_a.copy()
+    for i, (poly, (px, py), kind) in enumerate(GALLOP_LEGS[n]):
+        cut = polys[i]
+        cut = cv2.GaussianBlur(cut.astype(np.float32), (0, 0), 2.5)  # soft cut line (the body fades out over ~5 px)
+        # the piece: the polygon grown SEAM px all round (that band sits hidden under the body / the nearer pieces)
+        k = 2 * GALLOP_SEAM + 1
+        ext = cv2.dilate((cut > 0.02).astype(np.uint8), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k)))
+        # ... but only up into the body near the joint, never out beside the lower leg, and never into a piece drawn
+        # under it (a far piece may reach under a nearer one: hidden there, it fills the slit where they part)
+        ext[int(Y0 + py) + 3 * GALLOP_SEAM:] = polys[i][int(Y0 + py) + 3 * GALLOP_SEAM:]
+        for j, o in enumerate(polys[:i]):
+            ext = np.where(o > 0, 0, ext)
+        ext = np.where(harness & (polys[i] == 0), 0, ext)
+        pa = under_a * ext
+        pieces.append((leg_c * pa[..., None], pa, (X0 + px, Y0 + py), kind))
+        body_a = body_a * (1 - cut)
     frames = []
     for f in range(GALLOP_N):
         ang = dict(zip("FH", gallop_angles(f, amp=amp)))
-        dx, dy = np.zeros_like(xx), np.zeros_like(yy)
-        for w, px, py, kind in legs:
-            th = -ang[kind] * w  # backward map: where an output pixel comes from
-            c, s_ = np.cos(th), np.sin(th)
-            rx, ry = xx - px, yy - py
-            dx += px + c * rx - s_ * ry - xx
-            dy += py + s_ * rx + c * ry - yy
-        mx, my = xx + dx, yy + dy
-        wc = cv2.remap(under_c * under_a[..., None], mx, my, cv2.INTER_LINEAR)
-        wa = cv2.remap(under_a, mx, my, cv2.INTER_LINEAR)
+        wc, wa = np.zeros_like(under_c), np.zeros_like(under_a)
+        for pc, pa, (px, py), kind in pieces:  # far pieces first, near ones over them
+            M = cv2.getRotationMatrix2D((float(px), float(py)), -np.degrees(ang[kind]), 1.0)
+            lc = cv2.warpAffine(pc, M, (wid, hgt), flags=cv2.INTER_LINEAR)
+            la = cv2.warpAffine(pa, M, (wid, hgt), flags=cv2.INTER_LINEAR)
+            wc = lc + wc * (1 - la[..., None])
+            wa = la + wa * (1 - la)
+        wc = under_c * body_a[..., None] + wc * (1 - body_a[..., None])  # the body, untouched, over the legs
+        wa = body_a + wa * (1 - body_a)
         acc = col * top_a[..., None] + wc * (1 - top_a[..., None])
         acc_a = top_a + wa * (1 - top_a)
         # drop loose specks (rein edge crumbs) left floating in the air
