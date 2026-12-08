@@ -878,10 +878,8 @@ def build_interior():
     u/v/w/h) so CabinInterior can put its twinkle + flicker overlay on them."""
     if not want("interior"):
         return
-    land = [f for f in sorted(SRC.glob("interior*.png")) if not f.stem.startswith(("interior-portrait", "interior-old", "interior-fixed"))]
-    # interior-fixed.png = interior.png with the second (lower) mug painted out by scripts/interior-onemug.py
-    if (SRC / "interior-fixed.png").exists() and land and land[0].stem == "interior":
-        land = [SRC / "interior-fixed.png"]
+    # only interior.png itself: older paintings are kept next to it as interior-old / interior-v2-* sources
+    land = [SRC / "interior.png"] if (SRC / "interior.png").exists() else []
     for key, files in (("interior", land), ("interior-port", sorted(SRC.glob("interior-portrait*.png")))):
         if not files:
             print(f"{key}: no painting yet (CabinInterior shows its placeholder)")
@@ -915,7 +913,7 @@ def build_interior():
         P = np.array([[u * w, v * h] for u, v, _ in lights]) if lights else np.zeros((0, 2))
         if len(P):
             dd = np.hypot(P[:, None, 0] - P[None, :, 0], P[:, None, 1] - P[None, :, 1])
-            keep = (dd < w * 0.03).sum(1) >= 6
+            keep = (dd < w * 0.03).sum(1) >= 4
             # then only the biggest chain of them (the Christmas tree), linked at < 3.5 % of the width
             idx = np.where(keep)[0]
             if len(idx):
@@ -927,7 +925,7 @@ def build_interior():
                     stack = [i0]; comp[i0] = c
                     while stack:
                         j = stack.pop()
-                        for k2 in idx[(dd[j, idx] < w * 0.035) & (comp[idx] < 0)]:
+                        for k2 in idx[(dd[j, idx] < w * 0.05) & (comp[idx] < 0)]:
                             comp[k2] = c; stack.append(k2)
                     c += 1
                 biggest = np.bincount(comp[idx]).argmax()
