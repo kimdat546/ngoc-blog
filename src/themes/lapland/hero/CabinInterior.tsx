@@ -181,7 +181,13 @@ function CabinDoor({ mode }: { mode: Mode }) {
       <div className="lp-cabin-snowglow" style={{ left: `${(DOOR[0] - 0.22) * 100}%`, top: `${(DOOR[3] + 0.02) * 100}%`, width: `${(dw + 0.5) * 100}%`, height: '22%' }} />
       {WINDOWS.map((w, i) => <div key={i} className="lp-cabin-win" style={r(w)} />)}
       <div className="lp-cabin-doorway" style={r(DOOR)}>
-        <div className="lp-cabin-door" style={{ backgroundImage: `url(${spriteUrl('cabin', 720)})`, backgroundSize: `${100 / dw}% ${100 / dh}%`, backgroundPosition: `${(DOOR[0] / (1 - dw)) * 100}% ${(DOOR[1] / (1 - dh)) * 100}%` }} />
+        {/* the room seen through the doorway: dark jamb, warm depth, firelight flicker, a floor line */}
+        <div className="lp-cabin-depth"><i className="lp-cabin-fire" /><i className="lp-cabin-floor" /></div>
+        <div className="lp-cabin-jamb" />
+        <div className="lp-cabin-leaf">
+          <div className="lp-cabin-door" style={{ backgroundImage: `url(${spriteUrl('cabin', 720)})`, backgroundSize: `${100 / dw}% ${100 / dh}%`, backgroundPosition: `${(DOOR[0] / (1 - dw)) * 100}% ${(DOOR[1] / (1 - dh)) * 100}%` }} />
+          <div className="lp-cabin-edge" />
+        </div>
       </div>
     </div>
   );
@@ -257,19 +263,14 @@ export default function CabinInterior() {
     const hero = root.current?.closest<HTMLElement>('#hero');
     if (!hero) return;
     hero.dataset.interior = 'closed';
-    const fine = window.matchMedia('(hover: hover) and (pointer: fine)');
-    // desktop: leaving the hero closes the room
-    const onLeave = (e: PointerEvent) => { if (e.pointerType === 'mouse' && fine.matches) { window.clearTimeout(intent.current); setRoom(false); } };
-    // anywhere outside the hero (tap / click) closes it
-    const onDown = (e: PointerEvent) => { if (openRef.current && !hero.contains(e.target as Node)) setRoom(false); };
+    // the room stays open until closed explicitly (close button, Escape); on touch, a tap clearly outside the hero also closes it
+    const onDown = (e: PointerEvent) => { if (openRef.current && e.pointerType !== 'mouse' && !hero.contains(e.target as Node)) setRoom(false); };
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape' && openRef.current) setRoom(false, true); };
-    hero.addEventListener('pointerleave', onLeave);
     document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey);
     // dev: ?room=1 opens it right away
     if (new URLSearchParams(location.search).get('room') === '1') window.setTimeout(() => setRoom(true), 600);
     return () => {
-      hero.removeEventListener('pointerleave', onLeave);
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey);
       window.clearTimeout(intent.current);
@@ -335,7 +336,7 @@ export default function CabinInterior() {
             <Room mode="port" />
             <div className="lp-int-vignette" />
             <button ref={closeBtn} type="button" className="lp-int-close" onClick={() => setRoom(false, true)}>
-              <span aria-hidden="true">←</span> Ra ngoài ngắm tuyết
+              <span aria-hidden="true" className="lp-int-close-x">✕</span> Ra ngoài ngắm tuyết
             </button>
           </>
         )}
