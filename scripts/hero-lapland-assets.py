@@ -898,7 +898,15 @@ def build_interior():
         for i, sl in enumerate(ndi.find_objects(lab)):
             hh, ww = sl[0].stop - sl[0].start, sl[1].stop - sl[1].start
             cy, cx = (sl[0].start + sl[0].stop) // 2, (sl[1].start + sl[1].stop) // 2
-            if 3 <= hh <= 22 and 3 <= ww <= 22 and abs(hh - ww) <= max(hh, ww) * 0.6:
+            # >= 9 px: the tiny white specks are highlights on baubles, not bulbs (08/12 painting)
+            if 9 <= max(hh, ww) and hh <= 22 and ww <= 22 and abs(hh - ww) <= max(hh, ww) * 0.6:
+                # and not sitting on a red / gold bauble (ring around it mostly bauble colour)
+                ring = np.zeros((h, w), np.uint8)
+                cv2.circle(ring, (cx, cy), int(max(hh, ww) * 1.6) + 6, 1, 4)
+                rh, rs, rv = (hsv[..., c][ring > 0] for c in range(3))
+                bauble = (((rh < 8) | (rh > 170)) & (rs > 120) & (rv > 90)).mean() + ((rh >= 10) & (rh < 30) & (rs > 90) & (rv > 150)).mean()
+                if bauble > 0.45:
+                    continue
                 lights.append([round(cx / w, 4), round(cy / h, 4), round(max(hh, ww) / w, 4)])
         # keep the dense strings (tree garlands): a light needs several neighbours within ~3 % of the width
         P = np.array([[u * w, v * h] for u, v, _ in lights]) if lights else np.zeros((0, 2))
