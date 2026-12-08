@@ -146,7 +146,7 @@ function Room({ mode }: { mode: Mode }) {
       <img
         src={`${BASE}/${a.key}-${a.art.widths[a.art.widths.length - 1]}.webp?v=${ver(a.key as never)}`}
         srcSet={a.art.widths.map((w) => `${BASE}/${a.key}-${w}.webp?v=${ver(a.key as never)} ${w}w`).join(', ')}
-        sizes={fromLand ? '150vw' : '100vw'}
+        sizes={fromLand ? '140vw' : '100vw'}
         alt=""
         draggable={false}
         className="block h-full w-full"
