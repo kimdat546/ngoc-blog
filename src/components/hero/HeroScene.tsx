@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { preload } from 'react-dom';
+import { watchHeroImages } from './heroImages';
 import { L, Placement, boxStyle, tuftStyle, widths, FRAME } from './layout';
 
 const BASE = '/images/hero';
@@ -57,6 +58,8 @@ const PETALS = 9;
 
 export default function HeroScene() {
   const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => (root.current ? watchHeroImages(root.current) : undefined), []);
 
   useEffect(() => {
     const el = root.current;
@@ -288,10 +291,6 @@ export default function HeroScene() {
           <div className="hero-grass origin-bottom landscape:hidden" style={tuftStyle(L.spiritPortrait)}><Img p={L.grass} /></div>
         </Plane>
       </div>
-      {/* soft shade behind the headline so it reads over white clouds */}
-      <div className="absolute inset-0 pointer-events-none bg-[radial-gradient(ellipse_40%_24%_at_22%_24%,rgba(14,38,62,0.3),transparent_70%)] portrait:bg-[radial-gradient(ellipse_90%_22%_at_35%_22%,rgba(14,38,62,0.32),transparent_70%)]" />
-      {/* extra shade at night (--night is set by the WebGL engine) */}
-      <div className="absolute inset-0 pointer-events-none opacity-[var(--night,0)] bg-[radial-gradient(ellipse_44%_28%_at_22%_24%,rgba(6,16,14,0.45),transparent_72%)] portrait:bg-[radial-gradient(ellipse_100%_24%_at_35%_22%,rgba(6,16,14,0.4),transparent_72%)]" />
       <div className="hero-grain" />
     </div>
   );

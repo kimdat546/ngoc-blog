@@ -9,6 +9,17 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  async headers() {
+    // Default for /public is "max-age=0, must-revalidate": every hero layer waited on the
+    // network again on each visit. File names carry no hash, so not immutable: fresh for a
+    // day, then shown from cache while the browser checks for a newer file.
+    return [
+      {
+        source: '/images/:dir(hero|forest)/:path*',
+        headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=2592000' }],
+      },
+    ];
+  },
 };
 
 export default nextConfig;
