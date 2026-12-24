@@ -39,7 +39,7 @@ const demo = doc(
   entry("styledText", { font: "handwriting", color: "moss", align: "center", size: "large", body: body("Mỗi ngày là một món quà") }),
   entry("styledText", { font: "notebook", color: "brown", align: "left", size: "normal", body: body("Viết như trong cuốn sổ tay nhỏ, giản dị và gần gũi.") }),
   entry("styledText", { font: "elegant", color: "forest", align: "center", size: "large", body: doc(p(t("Ở đâu có tình yêu, ở đó có sự sống", ["italic"]))) }),
-  entry("styledText", { font: "sans", color: "sage", align: "right", size: "small", body: body("— Font không chân, hiện đại, căn phải") }),
+  entry("styledText", { font: "sans", color: "sage", align: "right", size: "small", body: body("Font không chân, hiện đại, căn phải") }),
   entry("styledText", { font: "serif", color: "rose", align: "center", size: "normal", body: body("Font mặc định của blog, màu hồng nhẹ") }),
 ) as Document;
 

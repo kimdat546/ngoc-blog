@@ -8,6 +8,12 @@ export function formatDateVN(iso: string): string {
   return VN_DATE.format(d);
 }
 
+// Contentful readTime is free text ("15", "15 phút"…) -> "15 phút"; "" when there is no number.
+export function readMinutes(readTime: string | number | null | undefined): string {
+  const n = String(readTime ?? "").match(/\d+/)?.[0];
+  return n ? `${n} phút` : "";
+}
+
 // "ngocmy@gmail.com" -> "ng****@gmail.com"
 export function maskEmail(email: string): string {
   const at = email.indexOf("@");
