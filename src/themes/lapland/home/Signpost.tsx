@@ -6,22 +6,31 @@ import { Prop } from './props';
 
 const BAUBLES = ['#b3263a', '#d9a63c', '#24563f', '#c0263b', '#e3b14d'];
 
-/** String of fairy lights swagged across the top of the yard. */
+const SPAN = 350; // one swag of the string, between two nails
+const TOP = 5;
+const SAG = 88; // control point; the string itself hangs halfway down to it
+const LIGHTS = ['#ffd27a', '#ff8a7a', '#9fe0b4', '#fff1c4', '#ffb3c0'];
+
+/** String of fairy lights swagged across the top of the yard. Every socket sits on the curve of the string. */
 function YardLights() {
-  const n = 28;
+  const spans = 4;
+  const per = 7;
+  const bulbs = Array.from({ length: spans * per }, (_, i) => {
+    const t = ((i % per) + 0.5) / per;
+    // same quadratic curve as the path below
+    return { x: (Math.floor(i / per) + t) * SPAN, y: TOP + 2 * (1 - t) * t * (SAG - TOP) };
+  });
+  const wire = Array.from({ length: spans }, (_, k) => `${k ? '' : `M0 ${TOP}`}Q${(k + 0.5) * SPAN} ${SAG} ${(k + 1) * SPAN} ${TOP}`).join('');
   return (
-    <svg className="lp-yard-lights" viewBox="0 0 1400 70" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0 6 Q175 58 350 14 T700 14 T1050 14 T1400 6" fill="none" stroke="#23382c" strokeWidth="2" />
-      {Array.from({ length: n }, (_, i) => {
-        const x = (i + 0.5) * (1400 / n);
-        const seg = (x % 350) / 350;
-        const y = (x < 350 ? 6 : 14) + Math.sin(seg * Math.PI) * (x < 350 ? 46 : 38) + 6;
-        const col = ['#ffd27a', '#ff8a7a', '#9fe0b4', '#fff1c4', '#ffb3c0'][i % 5];
+    <svg className="lp-yard-lights" viewBox={`0 0 ${spans * SPAN} 70`} preserveAspectRatio="none" aria-hidden="true">
+      <path className="lp-yard-wire" d={wire} fill="none" strokeWidth="2" />
+      {bulbs.map(({ x, y }, i) => {
+        const col = LIGHTS[i % LIGHTS.length];
         return (
-          <g key={i}>
-            <rect x={x - 2} y={y - 7} width="4" height="5" fill="#23382c" />
-            <ellipse cx={x} cy={y + 2} rx="4.2" ry="6" fill={col} />
-            <circle className="lp-twinkle lp-bulb-glow" style={{ animationDelay: `${-(i * 0.37) % 3}s` }} cx={x} cy={y + 2} r="12" fill={col} opacity=".5" />
+          <g key={i} transform={`translate(${x} ${y.toFixed(1)})`}>
+            <circle className="lp-twinkle lp-bulb-glow" style={{ animationDelay: `${-(i * 0.37) % 3}s` }} cy="11" r="12" fill={col} opacity=".5" />
+            <ellipse cy="10.5" rx="4.2" ry="6" fill={col} />
+            <rect className="lp-yard-socket" x="-2.4" y="-1" width="4.8" height="6.5" rx="1" />
           </g>
         );
       })}

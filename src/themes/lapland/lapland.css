@@ -520,6 +520,11 @@ html[data-theme='christmas'] .btn-forest {
 .lp-yard-sun { position: absolute; right: 22%; top: 9%; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 236, 200, 0.95) 0 18%, rgba(255, 214, 170, 0.35) 40%, transparent 70%); }
 .lp-yard-stars { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s; }
 .lp-yard-lights { position: absolute; left: 50%; transform: translateX(-50%); top: 0; width: max(100%, 1100px); height: 70px; z-index: 3; pointer-events: none; overflow: visible; }
+.lp-yard-wire { stroke: #23382c; }
+.lp-yard-socket { fill: #23382c; }
+/* the dark string would vanish on the night sky and leave the bulbs floating */
+html[data-lp-sky='night'] .lp-yard-wire { stroke: #6f9079; }
+html[data-lp-sky='night'] .lp-yard-socket { fill: #6f9079; }
 .lp-bulb-glow { filter: blur(4px); }
 .lp-yard-spruce { position: absolute; bottom: 1.5rem; z-index: 1; height: clamp(260px, 34vw, 470px); width: auto; pointer-events: none; }
 .lp-yard-spruce.is-l { left: max(-60px, -3vw); }
@@ -892,6 +897,7 @@ html[data-lp-sky='night'] .lp-sp-pole { filter: brightness(0.86) drop-shadow(0 0
 /* signpost yard, compact (feedback 12/2026): boards zig-zag tighter on the poles, the gift sign stands beside them,
    spruces rise from the snow to the top edge of the section (the painting has no treetops, so they leave the frame) */
 .lp-yard { padding-top: clamp(3rem, 2rem + 3vw, 4.5rem); padding-bottom: 4.5rem; }
+@media (max-width: 767px) { .lp-yard { padding-top: 4.9rem; } } /* heading clear of the light string */
 .lp-yard .lp-signyard { margin-top: 1.2rem; flex-wrap: nowrap; gap: 2rem; }
 .lp-yard .lp-sp { padding: 5.6rem 0 3.4rem; }
 .lp-yard .lp-sp-boards { gap: 0; }
