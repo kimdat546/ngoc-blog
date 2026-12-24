@@ -19,7 +19,7 @@ export default function NotFound() {
       </div>
       <div className="t-only-christmas">
         <main className="container mx-auto px-6 pb-24 pt-36 text-center">
-          <p className="font-[family-name:var(--font-lp-script)] text-6xl text-lingonberry">404</p>
+          <p className="font-semibold text-6xl text-lingonberry">404</p>
           <h1 className="mt-3 text-3xl text-fjord">Trang này lạc vào bão tuyết rồi</h1>
           <p className="mx-auto mt-4 max-w-md text-lg text-ink">Có thể bài viết đã đổi chỗ. Mình cùng quay về căn nhà gỗ nha.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">

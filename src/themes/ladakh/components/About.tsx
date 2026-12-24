@@ -1,5 +1,4 @@
 import Link from "next/link";
-import Companion from "./Companion";
 import Signature from "./Signature";
 import { SHOW_ABOUT_PAGE } from "@/lib/siteConfig";
 
@@ -38,7 +37,6 @@ export default function About() {
                 )}
               </div>
             </div>
-            <Companion name="cat" width={84} className="-right-4 -top-14 hidden sm:block" />
           </div>
         </div>
       </div>

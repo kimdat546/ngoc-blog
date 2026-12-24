@@ -17,7 +17,6 @@ export default function NotFoundView() {
             <Link href="/" className="btn-forest">Về trang chủ</Link>
             <Link href="/posts" className="inline-flex items-center px-5 py-3 text-lg text-grass underline decoration-dashed underline-offset-4">Xem tất cả bài viết</Link>
           </div>
-          <Companion name="dragon" width={170} motion="drift" className="-bottom-12 -right-10" />
           <Companion name="spirit" width={40} className="-left-6 -top-10" />
         </div>
       </main>

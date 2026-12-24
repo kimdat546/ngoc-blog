@@ -53,7 +53,6 @@ export default function AboutPage() {
               </p>
               <Signature className="mt-8" />
             </div>
-            <Companion name="cat" width={80} className="-right-5 -top-14" />
           </article>
         </div>
 
