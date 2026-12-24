@@ -30,7 +30,7 @@ export default function Footer() {
           <p className="text-xl font-semibold leading-snug sm:text-2xl">Cảm ơn bạn đã ghé cuốn nhật ký đường xa này.</p>
           <p className="mt-2 text-base sm:text-lg">Cứ đi chậm thôi nha, từ từ rồi sẽ tới mà ^^</p>
           <nav aria-label="Liên kết cuối trang" className="mt-5">
-            <ul className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+            <ul className="flex flex-wrap justify-center gap-x-4 gap-y-2 text-[0.95rem] sm:gap-x-6 sm:text-base">
               <li><Link href="/" className={link}>Trang chủ</Link></li>
               <li><Link href="/posts" className={link}>Tất cả bài viết</Link></li>
               <li><Link href={ABOUT_HREF} className={link}>Về mình</Link></li>
@@ -38,7 +38,7 @@ export default function Footer() {
             </ul>
           </nav>
         </div>
-        <p className="lk-foot-copy text-center text-sm">© {year} My Forest Blog · vẽ bằng tình thương, gió và trăng</p>
+        <p className="lk-foot-copy text-center text-sm">© {year} My Forest Blog <span className="hidden sm:inline">· </span><span className="block sm:inline">vẽ bằng tình thương, gió và trăng</span></p>
       </div>
     </footer>
   );

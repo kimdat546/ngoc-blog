@@ -72,7 +72,8 @@ fore, fa = keyed("foreground-magenta")
 # leftover key colour between the golden leaves -> neighbouring leaf colour
 y0, y1, xa, xb = 430, 850, 2280, 2720
 t = fore[y0:y1, xa:xb]
-bad = ((t[..., 2] > t[..., 0] * 0.75) & (t.max(-1) > 105)).astype(np.uint8)
+leafy = cv2.blur(((t[..., 0] > t[..., 2] * 1.8) & (fa[y0:y1, xa:xb] > 0.9)).astype(np.float32), (41, 41)) > 0.45
+bad = ((t[..., 2] > t[..., 0] * 0.75) & (t.max(-1) > 105) & (fa[y0:y1, xa:xb] > 0.05) & leafy).astype(np.uint8)
 fore[y0:y1, xa:xb] = cv2.inpaint(t.astype(np.uint8), cv2.dilate(bad, np.ones((5, 5), np.uint8)), 5, cv2.INPAINT_TELEA)
 S = 0.86
 fore, fa = place(fore, fa, S, W - 2752 * S, 20 + (1 - S) * 1000)
@@ -85,15 +86,18 @@ fa = fa * np.clip((np.arange(W) - x0) / 260, 0, 1)[None, :]
 XL, XR = 1500, 1762
 top = lambda a, x: int(np.argmax(a[:, x] > 0.5))
 tl, tr = top(ga, XL), top(fore_top, XR)
+clean = gravel.copy()
 for x in range(XL, XR):
     u = (x - XL) / (XR - XL)
     y = tl + (tr - tl) * u * u * (3 - 2 * u) + 5 * np.sin(x * 0.045) * np.sin(np.pi * u)
     edge = np.clip(np.arange(HT) - y, 0, 1)
     ga[:, x] = edge
     k = np.clip(1 - np.abs(np.arange(HT) - y - 2) / 2.5, 0, 1)[:, None] * 0.8  # ink line like the painted ones
-    fill = np.arange(HT) < y + 40
-    gravel[fill, x] = gravel[min(HT - 1, int(y) + 60 + x % 7), x]
-    gravel[:, x] = gravel[:, x] * (1 - k) + np.float32([58, 50, 44]) * k
+    n = int(y) + 30  # under the new skyline: a copy of the gravel a little further down
+    q = min(1, u * 5)
+    gravel[:n, x] = clean[:n, x] * (1 - q) + clean[170:170 + n, x] * q
+    for layer in (gravel, fore):
+        layer[:, x] = layer[:, x] * (1 - k) + np.float32([58, 50, 44]) * k
     fa[:, x] *= edge
 ga[:, XR:] = 0
 
