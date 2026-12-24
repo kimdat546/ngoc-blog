@@ -6,7 +6,7 @@ import { Bow, Garland, Holly, SnowCap } from './xmas';
 
 const TILT = ['-1.2deg', '0.8deg', '-0.5deg', '1.1deg', '-0.9deg', '0.6deg'];
 
-/** One post as a photo in a thin pine frame hanging from red yarn. */
+/** One post as a photo in a thin deep-red frame hanging from red yarn. */
 export function FramedCard({ post, i }: { post: PostSummary; i: number }) {
   return (
     <li className="lp-frame-wrap" style={{ ['--tilt' as string]: TILT[i % TILT.length] }}>
