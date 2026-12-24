@@ -199,21 +199,18 @@ const options: Options = {
       }
 
       if (contentType === "blogPost") {
+        const excerpt = stripColorSyntax(fields.excerpt?.content?.[0] ? documentToPlainTextString(fields.excerpt.content[0]) : "");
         return (
-          <div className="my-8 p-6 bg-cream rounded-lg border-l-4 border-moss">
-            <h4 className="text-lg font-bold text-forest mb-2">
-              🍃 Related Post: {fields.title}
-            </h4>
-            <p className="text-sage mb-3">
-              {stripColorSyntax(fields.excerpt?.content?.[0] ? documentToPlainTextString(fields.excerpt.content[0]) : "")}
-            </p>
-            <Link
-              href={`/post/${fields.slug || node.data.target.sys.id}`}
-              className="text-moss hover:text-forest font-medium"
-            >
-              Đọc tiếp nè →
-            </Link>
-          </div>
+          // the whole box opens the post
+          <Link
+            href={`/post/${fields.slug || node.data.target.sys.id}`}
+            className="related-post group my-8 block cursor-pointer rounded-lg border-l-4 border-moss bg-cream p-6 transition-shadow duration-300 hover:shadow-md"
+          >
+            <span className="block text-lg font-bold text-forest group-hover:underline group-hover:underline-offset-4">
+              <span aria-hidden="true">🍃 </span>Related Post: {fields.title}
+            </span>
+            {excerpt && <span className="mt-2 block text-forest/80">{excerpt}</span>}
+          </Link>
         );
       }
 
