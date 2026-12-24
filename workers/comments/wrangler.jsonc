@@ -13,7 +13,22 @@
       "database_id": "3fd9ad77-caea-4ab0-9546-7a8c212dfc23",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  // Test copy for the preview site (ngoc-blog.hypercoding.dev): its own D1, so
+  // trying out comments there never touches the real blog. Deploy with --env preview.
+  "env": {
+    "preview": {
+      "send_email": [{ "name": "EMAIL" }],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "ngoc-blog-comments-preview",
+          "database_id": "a176f9b0-5dd9-428f-bc51-8b903b1c148c",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  }
   // Secrets (set with `npx wrangler secret put <NAME>`):
   //   API_SECRET        shared with the Next app (COMMENTS_API_SECRET)
   //   TURNSTILE_SECRET  secret key of the "ngoc-blog-comments" Turnstile widget

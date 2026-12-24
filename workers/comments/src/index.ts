@@ -29,6 +29,11 @@ interface NotifyInput {
   reply_to?: string | null;
 }
 
+interface ContactInput extends NotifyInput {
+  turnstile_token?: string;
+  remote_ip?: string | null;
+}
+
 const COLUMNS = "id, name, email, content, created_at";
 const NOTIFY_FROM = { name: "My Forest Blog", email: "blog@hypercoding.dev" };
 
@@ -126,6 +131,15 @@ async function notify(env: Env, input: NotifyInput) {
   return json({ ok: true, messageId });
 }
 
+// Contact form: same email as /notify, but the visitor's Turnstile token is checked first.
+// Unlike comments, a missing TURNSTILE_SECRET is an error: never email unverified visitors.
+async function contact(env: Env, input: ContactInput) {
+  if (!env.TURNSTILE_SECRET) return json({ error: "not_configured" }, 500);
+  const ok = await verifyTurnstile(input.turnstile_token, input.remote_ip, env.TURNSTILE_SECRET);
+  if (!ok) return json({ error: "turnstile_failed" }, 403);
+  return notify(env, input);
+}
+
 export default {
   async fetch(request, env): Promise<Response> {
     if (!isAuthorized(request, env.API_SECRET)) {
@@ -140,6 +154,16 @@ export default {
         return await notify(env, await request.json<NotifyInput>());
       } catch (err) {
         console.error("Notify error:", err);
+        return json({ error: "send_failed" }, 502);
+      }
+    }
+
+    if (url.pathname === "/contact") {
+      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+      try {
+        return await contact(env, await request.json<ContactInput>());
+      } catch (err) {
+        console.error("Contact error:", err);
         return json({ error: "send_failed" }, 502);
       }
     }
