@@ -53,12 +53,12 @@ html[data-tod='night'] .lk-stage .lk-night { display: block; }
   color: #4f4b57;
 }
 /* one tape for the whole theme */
-.washi.lk-tape { --tape: rgba(232, 196, 104, 0.8); }
+html[data-theme='ladakh'] .washi { --tape: rgba(232, 196, 104, 0.8); }
 .washi.lk-tape-tl { top: -0.55rem; left: -1.6rem; transform: rotate(-36deg); width: 6.5rem; z-index: 20; }
 .washi.lk-tape-br { top: -0.4rem; right: -1.7rem; transform: rotate(34deg); width: 6.5rem; z-index: 20; }
 .lk-taped { position: relative; z-index: 20; }
 .lk-taped .washi.lk-tape { width: 3rem; height: 1.05rem; top: -0.5rem; }
-.lk-polaroids { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(0.6rem, 2.4vw, 2.2rem); margin-top: 2rem; padding-inline: 0.75rem; }
+.lk-polaroids { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(0.6rem, 2.4vw, 2.2rem); margin-top: 2rem; padding-inline: 0.75rem; }
 .lk-keep { filter: drop-shadow(0 6px 6px rgba(60, 45, 25, 0.25)); transform-origin: 50% 10%; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .lk-keep:hover { animation: lk-flutter 0.9s ease-in-out; }
@@ -103,12 +103,17 @@ html[data-tod='night'] .lk-stage .lk-night { display: block; }
 .lk-ticket-pos { transform: rotate(-3deg); }
 .lk-stamp-pos { width: 76px; margin-top: 0.4rem; }
 .lk-leaf-pos { width: 62px; }
+.lk-mobile-only { width: 84px; }
 @media (min-width: 1024px) {
+  .lk-polaroids { display: grid; }
+  .lk-mobile-only { display: none; }
   .lk-stamp-pos { width: 84px; }
   .lk-leaf-pos { width: 74px; }
 }
 @media (max-width: 639px) {
   .lk-keepsakes { gap: 0.9rem; flex-wrap: nowrap; justify-content: space-between; margin-top: 2rem; }
+  .lk-keepsakes .lk-ticket { display: none; }
+  .lk-mobile-only { width: 72px; }
   .lk-stamp-pos { width: 64px; }
   .lk-leaf-pos { width: 52px; }
 }
@@ -189,8 +194,8 @@ html[data-tod='night'] .lk-cat-view { background-image: url('/images/hero-ladakh
 
 /* ---------- post page: text on the page itself, light paper day and night ---------- */
 html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) { --page-ink: #2b2b36; --page-muted: #4f4b57; --page-accent: #6a4e98; }
-html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) body.paper { background-color: #e4dccb; background-image: none; }
-html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) .nb-header { background-color: rgba(240, 233, 218, 0.94); }
+html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) body.paper { background-color: #ebe4d5; background-image: none; }
+html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) .nb-header { background-color: rgba(246, 240, 228, 0.94); }
 html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) :focus-visible { outline-color: #6a4e98; }
 
 /* ---------- footer: the painted valley ---------- */
@@ -210,6 +215,12 @@ html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) :focus-visible { ou
 html[data-tod='night'] .lk-foot-day, html:not([data-tod='night']) .lk-foot-night { display: none; }
 html[data-tod='night'] .lk-foot { background: #14264e; }
 .lk-foot-body { position: relative; height: 100%; padding-top: 5rem; padding-bottom: 1.1rem; display: flex; flex-direction: column; justify-content: space-between; text-shadow: 0 1px 8px rgba(10, 30, 70, 0.55); }
+.lk-foot-art::after { content: ''; position: absolute; inset: auto 0 0; height: 6rem; background: linear-gradient(transparent, rgba(240, 235, 222, 0.85) 65%); }
+html[data-tod='night'] .lk-foot-art::after { background: linear-gradient(transparent, rgba(24, 32, 66, 0.75) 65%); }
 .lk-foot-copy { color: #2b2b36; text-shadow: 0 0 6px rgba(235, 230, 215, 0.9); }
 html[data-tod='night'] .lk-foot-copy { color: #f3ecdb; text-shadow: 0 1px 6px rgba(10, 20, 50, 0.8); }
-@media (max-width: 640px) { .lk-foot-art img { object-position: 91% 100%; } }
+@media (max-width: 640px) {
+  .lk-foot { height: 44rem; }
+  .lk-foot-body { padding-top: 3.6rem; }
+  .lk-foot-art img { object-position: 91% 100%; }
+}

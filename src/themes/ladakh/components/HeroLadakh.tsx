@@ -88,7 +88,7 @@ export default function HeroLadakh() {
           </div>
           <span className="washi lk-tape lk-tape-tl" aria-hidden="true" />
           <span className="washi lk-tape lk-tape-br" aria-hidden="true" />
-          {/* four polaroids in an even row under the painting, never over it */}
+          {/* four polaroids in an even row under the painting (desktop), never over it */}
           <div className="lk-polaroids" aria-hidden="true">
             {POLAROIDS.map((p) => <Taped key={p.k} k={p.k} w={150} tilt={p.tilt} />)}
           </div>
@@ -109,6 +109,8 @@ export default function HeroLadakh() {
             <Ticket className="lk-ticket-pos" />
             <Taped k="stamp" w={84} className="lk-stamp-pos" tilt="6deg" />
             <Taped k="leaf" w={74} className="lk-leaf-pos" tilt="-10deg" />
+            <Taped k="pol-stupa" w={72} className="lk-mobile-only" tilt="3deg" />
+            <Taped k="pol-stars" w={72} className="lk-mobile-only" tilt="-4deg" />
           </div>
         </div>
       </div>
