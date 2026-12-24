@@ -27,14 +27,14 @@ export default function AboutPage() {
                 <img src="/images/hero/girl-440.webp" alt="Tranh vẽ Ngọc ngồi trên đồi cỏ" width={340} height={398} className="w-[85%] translate-y-[5%]" />
               </div>
             </div>
-            <figcaption className="pt-2 text-center font-hand text-xl text-[#4a4652]">Ngọc 🍀 trốn trong bụi hoa</figcaption>
+            <figcaption className="pt-2 text-center text-lg text-[#4a4652]">Ngọc 🍀 trốn trong bụi hoa</figcaption>
             <Companion name="pup" width={96} className="-bottom-6 -left-8" />
           </figure>
 
           <article className="sheet sheet-ruled relative px-8 pb-10 pt-10 sm:px-12" style={{ ["--tilt" as string]: "0.4deg" }}>
             <span className="washi washi-top" aria-hidden="true" />
             <div className="reading pl-6 text-ink">
-              <p className="font-hand text-2xl text-wisteria">trang đầu của cuốn sổ</p>
+              <p className="text-xl text-wisteria">trang đầu của cuốn sổ</p>
               <h1 className="text-4xl font-semibold sm:text-5xl">Về mình</h1>
               <p className="mt-6">
                 Chào bạn, mình là Ngọc. Mình là kiểu người đi chậm: nói chậm, nghĩ chậm, lớn lên cũng chậm. Câu cửa miệng của mình là
@@ -68,7 +68,7 @@ export default function AboutPage() {
                 <li key={l.title} className="sheet px-5 pb-6 pt-7 text-center" style={{ ["--tilt" as string]: `${l.tilt}deg` }}>
                   <span className="washi washi-top" style={{ ["--tape" as string]: l.tape, width: "4.5rem" }} aria-hidden="true" />
                   <Icon className="mx-auto size-10 text-wisteria" />
-                  <h3 className="mt-2 font-hand text-2xl text-ink">{l.title}</h3>
+                  <h3 className="mt-2 text-xl text-ink">{l.title}</h3>
                   <p className="mt-2 text-[0.95rem] leading-relaxed text-[#4a4652]">{l.text}</p>
                 </li>
               );

@@ -16,13 +16,13 @@ export default function About() {
                 <img src="/images/hero/girl-440.webp" alt="Tranh vẽ Ngọc ngồi dưới gốc tử đằng" width={300} height={352} loading="lazy" decoding="async" className="w-[82%] translate-y-[6%]" />
               </div>
             </div>
-            <figcaption className="pt-2 text-center font-hand text-lg text-[#4a4652]">Ngọc, dưới gốc tử đằng</figcaption>
+            <figcaption className="pt-2 text-center text-base text-[#4a4652]">Ngọc, dưới gốc tử đằng</figcaption>
           </figure>
 
           <div className="sheet sheet-ruled relative px-8 pb-8 pt-9 sm:px-12" style={{ ["--tilt" as string]: "0.6deg" }}>
-            <span className="pin" aria-hidden="true" />
+            <span className="washi washi-top" aria-hidden="true" />
             <div className="pl-6">
-              <p className="font-hand text-xl text-wisteria">về mình một chút</p>
+              <p className="text-lg text-wisteria">về mình một chút</p>
               <h2 id="about-title" className="text-3xl font-semibold text-ink">Chào bạn, mình là Ngọc</h2>
               <p className="mt-4 text-[1.05rem] leading-8 text-ink">
                 Một cô gái chậm rãi, hơi ngố và hay cười. Mình thích ngắm trăng sao, mê hoa tử đằng, nhớ những lá cờ Lungta bay trong gió,
@@ -32,7 +32,7 @@ export default function About() {
               <div className="mt-6 flex flex-wrap items-end justify-between gap-4">
                 <Signature />
                 {SHOW_ABOUT_PAGE && (
-                  <Link href="/about" className="font-hand text-xl text-grass underline decoration-dashed underline-offset-4 hover:text-wisteria">
+                  <Link href="/about" className="text-lg text-grass underline decoration-dashed underline-offset-4 hover:text-wisteria">
                     Đọc thêm về mình →
                   </Link>
                 )}
