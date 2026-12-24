@@ -1,5 +1,8 @@
 /* Theme "Sổ tay Ladakh" (html[data-theme="ladakh"]): the shared sketchbook base in globals.css + the Ladakh hero (.lk-*). */
 
+/* Everything clickable shows the hand cursor (Tailwind's preflight leaves buttons on "default") */
+html[data-theme='ladakh'] :is(a[href], button:not(:disabled), summary, [role='button'], select) { cursor: pointer; }
+
 /* ---------- Ladakh hero ("Sổ tay"): a painting taped onto the first page ---------- */
 .lk-hero { isolation: isolate; }
 /* WebGL canvas over the whole hero: painting inside the photo, Lungta across the top */
