@@ -26,7 +26,7 @@ const ALL_DECKS: Deck[] = [
     id: "la-thu-tu-khu-rung",
     name: "Lá thư từ khu rừng",
     note: "Lời nhắn dịu dàng cho ngày hôm nay",
-    back: "/images/messages/la-thu-tu-khu-rung.svg",
+    back: "/images/messages/la-thu-tu-khu-rung.webp",
     kind: "text",
     isDefault: true,
     cards: FOREST_CARDS,
