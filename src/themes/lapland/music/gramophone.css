@@ -41,7 +41,7 @@
   position: absolute; left: 50%; top: 100%; margin-top: 4px; transform: translateX(-50%);
   white-space: nowrap; padding: 2px 9px; border-radius: 999px;
   background: rgb(253 250 244 / 0.92); color: var(--lp-ink, #1d2a3a);
-  font-family: var(--font-lp-hand), 'Itim', cursive; font-size: 13px; line-height: 1.3;
+  font-family: var(--font-lp-body), sans-serif; font-size: 13px; line-height: 1.3;
   box-shadow: 0 2px 8px rgb(20 30 50 / 0.2);
 }
 
@@ -55,12 +55,12 @@
   box-shadow: 0 14px 40px rgb(14 27 46 / 0.35); border: 1px solid var(--lp-glacier, #a9c7dd);
   transform-origin: 0 100%;
 }
-.lp-picker-title { margin: 0 0 6px; font-family: var(--font-lp-hand), 'Itim', cursive; font-size: 17px; color: var(--lp-lingonberry, #b3262e); }
+.lp-picker-title { margin: 0 0 6px; font-family: var(--font-lp-body), sans-serif; font-size: 17px; color: var(--lp-lingonberry, #b3262e); }
 .lp-picker-recs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; }
 .lp-rec {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px;
   padding: 6px 4px 5px; border: 0; border-radius: 12px; background: transparent; cursor: pointer;
-  font-family: var(--font-lp-hand), 'Itim', cursive; color: inherit;
+  font-family: var(--font-lp-body), sans-serif; color: inherit;
   transition: background 0.2s;
 }
 .lp-rec:hover, .lp-rec:focus-visible { background: rgb(169 199 221 / 0.28); outline: none; }

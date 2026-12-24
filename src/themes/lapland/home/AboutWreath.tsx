@@ -40,7 +40,7 @@ export default function AboutWreath() {
             Tháng Mười Hai này, căn nhà của blog khoác áo Giáng sinh: tuyết, dây đèn lấp lánh, cây thông nhỏ với mấy món quà dưới gốc,
             và những đêm ngồi ngoài hiên với cốc ca cao chờ cực quang. Cứ tự nhiên như ở nhà nhé.
           </p>
-          <p className="lp-hand text-birch text-xl mt-5">— Ngọc &amp; bé cún, ôm bạn thật ấm ♥</p>
+          <p className="lp-hand text-birch text-xl mt-5">Ngọc &amp; bé cún, ôm bạn thật ấm ♥</p>
           <ul className="mt-6 flex flex-wrap gap-3">
             {TAGS.map((t, i) => <li key={t} className="lp-gift-tag" style={{ ['--r' as string]: `${((i % 3) - 1) * 1.5}deg` }}>{t}</li>)}
           </ul>

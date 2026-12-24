@@ -2,7 +2,8 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import type { PostSummary } from '@/lib/blogData';
 import { contentfulImageUrl } from '@/lib/gallery';
-import { formatDateVN } from '@/lib/format';
+import PostMeta from '@/components/PostMeta';
+import CategoryBadge from '../home/CategoryBadge';
 import { Bow, Garland, Holly } from '../home/xmas';
 import { Prop } from '../home/props';
 import SnowflakeDivider from '../blocks/SnowflakeDivider';
@@ -14,7 +15,6 @@ type Head = { title: string; category: string; categorySlug?: string; date: stri
 
 /** Christmas /post/[slug] frame: Christmas-card title area, body on paper, cosy comments, related posts as ornaments. */
 export default function XmasPost({ post, excerpt, body, comments, related }: { post: Head; excerpt: ReactNode; body: ReactNode; comments: ReactNode; related: PostSummary[] }) {
-  const rt = /^\d+$/.test((post.readTime ?? "").trim()) ? `${(post.readTime ?? "").trim()} phút đọc` : post.readTime;
   return (
     <div className="xp-page">
       <SkyPhase />
@@ -26,12 +26,10 @@ export default function XmasPost({ post, excerpt, body, comments, related }: { p
           <div className="xp-card">
             <Holly className="xp-card-holly" />
             <Holly className="xp-card-holly is-r" flip />
-            <Link href="/posts" className="xp-back">← Tất cả câu chuyện</Link>
-            <p className="lp-label xp-kicker">
-              ✦ {post.categorySlug ? <Link href={`/category/${post.categorySlug}`}>{post.category}</Link> : post.category}
-            </p>
+            <Link href="/posts" className="xp-back">← Trở về</Link>
+            <CategoryBadge name={post.category} slug={post.categorySlug} />
             <h1 className="xp-title xp-title-post">{post.title}</h1>
-            <p className="xp-meta lp-hand">{formatDateVN(post.date)} · {rt}</p>
+            <PostMeta date={post.date} readTime={post.readTime} className="xp-meta" />
             {post.image && (
               <div className="xp-hero-photo">
                 {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { PostSummary } from '@/lib/blogData';
 import { contentfulImageUrl } from '@/lib/gallery';
+import CategoryBadge from './CategoryBadge';
 import SledRunner from './SledRunner';
 import Snowfall from './Snowfall';
 
@@ -53,7 +54,7 @@ export default function AuroraNight({ posts }: { posts: PostSummary[] }) {
         <ul className="lp-ornaments">
           {posts.map((p, i) => (
             <li key={p.id} style={{ ['--cap' as string]: CAPS[i % CAPS.length], ['--drop' as string]: `${DROPS[i % 3]}rem`, ['--sw' as string]: `${-(i * 1.3)}s` }}>
-              <Link href={`/post/${p.slug}`} className="lp-ornament group">
+              <div className="lp-ornament group">
                 <span className="lp-orn-ribbon" aria-hidden="true" />
                 <span className="lp-orn-cap" aria-hidden="true" />
                 <span className="lp-orn-ball">
@@ -64,10 +65,10 @@ export default function AuroraNight({ posts }: { posts: PostSummary[] }) {
                   <span className="lp-orn-gloss" aria-hidden="true" />
                 </span>
                 <span className="lp-orn-tag">
-                  <span className="lp-label text-lantern">{p.category}</span>
-                  <span className="lp-title block text-lg text-white mt-1 leading-snug line-clamp-2">{p.title}</span>
+                  <CategoryBadge name={p.category} slug={p.categorySlug} />
+                  <span className="lp-title block text-lg text-white mt-2 leading-snug line-clamp-2"><Link href={`/post/${p.slug}`} className="lp-cover-link">{p.title}</Link></span>
                 </span>
-              </Link>
+              </div>
             </li>
           ))}
         </ul>
