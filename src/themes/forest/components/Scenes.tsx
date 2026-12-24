@@ -49,9 +49,7 @@ function rnd(i: number, k: number) {
 export function MeadowScene() {
   return (
     <Strip seed={5} label="Tranh: đồng cỏ đầy hoa dại dưới bầu trời nhiều mây" className="strip-hill">
-      <div className="strip-layer strip-sky" style={d(-18)} />
-      <div className="strip-layer strip-hills" style={d(-6)} />
-      <div className="strip-layer strip-grass" style={d(10)} />
+      <div className="strip-layer" style={d(-10)} />
     </Strip>
   );
 }

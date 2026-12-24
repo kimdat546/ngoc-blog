@@ -48,7 +48,7 @@ export default function AboutPage() {
       </div>
 
       <section className="container mx-auto mt-24 max-w-6xl px-5 sm:px-6" aria-labelledby="friends-title">
-        <SpreadHead kicker="trang ký họa · những người bạn trong rừng" title="Bạn đồng hành" id="friends-title" />
+        <SpreadHead kicker="những người bạn trong rừng" title="Bạn đồng hành" id="friends-title" />
         <div className="mt-14 grid items-center gap-14 lg:grid-cols-[22rem_1fr]">
           <CharacterSheet />
           <ul className="grid gap-x-10 gap-y-12 sm:grid-cols-2" data-motion>

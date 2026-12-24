@@ -52,7 +52,7 @@ export function CategoriesScene({ categories, counts }: { categories: Category[]
           </h2>
           <span className="vine-rule mt-2 block w-56" aria-hidden="true" />
           <p className="text-page-muted mt-5 text-[1.05rem] leading-relaxed">
-            Mỗi ngăn chuyện là một góc nhỏ trong khu rừng: bụi dương xỉ, chùm tử đằng, bầu trời sao… Chọn một góc rồi đi chậm thôi nha.
+            Mỗi ngăn chuyện là một góc nhỏ trong khu rừng: chiếc lá, cây nấm, hũ đom đóm… Chọn một góc rồi đi chậm thôi nha.
           </p>
         </div>
         <CategoryList items={list.map((c) => ({ id: c.id, slug: c.slug, name: c.name, count: counts[c.slug] }))} />
