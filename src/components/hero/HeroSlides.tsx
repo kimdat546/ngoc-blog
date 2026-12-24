@@ -6,12 +6,11 @@ import { useRef, useState, type ReactNode } from 'react';
 interface Art { day: string; night?: string }
 interface CloseUp { land: Art; port: Art; alt: string }
 
-/**
- * Second hero slide: the close-up of Ngọc, the pup, the spirit and the cat under the
- * wisteria (feedback #11). Waiting for the painting: put the files in
- * public/images/hero/ and fill this in. While it is null the hero is just the first scene.
- */
-const CLOSE_UP: CloseUp | null = null;
+const CLOSE_UP: CloseUp = {
+  land: { day: '/images/hero/closeup-land-day.webp', night: '/images/hero/closeup-land-night.webp' },
+  port: { day: '/images/hero/closeup-port-day.webp', night: '/images/hero/closeup-port-night.webp' },
+  alt: 'Ngọc cùng cún, mèo và bạn mặt gỗ dưới tán tử đằng',
+};
 
 const NAMES = ['Khu rừng', 'Cận cảnh'];
 
@@ -20,7 +19,7 @@ function Picture({ art, alt }: { art: CloseUp; alt: string }) {
     <picture className={art.land.night ? `hero-closeup-${tod}` : undefined}>
       <source media="(orientation: portrait)" srcSet={art.port[tod] ?? art.port.day} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={art.land[tod] ?? art.land.day} alt={alt} loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover object-bottom" />
+      <img src={art.land[tod] ?? art.land.day} alt={alt} loading="lazy" decoding="async" draggable={false} className="absolute inset-0 h-full w-full object-cover object-[75%_bottom] portrait:object-fill" />
     </picture>
   );
   return (

@@ -83,7 +83,7 @@ export const L = {
   // in from the right), so the ground characters regroup under the branch.
   girlPortrait: { key: 'girl', x: 1500, y: 1115 + 110 + 40 - GIRL_H, w: GIRL_W } as Placement,
   pupPortrait: { key: 'pup', x: 1345, y: 1115 + 110 - 100, w: PUP_W } as Placement,
-  spiritPortrait: { key: 'spirit', x: 1462, y: 1282 - SPIRIT_W * aspect('spirit'), w: SPIRIT_W } as Placement,
+  spiritPortrait: { key: 'spirit', x: 1460, y: 1252 - SPIRIT_W * aspect('spirit'), w: SPIRIT_W } as Placement,
 };
 
 /** Clip a copy of the grass to a small window in front of p (a tuft hiding its lower body). */
