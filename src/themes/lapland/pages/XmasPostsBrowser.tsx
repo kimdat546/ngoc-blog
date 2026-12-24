@@ -7,6 +7,7 @@ import { FramedCard } from '../home/FramedPosts';
 import XmasBand from './XmasBand';
 import Pager from '@/components/Pager';
 import { postsHref, usePostsPage } from '@/lib/usePostsPage';
+import { foldSearch } from '@/lib/hashtags';
 
 const TAG_COLORS = ['#b3263a', '#2f6b4a', '#c9932e', '#1f3a5a'];
 
@@ -30,7 +31,7 @@ export default function XmasPostsBrowser({ posts, categories }: { posts: PostSum
   const shown = useMemo(() => {
     let r = posts;
     if (cat) r = r.filter((p) => p.category === cat);
-    if (q) { const s = q.toLowerCase(); r = r.filter((p) => p.searchText?.includes(s)); }
+    if (q) { const s = foldSearch(q); r = r.filter((p) => p.searchText?.includes(s)); }
     return r;
   }, [posts, cat, q]);
   const pg = usePostsPage(shown);

@@ -7,6 +7,7 @@ import LadakhPostView from "@/themes/ladakh/views/PostView";
 import XmasPost from "@/themes/lapland/pages/XmasPost";
 import LaplandFooter from "@/themes/lapland/layout/LaplandFooter";
 import PostContent from "@/components/PostContent";
+import HashtagList from "@/components/hashtags/HashtagList";
 import PostDisclaimer from "@/components/PostDisclaimer";
 import CommentSection from "@/components/CommentSection";
 import YouTubeEmbed from "@/components/YouTubeEmbed";
@@ -171,7 +172,12 @@ export default async function PostPage({
         <XmasPost
           post={post}
           excerpt={excerpt}
-          body={<PostContent document={post.contentRichText} />}
+          body={
+            <>
+              <PostContent document={post.contentRichText} />
+              <HashtagList tags={post.hashtags} />
+            </>
+          }
           comments={
             <>
               <PostDisclaimer />

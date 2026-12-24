@@ -4,6 +4,7 @@ import type { BlogPost } from "@/lib/blogData";
 import PostDisclaimer from "@/components/PostDisclaimer";
 import CommentSection from "@/components/CommentSection";
 import PostContent from "@/components/PostContent";
+import HashtagList from "@/components/hashtags/HashtagList";
 import { contentfulImageUrl } from "@/lib/gallery";
 import { toPostSummary } from "@/lib/blogData";
 import Footer from "../components/Footer";
@@ -63,6 +64,7 @@ export default function PostView({ post, related, excerpt }: { post: BlogPost; r
             </div>
 
             <PostContent document={post.contentRichText} />
+            <HashtagList tags={post.hashtags} />
 
             <InkRule className="mx-auto mt-14 h-4 w-56 text-[#b9a5dc]" />
             <Signature className="mt-8" />
