@@ -51,7 +51,7 @@ html[data-lp-sky='night'] .xp-spruce { filter: brightness(.62) saturate(.8); }
 /* thread from the wire to the cap */
 .xp-tags > li::after { content: ''; position: absolute; top: 12px; left: 50%; width: 1.5px; height: 10px; margin-left: -.75px; background: #c9932e; }
 .xp-tag { --tag: #b3263a; position: relative; display: inline-flex; align-items: center; gap: .55rem; padding: .48rem 1.1rem .48rem .8rem;
-  background: #fffaf0; color: #3a2a1a; font-family: var(--font-lp-hand), cursive; font-size: 1.08rem; border-radius: 999px;
+  background: #fffaf0; color: #3a2a1a; font-family: var(--font-lp-body), sans-serif; font-size: 1.08rem; border-radius: 999px;
   border: 1.5px solid color-mix(in srgb, var(--tag) 45%, transparent);
   transform: rotate(var(--rot, 0deg)); transform-origin: 50% -10px; transition: transform .25s, background .2s, color .2s, box-shadow .2s;
   box-shadow: 0 3px 6px rgba(40, 30, 20, .14); }
@@ -87,7 +87,7 @@ html[data-lp-sky='night'] .xp-spruce { filter: brightness(.62) saturate(.8); }
 .xp-card .xp-back { position: absolute; left: 1.6rem; top: 1.2rem; font-size: .9rem; color: #2f6b4a; }
 .xp-card-holly { position: absolute; width: 74px; top: -22px; left: -18px; z-index: 2; }
 .xp-card-holly.is-r { left: auto; right: -18px; }
-.xp-meta { color: #8a5a2b; font-size: 1.1rem; }
+.xp-meta { color: #7a4d22; font-size: 1rem; justify-content: center; }
 .xp-hero-photo { margin: 1.5rem -.4rem 0; border-radius: 4px; overflow: hidden; aspect-ratio: 16/9; background: #e8eef4; }
 .xp-hero-photo img { width: 100%; height: 100%; object-fit: cover; }
 .xp-article { padding-top: 2.6rem; padding-bottom: 2rem; }
@@ -99,17 +99,28 @@ html[data-lp-sky='night'] .xp-spruce { filter: brightness(.62) saturate(.8); }
 .xp-comments-mittens { position: absolute; right: 6%; top: -34px; width: 74px; transform: rotate(8deg); }
 
 .xp-h2 { font-family: var(--font-lp-title), Georgia, serif; font-size: 1.9rem; text-align: center; color: #16263d; margin-bottom: 1.5rem; }
-.xp-ornaments { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem 2.6rem; list-style: none; padding: 0;
-  padding-top: .5rem; }
-.xp-ornaments > li { display: flex; flex-direction: column; align-items: center; width: 180px; }
-.xp-orn-string { display: none; }
-.xp-orn { display: flex; flex-direction: column; align-items: center; text-align: center; transform-origin: 50% -30px; }
+/* related posts hang from a spruce garland. Its swags are 220 px wide and one bow sits in the middle of the page,
+   so ornaments on a 220 px pitch land on the bows (odd count) or on the lowest point of a swag (even count).
+   --s = garland scale, --rope = where the ribbon is tied. */
+.xp-related { position: relative; padding-bottom: 4rem; overflow: hidden; --s: 1; --ball: 150px; }
+.xp-hang { position: relative; }
+.xp-hang .lp-garland { top: 0; }
+.xp-ornaments { --rope: 22px; position: relative; z-index: 3; display: flex; justify-content: center; list-style: none; padding: 0; }
+.xp-ornaments.is-n2 { --rope: 38px; }
+.xp-ornaments > li { flex: none; width: calc(220px * var(--s)); padding: calc(var(--rope) * var(--s)) 10px 0; display: flex; justify-content: center; }
+.xp-orn { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; padding-top: calc(var(--drop, 74px) * var(--s)); transform-origin: 50% 0; }
+/* the ribbon, from the garland down to the cap */
+.xp-orn::before { content: ''; position: absolute; top: 0; left: 50%; width: 4px; height: calc(var(--drop, 74px) * var(--s)); margin-left: -2px;
+  background: linear-gradient(90deg, #8e1b2c, #c22d43 50%, #8e1b2c); }
+.xp-ornaments:not(.is-n2) .xp-orn::before { top: 8px; height: calc(var(--drop, 74px) * var(--s) - 8px); }
+.xp-ornaments.is-n2 .xp-orn { --drop: 58px; }
+.xp-orn-bow { position: absolute; top: -8px; left: 50%; width: calc(44px * var(--s)); margin-left: calc(-22px * var(--s)); }
 @media (prefers-reduced-motion: no-preference) {
   html:not([data-quiet='1']) .xp-orn { animation: xp-swing 6s ease-in-out infinite; animation-delay: var(--d, 0s); }
 }
-@keyframes xp-swing { 0%, 100% { transform: rotate(-2.5deg); } 50% { transform: rotate(2.5deg); } }
+@keyframes xp-swing { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } }
 .xp-orn-cap { width: 26px; height: 14px; border-radius: 3px 3px 2px 2px; background: linear-gradient(90deg, #a77a22, #f0cf6e, #a77a22); }
-.xp-orn-ball { width: 150px; height: 150px; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 30% 30%, #e85a6c, #8d1a2c);
+.xp-orn-ball { width: var(--ball); height: var(--ball); flex: none; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 30% 30%, #e85a6c, #8d1a2c);
   box-shadow: 0 0 0 5px #b3263a, 0 10px 24px rgba(40, 20, 20, .3); position: relative; }
 .xp-ornaments > li:nth-child(3n+2) .xp-orn-ball { box-shadow: 0 0 0 5px #2f6b4a, 0 10px 24px rgba(20, 40, 20, .3); }
 .xp-ornaments > li:nth-child(3n) .xp-orn-ball { box-shadow: 0 0 0 5px #c9932e, 0 10px 24px rgba(40, 30, 10, .3); }
@@ -117,7 +128,7 @@ html[data-lp-sky='night'] .xp-spruce { filter: brightness(.62) saturate(.8); }
 .xp-orn-ball::after { content: ''; position: absolute; inset: 0; border-radius: 50%;
   background: radial-gradient(circle at 30% 26%, rgba(255, 255, 255, .55), transparent 28%); }
 .xp-orn:hover img { transform: scale(1.07); }
-.xp-orn-title { margin-top: .8rem; font-family: var(--font-lp-hand), cursive; font-size: 1.05rem; color: #1d2a3a; line-height: 1.3; }
+.xp-orn-title { margin-top: .8rem; font-family: var(--font-lp-body), sans-serif; font-size: 1.05rem; color: #1d2a3a; line-height: 1.3; }
 
 @media (max-width: 720px) {
   .xp-band { min-height: 0; padding: 84px 0 80px; }
@@ -128,8 +139,6 @@ html[data-lp-sky='night'] .xp-spruce { filter: brightness(.62) saturate(.8); }
   .xp-card { padding: 2.6rem 1.1rem 1.4rem; border-width: 6px; outline-offset: -12px; }
   .xp-card .xp-back { left: 1rem; top: .9rem; }
   .xp-card-holly { width: 54px; }
-  .xp-ornaments > li { width: 140px; }
-  .xp-orn-ball { width: 118px; height: 118px; }
 }
 
 /* band text: ink by day, snow-white by night (theme h1 colours must not win) */
@@ -145,9 +154,18 @@ html[data-lp-sky='night'] .xp-band .xp-kicker { color: #f0cf6e; }
   .xp-tags > li { flex: none; }
   .xp-tag { font-size: 1rem; }
 }
+@media (max-width: 639px) {
+  /* garland scale: 0.72 (lapland.css) for one or two posts, 0.5 so that three fit side by side */
+  .xp-related { --s: .72; --ball: 118px; }
+  .xp-related:has(.is-n3) { --s: .5; --ball: 86px; }
+  .xp-related:has(.is-n3) .lp-garland > svg { transform: scale(.5); transform-origin: top center; }
+  .xp-ornaments { --drop: 88px; }
+  .xp-ornaments > li { padding-left: 5px; padding-right: 5px; }
+  .is-n3 .xp-orn-title { font-size: .85rem; }
+}
 
 /* /posts pagination: little gold-capped baubles */
-.xp-pager { font-family: var(--font-lp-hand), cursive; font-size: 1.1rem; color: #3a2a1a; }
+.xp-pager { font-family: var(--font-lp-body), sans-serif; font-size: 1.1rem; color: #3a2a1a; }
 .xp-pager .pager-num { position: relative; background: #fffaf0; box-shadow: 0 0 0 2px #c9932e, 0 4px 10px rgba(60, 30, 10, .15); transition: transform .2s, background .2s; }
 .xp-pager .pager-num::before { content: ''; position: absolute; top: -6px; left: 50%; width: 12px; height: 6px; margin-left: -6px; border-radius: 2px 2px 0 0; background: linear-gradient(90deg, #a77a22, #f0cf6e, #a77a22); }
 .xp-pager .pager-num:hover { transform: translateY(-2px); }
@@ -156,7 +174,6 @@ html[data-lp-sky='night'] .xp-band .xp-kicker { color: #f0cf6e; }
 .xp-pager a.pager-step:hover { color: #b3263a; }
 
 /* comments in Christmas dress (shared CommentSection/CommentForm, restyled only here) */
-.xp-comments .comment-section > p:first-child { color: #b3263a; font-family: var(--font-lp-hand), cursive; }
 .xp-comments #comments-title { color: #16263d; font-family: var(--font-lp-title), Georgia, serif; }
 .xp-comments .scribble-underline {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6 C 40 2, 70 9, 110 5 S 170 3, 198 6' fill='none' stroke='%23b3263a' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M2 6 C 40 2, 70 9, 110 5 S 170 3, 198 6' fill='none' stroke='%232f6b4a' stroke-width='3' stroke-dasharray='8 10' stroke-linecap='round'/%3E%3C/svg%3E"); }
@@ -170,7 +187,7 @@ html[data-lp-sky='night'] .xp-band .xp-kicker { color: #f0cf6e; }
   background: repeating-linear-gradient(180deg, #b3263a 0 10px, #fffaf0 10px 13px, #2f6b4a 13px 23px, #fffaf0 23px 26px); }
 .xp-comments .comment-note:nth-child(3n+2)::before { background: #2f6b4a; }
 .xp-comments .comment-note:nth-child(3n)::before { background: #c9932e; }
-.xp-comments .comment-note .text-wisteria { color: #b3263a; font-family: var(--font-lp-hand), cursive; }
+.xp-comments .comment-note .text-wisteria { color: #b3263a; font-family: var(--font-lp-body), sans-serif; }
 .xp-comments .comment-note p + p { color: #1d2a3a; }
 /* the form: a gift card with a red ribbon */
 .xp-comments .comment-form-sheet { padding-top: 2.4rem; overflow: hidden; }

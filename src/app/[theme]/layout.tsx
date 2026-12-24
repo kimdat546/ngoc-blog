@@ -39,7 +39,7 @@ export async function generateMetadata({ params }: { params: Promise<{ theme: st
     theme === "christmas" ? "Mùa Giáng sinh ở My Forest Blog: chuyện nhỏ, ảnh đẹp và những đêm tuyết rơi bên căn nhà gỗ." : DESCRIPTION;
   const icons: Metadata["icons"] =
     theme === "christmas"
-      ? { icon: [{ url: "/lapland/icon.svg", type: "image/svg+xml" }, { url: "/lapland/favicon.ico", sizes: "48x48" }], apple: "/lapland/apple-icon.png" }
+      ? { icon: [{ url: "/lapland/icon.svg?v=2", type: "image/svg+xml" }, { url: "/lapland/favicon.ico?v=2", sizes: "48x48" }], apple: "/lapland/apple-icon.png?v=2" }
       : theme === "ladakh"
         ? { icon: [{ url: "/ladakh/icon.svg", type: "image/svg+xml" }], apple: "/ladakh/apple-icon.png" }
         : undefined;

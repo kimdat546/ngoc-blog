@@ -39,12 +39,11 @@ export default function XmasPostsBrowser({ posts, categories }: { posts: PostSum
 
   return (
     <div className="xp-page">
-      <XmasBand kicker="Góc đọc mùa Giáng sinh" title="Tất cả câu chuyện">
-        <p className="xp-sub">Mọi bài viết của Ngọc, xếp bên cây thông. Chọn một món quà mà mở nhé.</p>
+      <XmasBand kicker="Góc đọc mùa Giáng sinh" title="Tất cả bài viết">
         <label className="xp-search">
-          <span className="sr-only">Tìm bài viết</span>
+          <span className="sr-only">Tìm kiếm bài viết</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
-          <input type="search" placeholder="Tìm bài viết…" value={q} onChange={(e) => { setQ(e.target.value); pg.reset(); }} />
+          <input type="search" placeholder="Tìm kiếm bài viết" value={q} onChange={(e) => { setQ(e.target.value); pg.reset(); }} />
         </label>
       </XmasBand>
 

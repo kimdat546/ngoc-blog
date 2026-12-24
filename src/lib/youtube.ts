@@ -57,8 +57,10 @@ export function getEmbeddableYouTube(node: Inline) {
 
 // True when a paragraph contains a YouTube embed. The player is a <div>, which
 // can't live inside <p>, so such paragraphs must render as <div>.
-export function paragraphHasYouTubeEmbed(node: Block | Inline) {
-  return node.content.some(
-    (c) => c.nodeType === INLINES.HYPERLINK && getEmbeddableYouTube(c as Inline) !== null
+export function paragraphHasYouTubeEmbed(node: Block | Inline): boolean {
+  return node.content.some((c) =>
+    c.nodeType === INLINES.HYPERLINK
+      ? getEmbeddableYouTube(c as Inline) !== null
+      : "content" in c && paragraphHasYouTubeEmbed(c) // e.g. a link inside coloured text
   );
 }

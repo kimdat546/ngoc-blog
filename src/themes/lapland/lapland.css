@@ -25,6 +25,7 @@
 @layer base {
 /* Re-colour the forest pages (post, category, /posts) with the winter palette. */
 html[data-theme='christmas'] {
+  --font-hand: var(--font-lp-body), sans-serif; /* shared components' `font-hand` */
   --color-forest: var(--lp-fjord);
   --color-moss: var(--lp-lingonberry);
   --color-sage: #5f7d92;
@@ -67,7 +68,8 @@ html[data-theme='christmas'] .btn-forest {
 /* ------------------------------------------------------------------ type */
 .lp-title { font-family: var(--font-lp-title), Georgia, serif; font-weight: 600; }
 .lp-h2 { font-size: clamp(2rem, 1.4rem + 2.2vw, 3.1rem); line-height: 1.1; }
-.lp-hand { font-family: var(--font-lp-hand), 'Itim', cursive; }
+/* captions and notes (was a handwriting font until 12/2026) */
+.lp-hand { font-family: var(--font-lp-body), sans-serif; }
 .lp-label { font-family: var(--font-lp-title), Georgia, serif; font-weight: 600; font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; }
 .lp-brand { font-family: var(--font-lp-title), Georgia, serif; font-weight: 600; font-size: 1.3rem; letter-spacing: 0.005em; }
 
@@ -150,17 +152,13 @@ html[data-theme='christmas'] .btn-forest {
   width: min(36rem, 46%);
   color: #fff;
 }
-.lp-hero-copy::before {
-  content: ''; position: absolute; inset: -2.2rem -2.6rem; z-index: -1; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(14, 27, 46, calc(0.5 - var(--lp-night) * 0.2)), rgba(14, 27, 46, calc(0.3 - var(--lp-night) * 0.12)) 62%, transparent);
-  filter: blur(6px);
-}
 .lp-hero-kicker { color: var(--lp-frost); opacity: 0.95; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
 .lp-hero-title {
   font-family: var(--font-lp-title), Georgia, serif;
   font-weight: 600; font-size: clamp(2.6rem, 1.6rem + 3.6vw, 5rem); line-height: 1.02;
   color: #fff !important; margin-top: 0.4rem;
-  text-shadow: 0 2px 18px rgba(14, 27, 46, 0.55), 0 1px 2px rgba(14, 27, 46, 0.5);
+  /* just an edge: no blur wide enough to read as a dark patch on the sky (feedback #35) */
+  text-shadow: 0 0 2px rgba(20, 45, 80, 0.7), 0 1px 3px rgba(20, 45, 80, 0.6), 0 2px 7px rgba(20, 45, 80, 0.3);
 }
 .lp-hero-sub { margin-top: 1rem; font-size: clamp(1rem, 0.92rem + 0.3vw, 1.2rem); line-height: 1.55; text-shadow: 0 1px 8px rgba(14, 27, 46, 0.7); max-width: 32rem; }
 .lp-hero-actions { margin-top: 1.6rem; display: flex; flex-wrap: wrap; gap: 0.75rem; }
@@ -227,7 +225,7 @@ html[data-theme='christmas'] .btn-forest {
 }
 .lp-knit { display: block; color: inherit; }
 
-/* posts in thin pine frames hanging from red yarn */
+/* posts in thin deep-red frames hanging from red yarn */
 .lp-frame-wrap { position: relative; padding-top: 1.6rem; transform: rotate(var(--tilt, 0deg)); transition: transform 0.4s; }
 .lp-frame-wrap:hover { transform: rotate(0deg) translateY(-4px); }
 .lp-yarn { position: absolute; top: 0; left: 50%; width: 46%; height: 1.75rem; transform: translateX(-50%); pointer-events: none; }
@@ -242,8 +240,8 @@ html[data-theme='christmas'] .btn-forest {
 }
 .lp-frame {
   display: block; background: #fff; border-radius: 4px;
-  border: 9px solid var(--lp-wood);
-  border-image: linear-gradient(135deg, #cf9f72, var(--lp-wood) 40%, #a5774c 70%, #c99a6c) 1;
+  border: 9px solid #8e1b2c; /* deep Christmas red (feedback #31) */
+  border-image: linear-gradient(135deg, #9a2135, #8e1b2c 30%, #8e1b2c 70%, #7a1426) 1;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.05), 0 14px 28px rgba(31, 58, 90, 0.14);
 }
 .lp-frame-photo { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--lp-frost); }
@@ -263,7 +261,7 @@ html[data-theme='christmas'] .btn-forest {
 .lp-board {
   --rot: 0deg;
   position: relative; display: flex; align-items: center; gap: 0.55rem;
-  min-width: 13rem; padding: 0.6rem 2.2rem 0.6rem 0.8rem; color: #fff8ec; font-family: var(--font-lp-hand), cursive; font-size: 1.15rem;
+  min-width: 13rem; padding: 0.6rem 2.2rem 0.6rem 0.8rem; color: #fff8ec; font-family: var(--font-lp-body), sans-serif; font-size: 1.15rem;
   background: linear-gradient(180deg, #c49064, #a87547 60%, #956640);
   clip-path: polygon(0 0, calc(100% - 1.3rem) 0, 100% 50%, calc(100% - 1.3rem) 100%, 0 100%);
   transform: rotate(var(--rot)) translateX(1.3rem);
@@ -337,7 +335,7 @@ html[data-theme='christmas'] .btn-forest {
   border-top: 6px solid var(--lp-lingonberry);
 }
 .lp-field { display: flex; flex-direction: column; gap: 0.3rem; }
-.lp-field > span { font-family: var(--font-lp-hand), cursive; color: var(--lp-birch); font-size: 1.05rem; }
+.lp-field > span { font-family: var(--font-lp-body), sans-serif; color: var(--lp-birch); font-size: 1.05rem; }
 .lp-field input, .lp-field textarea {
   width: 100%; border: 0; border-bottom: 2px solid var(--lp-glacier); background: transparent; padding: 0.4rem 0.1rem; color: var(--lp-ink); font-size: 1rem;
 }
@@ -462,7 +460,6 @@ html[data-theme='christmas'] .btn-forest {
 /* ================================================================== hero: short handwritten title */
 @layer components {
 .lp-hero-copy { left: max(1.25rem, 6%); top: max(6.5rem, 14%); width: min(30rem, 40%); }
-.lp-hero-copy::before { inset: -2rem -2.4rem; }
 .lp-hero-title {
   font-family: var(--font-lp-script), 'Dancing Script', cursive !important; font-weight: 700;
   font-size: clamp(3.4rem, 2rem + 4.6vw, 6.4rem); line-height: 1.12; letter-spacing: 0.005em; margin-top: 0;
@@ -525,6 +522,11 @@ html[data-theme='christmas'] .btn-forest {
 .lp-yard-sun { position: absolute; right: 22%; top: 9%; width: 160px; height: 160px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 236, 200, 0.95) 0 18%, rgba(255, 214, 170, 0.35) 40%, transparent 70%); }
 .lp-yard-stars { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s; }
 .lp-yard-lights { position: absolute; left: 50%; transform: translateX(-50%); top: 0; width: max(100%, 1100px); height: 70px; z-index: 3; pointer-events: none; overflow: visible; }
+.lp-yard-wire { stroke: #23382c; }
+.lp-yard-socket { fill: #23382c; }
+/* the dark string would vanish on the night sky and leave the bulbs floating */
+html[data-lp-sky='night'] .lp-yard-wire { stroke: #6f9079; }
+html[data-lp-sky='night'] .lp-yard-socket { fill: #6f9079; }
 .lp-bulb-glow { filter: blur(4px); }
 .lp-yard-spruce { position: absolute; bottom: 1.5rem; z-index: 1; height: clamp(260px, 34vw, 470px); width: auto; pointer-events: none; }
 .lp-yard-spruce.is-l { left: max(-60px, -3vw); }
@@ -594,7 +596,7 @@ html[data-lp-sky='night'] .lp-board { box-shadow: 0 0 22px rgba(244, 196, 106, 0
 .lp-orn-ball { position: relative; display: block; width: min(240px, 70vw); aspect-ratio: 1; border-radius: 50%; overflow: hidden; border: 6px solid var(--cap); box-shadow: 0 0 0 2px #f0cf7a, 0 0 40px rgba(244, 196, 106, 0.35), 0 18px 30px rgba(0, 0, 0, 0.45); }
 .lp-orn-gloss { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, 0.55) 0 8%, rgba(255, 255, 255, 0.12) 22%, transparent 40%), radial-gradient(circle at 50% 50%, transparent 60%, rgba(10, 20, 36, 0.35)); pointer-events: none; }
 .lp-ornament:hover .lp-orn-ball { box-shadow: 0 0 0 2px #f0cf7a, 0 0 60px rgba(244, 196, 106, 0.6), 0 18px 30px rgba(0, 0, 0, 0.45); }
-.lp-orn-tag { margin-top: 1rem; padding: 0.7rem 1rem 0.8rem; border-radius: 0.8rem; background: rgba(14, 27, 46, 0.55); border: 1px solid rgba(240, 207, 122, 0.35); backdrop-filter: blur(4px); max-width: 290px; }
+.lp-orn-tag { margin-top: 1rem; padding: 0.7rem 1rem 0.8rem; border-radius: 0.8rem; background: rgba(14, 27, 46, 0.68); border: 1px solid rgba(240, 207, 122, 0.35); max-width: 290px; }
 .lp-holy-forest { position: absolute; left: 0; bottom: 0; width: 100%; height: 170px; z-index: 1; pointer-events: none; }
 .lp-holy .lp-sled-lane { z-index: 2; bottom: 6px; }
 @media (max-width: 767px) {
@@ -629,7 +631,7 @@ html[data-lp-sky='night'] .lp-ww-girl, html[data-lp-sky='night'] .lp-ww-poodle {
 html[data-lp-sky='night'] .lp-about { background: radial-gradient(circle at 20% 30%, rgba(244, 196, 106, 0.18), transparent 50%), var(--lp-snowpaper); }
 .lp-about-card { position: relative; padding: 2.2rem 2rem 2rem; border-radius: 18px; background: #fffdf8; border: 2px solid #ecd9b4; box-shadow: 0 0 0 8px #fffdf8, 0 0 0 10px #b3263a, 0 24px 44px rgba(31, 58, 90, 0.14); }
 .lp-about-holly { position: absolute; left: -22px; top: -24px; width: 70px; transform: rotate(-14deg); }
-.lp-gift-tag { position: relative; padding: 0.35rem 0.9rem 0.35rem 1.5rem; background: #f3e3c7; color: var(--lp-spruce); font-family: var(--font-lp-hand), cursive; font-size: 1rem; clip-path: polygon(0.7rem 0, 100% 0, 100% 100%, 0.7rem 100%, 0 50%); transform: rotate(var(--r)); }
+.lp-gift-tag { position: relative; padding: 0.35rem 0.9rem 0.35rem 1.5rem; background: #f3e3c7; color: var(--lp-spruce); font-family: var(--font-lp-body), sans-serif; font-size: 1rem; clip-path: polygon(0.7rem 0, 100% 0, 100% 100%, 0.7rem 100%, 0 50%); transform: rotate(var(--r)); }
 .lp-gift-tag::before { content: ''; position: absolute; left: 0.7rem; top: 50%; width: 0.4rem; height: 0.4rem; border-radius: 50%; transform: translateY(-50%); background: #fffdf8; box-shadow: 0 0 0 1px #b98a5e; }
 .lp-gift-tag:nth-child(2n) { background: #b3263a; color: #fff; }
 .lp-gift-tag:nth-child(3n) { background: #24563f; color: #fff; }
@@ -680,7 +682,7 @@ html[data-lp-sky='night'] .lp-wishes .lp-btn-outline { border-color: #fff; color
 .lp-foot-grid { display: grid; gap: 2.5rem; grid-template-columns: 1fr minmax(0, 30rem) 1fr; align-items: end; }
 .lp-foot-wish { text-align: center; display: flex; flex-direction: column; align-items: center; }
 .lp-foot-tree { width: 150px; filter: drop-shadow(0 0 24px rgba(244, 196, 106, 0.35)); }
-.lp-foot-line { margin-top: 1rem; font-family: var(--font-lp-hand), 'Itim', cursive; font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.1rem); line-height: 1.3; color: #fff; text-shadow: 0 0 18px rgba(244, 196, 106, 0.45); }
+.lp-foot-line { margin-top: 1rem; font-family: var(--font-lp-title), Georgia, serif; font-weight: 600; font-size: clamp(1.5rem, 1.1rem + 1.2vw, 2.1rem); line-height: 1.3; color: #fff; text-shadow: 0 0 18px rgba(244, 196, 106, 0.45); }
 .lp-foot-nav { justify-self: end; text-align: right; }
 .lp-foot-treewrap { position: relative; }
 @media (max-width: 767px) {
@@ -848,7 +850,7 @@ html[data-lp-sky='night'] .lp-wish-morebtn { border-color: #fff; color: #fff; }
 }
 .lp-sb.is-l .lp-sb-link { padding: 9% 8% 3% 18%; justify-content: flex-end; text-align: right; }
 .lp-sb-name {
-  font-family: var(--font-lp-hand), 'Itim', cursive; font-size: 1.28rem; line-height: 1.1; color: #33200f;
+  font-family: var(--font-lp-title), Georgia, serif; font-weight: 600; font-size: 1.06rem; line-height: 1.12; color: #33200f;
   text-shadow: 0 1px 0 rgba(255, 236, 205, 0.55), 0 0 1px rgba(58, 36, 20, 0.35); letter-spacing: 0.01em;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; mix-blend-mode: multiply;
 }
@@ -856,7 +858,7 @@ html[data-lp-sky='night'] .lp-wish-morebtn { border-color: #fff; color: #fff; }
 .lp-sb-link:focus-visible { outline: 3px solid var(--lp-lantern); outline-offset: 2px; }
 .lp-sb-tag {
   position: absolute; bottom: -0.85rem; min-width: 2.1rem; height: 1.45rem; padding: 0 0.45rem 0 1.05rem; z-index: 2; display: grid; place-items: center;
-  font-family: var(--font-lp-hand), 'Itim', cursive; font-size: 0.85rem; color: #6b1a26;
+  font-family: var(--font-lp-body), sans-serif; font-size: 0.85rem; color: #6b1a26;
   background: linear-gradient(170deg, #fff8ea, #f1dfbf); clip-path: polygon(0.45rem 0, 100% 0, 100% 100%, 0.45rem 100%, 0 50%);
   filter: drop-shadow(0 2px 2px rgba(55, 35, 20, 0.3)); transform: rotate(-6deg);
 }
@@ -897,6 +899,7 @@ html[data-lp-sky='night'] .lp-sp-pole { filter: brightness(0.86) drop-shadow(0 0
 /* signpost yard, compact (feedback 12/2026): boards zig-zag tighter on the poles, the gift sign stands beside them,
    spruces rise from the snow to the top edge of the section (the painting has no treetops, so they leave the frame) */
 .lp-yard { padding-top: clamp(3rem, 2rem + 3vw, 4.5rem); padding-bottom: 4.5rem; }
+@media (max-width: 767px) { .lp-yard { padding-top: 4.9rem; } } /* heading clear of the light string */
 .lp-yard .lp-signyard { margin-top: 1.2rem; flex-wrap: nowrap; gap: 2rem; }
 .lp-yard .lp-sp { padding: 5.6rem 0 3.4rem; }
 .lp-yard .lp-sp-boards { gap: 0; }
@@ -920,7 +923,7 @@ html[data-lp-sky='night'] .lp-sp-pole { filter: brightness(0.86) drop-shadow(0 0
   .lp-yard .lp-sp-mob .lp-sb.is-r { margin-left: calc(50% - 16px); }
   .lp-yard .lp-sp-mob .lp-sb.is-l { margin-left: calc(50% - var(--bw) + 16px); }
   .lp-yard .lp-sp-mob .lp-sb + .lp-sb { margin-top: -1.5rem; }
-  .lp-yard .lp-sp-mob .lp-sb-name { font-size: .98rem; }
+  .lp-yard .lp-sp-mob .lp-sb-name { font-size: .8rem; }
   .lp-yard-spruce { width: 120px; bottom: .5rem; }
   .lp-yard-spruce.is-l { left: -46px; } .lp-yard-spruce.is-r { right: -46px; }
 }
@@ -968,4 +971,18 @@ html[data-lp-sky='night'] .lp-wishes { background:
   linear-gradient(180deg, #13281f, #1b3326 55%, #2b2a1c); }
 html[data-lp-sky='night'] .lp-wish-hole { background: #1b3326; }
 html[data-lp-sky='night'] .lp-wish-glow { background: radial-gradient(circle, rgba(255, 190, 100, 0.48), transparent 62%); }
+}
+
+/* category pill + cards whose title link covers the whole card */
+@layer components {
+.lp-cat { position: relative; z-index: 2; display: inline-block; max-width: 100%; padding: 0.22rem 0.75rem; border-radius: 999px; font-size: 0.82rem; line-height: 1.4;
+  color: #1e4a3a; background: #e9f0e6; border: 1px solid rgba(30, 74, 58, 0.28); transition: background 0.2s, color 0.2s, border-color 0.2s; }
+a.lp-cat:hover { background: #8e1b2c; border-color: #8e1b2c; color: #fff; }
+.lp-holy .lp-cat { color: #f0cf7a; background: rgba(240, 207, 122, 0.12); border-color: rgba(240, 207, 122, 0.45); }
+.lp-holy a.lp-cat:hover { background: #f0cf7a; border-color: #f0cf7a; color: #1a2c26; }
+.lp-frame, .lp-ornament { position: relative; }
+/* no backdrop-filter / position on wrappers between the link and the card: they would shrink the click area */
+.lp-cover-link::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+.lp-cover-link:focus-visible { outline: none; }
+.lp-cover-link:focus-visible::after { outline: 3px solid #c9932e; outline-offset: 3px; }
 }

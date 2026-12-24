@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { documentToReactComponents, type Options } from "@contentful/rich-text-react-renderer";
+import type { Options } from "@contentful/rich-text-react-renderer";
+import { documentToPlainTextString } from "@contentful/rich-text-plain-text-renderer";
 import { BLOCKS, INLINES, MARKS, type Block, type Document, type Inline } from "@contentful/rich-text-types";
-import ScrollAutoplayVideo from "@/components/ScrollAutoplayVideo";
+import PostVideo from "@/components/PostVideo";
 import YouTubeEmbed from "@/components/YouTubeEmbed";
 import ImageGallery from "@/components/gallery/ImageGallery";
 import Callout, { toCalloutVariant } from "@/components/blocks/Callout";
@@ -16,12 +17,11 @@ import {
   type GalleryImage,
 } from "@/lib/gallery";
 import { getEmbeddableYouTube, paragraphHasYouTubeEmbed } from "@/lib/youtube";
-import { renderColoredText, stripColorSyntax } from "@/lib/textColor";
+import { renderRichText, stripColorSyntax } from "@/lib/textColor";
 
 // Rich-text renderer for a post body: styled built-in nodes/marks, embedded
 // assets (images, video, audio), galleries and custom content blocks.
 const options: Options = {
-  renderText: renderColoredText,
   renderMark: {
     [MARKS.CODE]: (text) => (
       <code className="px-1.5 py-0.5 rounded bg-cream text-[0.9em] font-mono text-forest">{text}</code>
@@ -115,7 +115,7 @@ const options: Options = {
 
       if (contentType.startsWith("video/")) {
         return (
-          <ScrollAutoplayVideo
+          <PostVideo
             src={assetUrl}
             type={contentType}
             caption={caption || undefined}
@@ -166,7 +166,7 @@ const options: Options = {
       if (contentType === "callout") {
         return (
           <Callout variant={toCalloutVariant(fields.variant)} title={fields.title}>
-            {fields.body && documentToReactComponents(fields.body, options)}
+            {fields.body && renderRichText(fields.body, options)}
           </Callout>
         );
       }
@@ -179,7 +179,7 @@ const options: Options = {
       if (contentType === "styledText") {
         return (
           <StyledText options={fields}>
-            {fields.body && documentToReactComponents(fields.body, options)}
+            {fields.body && renderRichText(fields.body, options)}
           </StyledText>
         );
       }
@@ -199,7 +199,7 @@ const options: Options = {
       }
 
       if (contentType === "blogPost") {
-        const excerpt = stripColorSyntax(fields.excerpt?.content?.[0]?.content?.[0]?.value || "");
+        const excerpt = stripColorSyntax(fields.excerpt?.content?.[0] ? documentToPlainTextString(fields.excerpt.content[0]) : "");
         return (
           // the whole box opens the post
           <Link
@@ -306,7 +306,7 @@ const options: Options = {
 export default function PostContent({ document }: { document: Document }) {
   return (
     <div className="text-lg leading-relaxed text-forest">
-      {documentToReactComponents(groupConsecutiveImages(document), options)}
+      {renderRichText(groupConsecutiveImages(document), options)}
     </div>
   );
 }

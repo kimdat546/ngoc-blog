@@ -800,7 +800,7 @@ function makeSleighBits(gl: WebGL2RenderingContext) {
     c.fillStyle = '#a8606e'; c.fillRect(0, 1, 64, 6);
     c.fillStyle = '#c98a95'; c.fillRect(0, 2, 64, 2);
   });
-  const hand = getComputedStyle(document.documentElement).getPropertyValue('--font-lp-hand').trim() || 'cursive';
+  const hand = getComputedStyle(document.documentElement).getPropertyValue('--font-lp-script').trim() || 'cursive';
   out.zz = mk(64, 64, (c) => {
     c.font = `56px ${hand}`; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.lineJoin = 'round'; c.lineWidth = 7; c.strokeStyle = 'rgba(31,58,90,0.85)'; c.strokeText('z', 32, 30);

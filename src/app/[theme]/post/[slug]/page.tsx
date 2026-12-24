@@ -11,9 +11,8 @@ import PostDisclaimer from "@/components/PostDisclaimer";
 import CommentSection from "@/components/CommentSection";
 import YouTubeEmbed from "@/components/YouTubeEmbed";
 import { getEmbeddableYouTube, paragraphHasYouTubeEmbed } from "@/lib/youtube";
-import { renderColoredText } from "@/lib/textColor";
+import { renderRichText } from "@/lib/textColor";
 import { getBlogPosts, getPostById, getPostBySlug, getRelatedPosts, toPostSummary } from "@/lib/blogData";
-import { documentToReactComponents } from "@contentful/rich-text-react-renderer";
 import { BLOCKS, INLINES, Block, Inline } from "@contentful/rich-text-types";
 import type { ReactNode } from "react";
 
@@ -104,8 +103,7 @@ export default async function PostPage({
     publisher: { "@type": "Organization", name: "My Forest Blog" },
   };
 
-  const excerpt = documentToReactComponents(post.excerptRichText, {
-              renderText: renderColoredText,
+  const excerpt = renderRichText(post.excerptRichText, {
               renderNode: {
                 [BLOCKS.PARAGRAPH]: (
                   node: Block | Inline,

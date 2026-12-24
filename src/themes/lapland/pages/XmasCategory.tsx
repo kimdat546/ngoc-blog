@@ -10,7 +10,7 @@ export default function XmasCategory({ category, parent, children, posts }: { ca
     <div className="xp-page">
       <XmasBand kicker="Chuyên mục" title={category.name}>
         <p className="xp-sub">
-          <Link href={parent ? `/category/${parent.slug}` : '/posts'} className="xp-back">← {parent ? parent.name : 'Tất cả câu chuyện'}</Link>
+          <Link href={parent ? `/category/${parent.slug}` : '/posts'} className="xp-back">← Trở về</Link>
           <span className="xp-dot">·</span>{posts.length} bài viết{children.length > 0 ? ` · ${children.length} chuyên mục con` : ''}
         </p>
       </XmasBand>
