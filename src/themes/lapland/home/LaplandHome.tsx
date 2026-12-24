@@ -10,6 +10,7 @@ import AboutWreath from './AboutWreath';
 import WishesWall from './WishesWall';
 import SkyPhase from './SkyPhase';
 import KnitBand from './KnitBand';
+import ContactSection from '@/components/contact/ContactSection';
 import LaplandFooter from '../layout/LaplandFooter';
 
 export default function LaplandHome({ posts, categories }: { posts: PostSummary[]; categories: Category[] }) {
@@ -37,6 +38,7 @@ export default function LaplandHome({ posts, categories }: { posts: PostSummary[
       <AuroraNight posts={favs} />
       <AboutWreath />
       <WishesWall />
+      <ContactSection theme="christmas" />
       <LaplandFooter />
     </main>
   );

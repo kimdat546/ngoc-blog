@@ -6,6 +6,7 @@ import CategoryFlags from '@/themes/ladakh/components/CategoryFlags';
 import LadakhAbout from '@/themes/ladakh/components/About';
 import LadakhFooter from '@/themes/ladakh/components/Footer';
 import LaplandHome from '@/themes/lapland/home/LaplandHome';
+import ContactSection from '@/components/contact/ContactSection';
 import { getBlogPosts, toPostSummary } from '@/lib/blogData';
 import { getCategories } from '@/lib/categoryData';
 import { SHOW_ABOUT_INLINE } from '@/lib/siteConfig';
@@ -26,6 +27,7 @@ export default async function Home({ params }: { params: Promise<{ theme: string
         <LadakhLatest posts={posts.slice(0, 6).map((p) => toPostSummary(p))} />
         <CategoryFlags categories={categories} />
         {SHOW_ABOUT_INLINE && <LadakhAbout />}
+        <ContactSection theme="ladakh" />
         <LadakhFooter />
       </main>
     );
@@ -38,6 +40,7 @@ export default async function Home({ params }: { params: Promise<{ theme: string
       <LatestPosts posts={posts.slice(0, 6).map((p) => toPostSummary(p))} />
       <CategoriesScene categories={categories} counts={counts} />
       {SHOW_ABOUT_INLINE && <AboutScene />}
+      <ContactSection theme="forest" />
       <Footer />
     </main>
   );
