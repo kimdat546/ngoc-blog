@@ -138,13 +138,15 @@ async function contact(env: Env, input: ContactInput) {
   if (!env.TURNSTILE_SECRET) return json({ error: "not_configured" }, 500);
   const ok = await verifyTurnstile(input.turnstile_token, input.remote_ip, env.TURNSTILE_SECRET);
   if (!ok) return json({ error: "turnstile_failed" }, 403);
+  // Test copy: the form works, but nobody gets an email.
+  if (env.OPEN_PREVIEW === "1") return json({ ok: true });
   return notify(env, input);
 }
 
 export default {
   async fetch(request, env): Promise<Response> {
     // The test copy (wrangler env "preview") has no shared secret: every write needs a valid
-    // Turnstile token, /notify is closed and visitors' emails are never returned.
+    // Turnstile token, no email is ever sent and visitors' emails are never returned.
     const open = env.OPEN_PREVIEW === "1";
     if (open ? !env.TURNSTILE_SECRET : !isAuthorized(request, env.API_SECRET)) {
       return json({ error: "Unauthorized" }, 401);
