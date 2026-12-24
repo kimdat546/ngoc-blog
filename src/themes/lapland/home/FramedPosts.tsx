@@ -17,6 +17,7 @@ export function FramedCard({ post, i }: { post: PostSummary; i: number }) {
       <Holly className="lp-frame-holly" flip={i % 2 === 1} />
       {/* the title link covers the whole card; the category badge sits above it */}
       <div className="lp-frame group">
+        <CategoryBadge name={post.category} slug={post.categorySlug} className="lp-cat-corner" />
         <div className="lp-frame-photo">
           {post.image ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -26,8 +27,7 @@ export function FramedCard({ post, i }: { post: PostSummary; i: number }) {
           )}
         </div>
         <div className="px-4 pt-3 pb-4">
-          <CategoryBadge name={post.category} slug={post.categorySlug} />
-          <h3 className="lp-title text-xl text-fjord leading-snug mt-2 line-clamp-2"><Link href={`/post/${post.slug}`} className="lp-cover-link">{post.title}</Link></h3>
+          <h3 className="lp-title text-xl text-fjord leading-snug line-clamp-2"><Link href={`/post/${post.slug}`} className="lp-cover-link">{post.title}</Link></h3>
           <p className="text-sm text-ink/75 mt-2 line-clamp-3">{post.excerpt}</p>
           <PostMeta date={post.date} readTime={post.readTime} className="text-sm text-birch mt-3" />
         </div>

@@ -40,7 +40,7 @@ export default function XmasPostsBrowser({ posts, categories }: { posts: PostSum
 
   return (
     <div className="xp-page">
-      <XmasBand kicker="Góc đọc mùa Giáng sinh" title="Tất cả bài viết">
+      <XmasBand title="Tất cả bài viết">
         <label className="xp-search">
           <span className="sr-only">Tìm kiếm bài viết</span>
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5 21 21" /></svg>
@@ -50,7 +50,7 @@ export default function XmasPostsBrowser({ posts, categories }: { posts: PostSum
 
       <div className="container mx-auto px-5 sm:px-6 pb-16">
         {categories.length > 0 && (
-          <ul className="xp-tags" aria-label="Chuyên mục">
+          <ul className="xp-tags" aria-label="Danh mục">
             {[null, ...categories].map((c, i) => {
               const on = c ? cat === c.name : cat === null;
               return (
