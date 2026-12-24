@@ -13,7 +13,7 @@ export default function CategoryFlags({ categories }: { categories: Category[] }
     <section className="defer-render py-12 sm:py-16" aria-labelledby="flags-title">
       <div className="container mx-auto px-5 sm:px-6 text-center">
         <SectionTitle kicker="gửi lời theo gió">
-          <span id="flags-title">Những ngăn trong sổ</span>
+          <span id="flags-title">Để gió đọc lời cầu nguyện</span>
         </SectionTitle>
         <p className="text-page-muted mx-auto mt-4 max-w-xl">
           Người ta gửi lời cầu nguyện vào cờ Lungta để gió mang đi. Mỗi lá cờ ở đây là một ngăn chuyện nhỏ của mình.
