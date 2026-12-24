@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Options } from "@contentful/rich-text-react-renderer";
 import { documentToPlainTextString } from "@contentful/rich-text-plain-text-renderer";
 import { BLOCKS, INLINES, MARKS, type Block, type Document, type Inline } from "@contentful/rich-text-types";
-import ScrollAutoplayVideo from "@/components/ScrollAutoplayVideo";
+import PostVideo from "@/components/PostVideo";
 import YouTubeEmbed from "@/components/YouTubeEmbed";
 import ImageGallery from "@/components/gallery/ImageGallery";
 import Callout, { toCalloutVariant } from "@/components/blocks/Callout";
@@ -115,7 +115,7 @@ const options: Options = {
 
       if (contentType.startsWith("video/")) {
         return (
-          <ScrollAutoplayVideo
+          <PostVideo
             src={assetUrl}
             type={contentType}
             caption={caption || undefined}

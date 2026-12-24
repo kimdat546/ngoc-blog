@@ -46,7 +46,7 @@ All blog data flows through `src/lib/blogData.ts`, which wraps the Contentful De
 - Client components get `PostSummary` objects (`toPostSummary`), not full `BlogPost`s, to keep rich-text documents out of the client payload. `/posts` passes a lowercased `searchText` (title + excerpt + content) for search.
 - Categories (`src/lib/categoryData.ts`) are parent/child. `getMenuCategories()` returns top-level categories with `showInMenu`, sorted by `menuOrder`, each with its `children`.
 
-When rendering post bodies, prefer the `*RichText` fields with `@contentful/rich-text-react-renderer`, not the plain-text strings. The post page's renderer handles embedded Contentful video (`ScrollAutoplayVideo`) / audio and turns bare YouTube links (link text == URL) into `YouTubeEmbed`.
+When rendering post bodies, prefer the `*RichText` fields with `@contentful/rich-text-react-renderer`, not the plain-text strings. The post page's renderer handles embedded Contentful video (`PostVideo`) / audio and turns bare YouTube links (link text == URL) into `YouTubeEmbed`.
 
 ### Themes (forest · ladakh · christmas) and the theme picker
 
