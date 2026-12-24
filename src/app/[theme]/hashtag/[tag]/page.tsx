@@ -5,7 +5,8 @@ import { getBlogPosts, getPostsByHashtag, toPostSummary } from "@/lib/blogData";
 import { hashtagHref, hashtagKey } from "@/lib/hashtags";
 import { isTheme } from "@/themes/registry";
 
-// Prebuilt at deploy, refreshed at most every 10 minutes (and via /api/revalidate). New tags render on first visit.
+// Tags known at deploy are prebuilt and refreshed at most every 10 minutes (and via /api/revalidate).
+// Newer tags work at once but are rendered per visit until the next deploy.
 export const revalidate = 600;
 
 type Params = { params: Promise<{ theme: string; tag: string }> };
