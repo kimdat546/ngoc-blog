@@ -8,6 +8,7 @@ declare global {
     API_SECRET?: string;
     TURNSTILE_SECRET?: string;
     NOTIFY_TO?: string;
+    OPEN_PREVIEW?: string; // "1" only in wrangler env "preview"
   }
 }
 
@@ -74,7 +75,7 @@ async function listComments(env: Env, postSlug: string) {
   )
     .bind(postSlug)
     .all();
-  return json({ comments: results });
+  return json({ comments: env.OPEN_PREVIEW === "1" ? results.map((c) => ({ ...c, email: null })) : results });
 }
 
 async function createComment(env: Env, input: CommentInput) {
@@ -142,11 +143,15 @@ async function contact(env: Env, input: ContactInput) {
 
 export default {
   async fetch(request, env): Promise<Response> {
-    if (!isAuthorized(request, env.API_SECRET)) {
+    // The test copy (wrangler env "preview") has no shared secret: every write needs a valid
+    // Turnstile token, /notify is closed and visitors' emails are never returned.
+    const open = env.OPEN_PREVIEW === "1";
+    if (open ? !env.TURNSTILE_SECRET : !isAuthorized(request, env.API_SECRET)) {
       return json({ error: "Unauthorized" }, 401);
     }
 
     const url = new URL(request.url);
+    if (open && url.pathname === "/notify") return json({ error: "Not found" }, 404);
 
     if (url.pathname === "/notify") {
       if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);

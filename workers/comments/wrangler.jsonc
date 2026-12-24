@@ -18,6 +18,7 @@
   // trying out comments there never touches the real blog. Deploy with --env preview.
   "env": {
     "preview": {
+      "vars": { "OPEN_PREVIEW": "1" },
       "send_email": [{ "name": "EMAIL" }],
       "d1_databases": [
         {
