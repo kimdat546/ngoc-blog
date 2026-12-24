@@ -44,9 +44,8 @@ export default function CommentSection({ postSlug, postId, postTitle }: Props) {
 
   return (
     <section aria-labelledby="comments-title" className="comment-section">
-      <p className="text-page-accent font-hand text-xl">để lại đôi dòng</p>
       <h2 id="comments-title" className="text-page text-3xl font-semibold">
-        <span className="scribble-underline">Lời nhắn</span>
+        Lời nhắn
       </h2>
       <p className="text-page-muted mt-3 mb-8" aria-live="polite">
         {loading
@@ -66,11 +65,11 @@ export default function CommentSection({ postSlug, postId, postTitle }: Props) {
               <li
                 key={c.id}
                 className="comment-note sheet px-5 pb-5 pt-5 sm:px-7"
-                style={{ ['--tilt' as string]: `${i % 2 ? 0.5 : -0.5}deg`, backgroundColor: i % 3 === 1 ? '#f3ecf9' : i % 3 === 2 ? '#eef4e6' : undefined }}
+                style={{ ['--tilt' as string]: `${i % 2 ? 0.5 : -0.5}deg`, backgroundColor: i % 3 === 1 ? 'var(--note-a, #f3ecf9)' : i % 3 === 2 ? 'var(--note-b, #eef4e6)' : undefined }}
               >
                 <p className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="font-hand text-xl text-wisteria">{who}</span>
-                  <span className="text-sm text-[#5a5562]">{date}</span>
+                  <span className="text-sm text-[color:var(--note-muted,#5a5562)]">{date}</span>
                 </p>
                 <p className="mt-2 whitespace-pre-wrap leading-relaxed text-ink">{c.content}</p>
               </li>

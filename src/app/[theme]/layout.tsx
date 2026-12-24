@@ -20,16 +20,16 @@ export function generateStaticParams() {
 }
 
 // Runs before paint: day/night tone from real Asia/Ho_Chi_Minh time (?t=HH:MM to preview,
-// same as the hero) + remembered reading mode. Also restores a theme choice kept only in
+// same as the hero). Clears the old reading-mode flag (its button is gone). Also restores a theme choice kept only in
 // localStorage (cookie cleared/expired) by re-setting the cookie and reloading once.
-const TONE_SCRIPT = `(function(){try{var d=document.documentElement,q=new URLSearchParams(location.search).get("t"),h,m=0;if(q&&/^\\d{1,2}(:\\d{2})?$/.test(q)){q=q.split(":");h=+q[0];m=+(q[1]||0)}else{q=new Intl.DateTimeFormat("en-GB",{hour:"numeric",minute:"numeric",hourCycle:"h23",timeZone:"Asia/Ho_Chi_Minh"}).format(new Date()).split(":");h=+q[0];m=+q[1]}d.dataset.tod=(h>=18||h<6)?"night":"day";var x=h*60+m;d.dataset.sky=(h>=18||h<6)?"night":(x>=990||x<405)?"golden":"day";if(localStorage.getItem("quiet")==="1"&&d.dataset.theme!=="christmas")d.dataset.quiet="1";var s=localStorage.getItem("${THEME_STORAGE_KEY}"),c=document.cookie.match(/(?:^|; )${THEME_COOKIE}=([^;]*)/);if(c&&!s)localStorage.setItem("${THEME_STORAGE_KEY}",c[1]);if(s&&!c&&/^(${THEMES.join("|")})$/.test(s)&&!sessionStorage.getItem("theme-sync")){sessionStorage.setItem("theme-sync","1");document.cookie="${THEME_COOKIE}="+s+"; path=/; max-age=31536000; samesite=lax";if(s!==d.dataset.theme){d.style.visibility="hidden";location.reload()}}}catch(e){}})()`;
+const TONE_SCRIPT = `(function(){try{var d=document.documentElement,q=new URLSearchParams(location.search).get("t"),h,m=0;if(q&&/^\\d{1,2}(:\\d{2})?$/.test(q)){q=q.split(":");h=+q[0];m=+(q[1]||0)}else{q=new Intl.DateTimeFormat("en-GB",{hour:"numeric",minute:"numeric",hourCycle:"h23",timeZone:"Asia/Ho_Chi_Minh"}).format(new Date()).split(":");h=+q[0];m=+q[1]}d.dataset.tod=(h>=18||h<6)?"night":"day";var x=h*60+m;d.dataset.sky=(h>=18||h<6)?"night":(x>=990||x<405)?"golden":"day";localStorage.removeItem("quiet");var s=localStorage.getItem("${THEME_STORAGE_KEY}"),c=document.cookie.match(/(?:^|; )${THEME_COOKIE}=([^;]*)/);if(c&&!s)localStorage.setItem("${THEME_STORAGE_KEY}",c[1]);if(s&&!c&&/^(${THEMES.join("|")})$/.test(s)&&!sessionStorage.getItem("theme-sync")){sessionStorage.setItem("theme-sync","1");document.cookie="${THEME_COOKIE}="+s+"; path=/; max-age=31536000; samesite=lax";if(s!==d.dataset.theme){d.style.visibility="hidden";location.reload()}}}catch(e){}})()`;
 
 const DESCRIPTION =
   "Góc nhỏ của Ngọc: những câu chuyện chậm rãi về gió, trăng, hoa tử đằng, những chuyến đi và hành trình thương lấy chính mình.";
 const TITLES: Record<ThemeId, string> = {
-  forest: "My Forest Blog — sổ tay trong rừng của Ngọc",
-  ladakh: "My Forest Blog — nhật ký trên đường của Ngọc",
-  christmas: "My Forest Blog — Giáng sinh an lành",
+  forest: "My Forest Blog: sổ tay trong rừng của Ngọc",
+  ladakh: "My Forest Blog: nhật ký trên đường của Ngọc",
+  christmas: "My Forest Blog: Giáng sinh an lành",
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ theme: string }> }): Promise<Metadata> {
@@ -72,7 +72,7 @@ export default async function RootLayout({
           <>
             <link rel="preconnect" href="https://fonts.googleapis.com" />
             <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-            <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Source+Serif+4:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+            <link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
           </>
         )}
         <link href="https://resource.trickle.so/vendor_lib/unpkg/lucide-static@0.516.0/font/lucide.css" rel="stylesheet" />

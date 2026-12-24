@@ -25,7 +25,7 @@
   --color-peach-ink: #94462f;
   --color-night: #1f2b47;
   --color-sheet: #fbf7ee;
-  --font-hand: 'Patrick Hand', 'Comic Sans MS', cursive;
+  --font-hand: 'Source Serif 4', Georgia, serif; /* no handwriting font any more (12/2026); kept so font-hand/var(--font-hand) resolve to the site serif */
 
   /* Christmas theme (src/themes/lapland). Keep in sync with --lp-* in lapland.css.
      --color-ink is overridden under html[data-theme='christmas'] there. */
@@ -76,6 +76,10 @@
     font-family: 'Source Serif 4', Georgia, serif;
     font-weight: 700;
   }
+
+  /* Anything clickable shows the hand (Tailwind v4 leaves buttons on the arrow) */
+  a[href], button:not(:disabled), [role='button'], summary, select, label[for],
+  input:is([type='submit'], [type='button'], [type='checkbox'], [type='radio']) { cursor: pointer; }
 
   :focus-visible {
     outline: 2px dashed #6a4e98;
@@ -421,6 +425,11 @@ a.sheet:hover, .sheet-hover:hover {
   box-shadow: 1px 3px 3px rgba(0, 0, 0, 0.3);
   z-index: 3;
 }
+
+/* Date + reading time (components/PostMeta.tsx) */
+.post-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.9rem; }
+.post-meta-read { display: inline-flex; align-items: center; gap: 0.35em; white-space: nowrap; }
+.post-meta-read svg { width: 1em; height: 1em; flex: none; }
 
 /* Clipped photo inside a card */
 .photo-frame {
