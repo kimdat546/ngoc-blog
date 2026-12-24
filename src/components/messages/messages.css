@@ -1,0 +1,83 @@
+/* "Thông điệp hôm nay": forest/moss come from the palette (remapped by the Christmas theme). */
+.dm { --dm-ink: var(--color-forest); --dm-soft: color-mix(in srgb, var(--color-forest) 86%, #fff); --dm-btn: var(--color-moss); position: relative; z-index: 2; max-width: 77rem; margin: 0 auto; padding: 8rem 1.25rem 5rem; text-align: center; }
+html[data-theme='christmas'] .dm { --dm-soft: var(--color-soft-brown); }
+/* forest + ladakh turn the page paper dark at night: follow their page text colours */
+html[data-tod='night']:not([data-theme='christmas']) .dm { --dm-ink: var(--page-ink); --dm-soft: var(--page-muted); }
+.dm-title { color: var(--dm-ink); font-size: clamp(1.85rem, 5vw, 3rem); line-height: 1.15; }
+.dm-intro { max-width: 39rem; min-height: 5em; margin: 0.8rem auto 0; font-size: 1.08rem; line-height: 1.65; color: var(--dm-soft); opacity: 0; }
+.dm-intro[data-ready='true'] { opacity: 1; transition: opacity 0.8s; }
+@media (scripting: none) { .dm-intro { opacity: 1; } }
+.dm-decks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 18.75rem)); justify-content: center; gap: 1.75rem; margin: 2rem 0 0; padding: 0; list-style: none; }
+.dm-deck { display: block; width: 100%; cursor: pointer; color: var(--dm-ink); }
+.dm-cover { position: relative; display: block; aspect-ratio: 2 / 3; border-radius: 18px; overflow: hidden; box-shadow: 0 14px 30px -12px rgba(30, 50, 35, 0.45); transition: transform 0.25s; }
+.dm-cover img { width: 100%; height: 100%; object-fit: cover; }
+.dm-deck:hover .dm-cover, .dm-deck:focus-visible .dm-cover { transform: translateY(-6px) rotate(-1deg); }
+.dm-badge { position: absolute; top: 12px; left: 12px; padding: 3px 12px; border-radius: 999px; font-size: 0.85rem; background: #4a7c59; color: #fff; }
+.dm-name { display: block; margin-top: 1rem; font-size: 1.4rem; font-weight: 700; }
+.dm-note { display: block; margin-top: 0.2rem; color: var(--dm-soft); }
+@media (max-width: 40rem) { .dm { padding-top: 6.5rem; } .dm-decks { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 15rem)); gap: 1rem; } .dm-name { font-size: 1.15rem; } .dm-note { font-size: 0.92rem; } .dm-badge { top: 8px; left: 8px; padding: 2px 10px; font-size: 0.78rem; } }
+@media (prefers-reduced-motion: reduce) { .dm-cover, .dm-intro[data-ready='true'] { transition: none; } }
+
+/* ---------- drawing ---------- */
+.dm-deck-name { margin-top: 1.25rem; font-size: 1.75rem; color: var(--dm-ink); outline: none; }
+.dm-mode { display: flex; width: max-content; margin: 1.1rem auto 0; padding: 4px; gap: 4px; border: 1px solid var(--dm-soft); border-radius: 999px; }
+.dm-mode button { min-height: 44px; padding: 0 1.25rem; border-radius: 999px; color: var(--dm-ink); cursor: pointer; transition: background-color 0.3s; }
+.dm-mode button[aria-pressed='true'], .dm-btn.is-main { background: var(--dm-btn); border-color: var(--dm-btn); color: #fff; }
+
+/* all lines share one grid cell and cross-fade */
+.dm-calm { display: grid; max-width: 35rem; margin: 1.6rem auto 0; font-size: 1.1rem; font-style: italic; line-height: 1.6; color: var(--dm-soft); }
+.dm-calm p { grid-area: 1 / 1; opacity: 0; transition: opacity 0.6s; }
+.dm-calm p[data-now='true'] { opacity: 1; transition-delay: 0.45s; }
+
+.dm-spread { display: grid; justify-content: center; gap: clamp(1rem, 3vw, 2.25rem); margin: 1.6rem 0 0; padding: 0; list-style: none; grid-template-columns: repeat(3, minmax(0, 16.5rem)); }
+.dm-spread[data-count='1'] { grid-template-columns: minmax(0, 18.5rem); }
+.dm-spread > li { perspective: 1400px; animation: dm-deal 0.7s cubic-bezier(0.3, 0.7, 0.2, 1) backwards; }
+@keyframes dm-deal { from { opacity: 0; transform: translateY(40px) rotate(-6deg); } }
+.dm-slot { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3.1; border-radius: 16px; cursor: pointer; transform-style: preserve-3d; transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.2, 1); }
+.dm-slot[data-open='true'] { transform: rotateY(180deg); }
+/* the cards are light paper in every theme, day and night */
+.dm-face { position: absolute; inset: 0; overflow: hidden; border: 2px solid #c9b27a; border-radius: 16px; backface-visibility: hidden; -webkit-backface-visibility: hidden; box-shadow: 0 12px 26px -12px rgba(30, 50, 35, 0.5); }
+.dm-face > img { width: 100%; height: 100%; object-fit: cover; }
+.dm-slot[data-open='false']:hover .dm-back { box-shadow: 0 0 0 4px rgba(201, 178, 122, 0.45), 0 12px 26px -12px rgba(30, 50, 35, 0.5); }
+.dm-front { transform: rotateY(180deg); display: flex; flex-direction: column; align-items: center; text-align: center; color: var(--color-forest); background: linear-gradient(180deg, #fff, #f7f3e9); }
+.dm-front:not(:has(> img)) { padding: 1rem 1rem 0.8rem; }
+.dm-clover { flex: none; width: 3.4rem; height: 3.4rem; margin: 0 auto; color: #4a7c59; }
+.dm-card-title { margin-top: 0.3rem; font-size: 1.1rem; font-weight: 700; line-height: 1.3; letter-spacing: 0.04em; text-transform: uppercase; }
+.dm-card-message { margin: auto 0; font-size: 0.97rem; line-height: 1.5; }
+.dm-card-affirmation { width: 100%; padding-top: 0.55rem; border-top: 1px solid rgba(135, 169, 107, 0.55); font-size: 0.93rem; font-style: italic; line-height: 1.4; }
+.dm-card-more { margin-top: 0.45rem; font-size: 0.85rem; text-decoration: underline; text-underline-offset: 3px; }
+
+.dm-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 1.9rem; }
+.dm-btn { min-height: 46px; padding: 0.6rem 1.5rem; border: 1.5px solid var(--dm-soft); border-radius: 999px; color: var(--dm-ink); cursor: pointer; transition: filter 0.3s; }
+.dm-btn:hover { filter: brightness(1.12); }
+.dm-btn[aria-disabled='true'] { opacity: 0.55; cursor: default; }
+.dm-hint { max-width: 40rem; margin: 0.9rem auto 0; font-size: 0.95rem; line-height: 1.6; color: var(--dm-soft); }
+.dm :focus-visible { outline: 3px solid #b8975a; outline-offset: 4px; }
+
+.dm-large { width: min(35rem, calc(100vw - 1.5rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 0; overflow-y: auto; overscroll-behavior: contain; border: 0; border-top: 6px solid var(--dm-btn); border-radius: 20px;
+  color: var(--color-forest); background: #f7f3e9; box-shadow: 0 30px 60px -20px rgba(20, 40, 28, 0.6); }
+.dm-large::backdrop { background: rgba(20, 36, 27, 0.6); backdrop-filter: blur(3px); }
+.dm-large-in { padding: 1.4rem clamp(1.1rem, 5vw, 1.8rem) 1.6rem; text-align: center; }
+.dm-large-title { margin-top: 0.4rem; font-size: 1.65rem; letter-spacing: 0.05em; text-transform: uppercase; color: inherit; }
+.dm-large-message { margin: 0.75rem 0; font-size: 1.08rem; line-height: 1.6; }
+.dm-large-letter { padding: 0.9rem 1.15rem; border-radius: 14px; background: #fff; text-align: left; line-height: 1.7; }
+.dm-large-letter h4 { margin-bottom: 0.25rem; font-size: 0.93rem; font-weight: 700; }
+.dm-large-affirmation { margin: 1rem 0 1.2rem; font-size: 1.08rem; font-style: italic; }
+.dm-large-affirmation span { display: block; font-size: 0.82rem; font-style: normal; letter-spacing: 0.1em; text-transform: uppercase; }
+.dm-large-picture { display: block; width: auto; max-width: 100%; max-height: calc(100dvh - 11rem); margin: 0 auto 1.1rem; border-radius: 14px; }
+
+@media (max-width: 62rem) {
+  .dm-spread[data-count='3'] .dm-clover { width: 2.2rem; height: 2.2rem; }
+  .dm-spread[data-count='3'] .dm-front:not(:has(> img)) { padding: 0.75rem 0.7rem 0.6rem; }
+  .dm-spread[data-count='3'] .dm-card-message { font-size: 0.9rem; line-height: 1.42; }
+  .dm-spread[data-count='3'] .dm-card-affirmation { font-size: 0.88rem; }
+}
+/* phones: three cards stacked at full size, so every line stays readable */
+@media (max-width: 47.99rem) { .dm-spread { grid-template-columns: minmax(0, 17rem); } }
+@media (prefers-reduced-motion: no-preference) { .dm-large[open] { animation: dm-pop 0.45s cubic-bezier(0.3, 0.7, 0.2, 1); } }
+@keyframes dm-pop { from { opacity: 0; transform: translateY(20px) scale(0.96); } }
+@media (prefers-reduced-motion: reduce) {
+  .dm-spread > li { animation: none; }
+  .dm-slot, .dm-calm p { transition: none; }
+  .dm-calm p { grid-area: auto; opacity: 1; }
+}

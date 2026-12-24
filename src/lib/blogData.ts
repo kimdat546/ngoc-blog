@@ -4,6 +4,7 @@ import { Entry, EntrySkeletonType } from 'contentful';
 import { Document } from '@contentful/rich-text-types';
 import { documentToPlainTextString } from '@contentful/rich-text-plain-text-renderer';
 import { stripColorSyntax } from './textColor';
+import { foldSearch, parseHashtags, type Hashtag } from './hashtags';
 
 export interface BlogPost {
   id: string;
@@ -20,6 +21,7 @@ export interface BlogPost {
   readTime: string;
   featured: boolean;
   image: string;
+  hashtags: Hashtag[];
   updatedAt: string;
 }
 
@@ -39,6 +41,7 @@ interface ContentfulBlogPost extends EntrySkeletonType {
     }, undefined, string>;
     publishDate: string;
     readTime: string;
+    hashtags?: string[];
     featuredImage?: {
       fields: {
         file: {
@@ -69,6 +72,7 @@ function transformContentfulPost(entry: any): BlogPost {
     readTime: fields.readTime,
     featured: false, // You can add a "featured" boolean field if needed
     image: imageUrl,
+    hashtags: parseHashtags(fields.hashtags),
     updatedAt: entry.sys.updatedAt,
   };
 }
@@ -85,6 +89,10 @@ export const getBlogPosts = cache(async (): Promise<BlogPost[]> => {
     return [];
   }
 });
+
+// Filtered here, not in the query: Contentful answers 400 for a field the content type doesn't have yet.
+export const getPostsByHashtag = async (key: string): Promise<BlogPost[]> =>
+  (await getBlogPosts()).filter((p) => p.hashtags.some((t) => t.key === key));
 
 export const getFeaturedPosts = async (): Promise<BlogPost[]> => {
   try {
@@ -201,7 +209,7 @@ export function toPostSummary(post: BlogPost, { withSearchText = false } = {}): 
     readTime: post.readTime,
     image: post.image,
     ...(withSearchText
-      ? { searchText: `${post.title}\n${post.excerpt}\n${post.content}`.toLowerCase() }
+      ? { searchText: foldSearch([post.title, post.excerpt, post.content, ...post.hashtags.map((t) => `#${t.label}`)].join('\n')) }
       : {}),
   };
 }

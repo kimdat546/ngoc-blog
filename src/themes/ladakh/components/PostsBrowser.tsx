@@ -5,6 +5,7 @@ import type { Category } from "@/lib/categoryData";
 import { useEffect, useMemo, useState } from "react";
 import Pager from "@/components/Pager";
 import { postsHref, usePostsPage } from "@/lib/usePostsPage";
+import { foldSearch } from "@/lib/hashtags";
 import PostCard from "./PostCard";
 import Lungta from "./Lungta";
 import Companion from "./Companion";
@@ -32,7 +33,7 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
     let list = posts;
     if (selected) list = list.filter((p) => p.category === selected.name);
     if (searchTerm) {
-      const q = searchTerm.toLowerCase();
+      const q = foldSearch(searchTerm);
       list = list.filter((p) => p.searchText?.includes(q));
     }
     return list;

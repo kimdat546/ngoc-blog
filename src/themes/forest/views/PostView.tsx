@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { BlogPost } from "@/lib/blogData";
 import { toPostSummary } from "@/lib/blogData";
 import PostContent from "@/components/PostContent";
+import HashtagList from "@/components/hashtags/HashtagList";
 import PostDisclaimer from "@/components/PostDisclaimer";
 import CommentSection from "@/components/CommentSection";
 import ReadingModeToggle from "../components/ReadingModeToggle";
@@ -49,6 +50,7 @@ export default function PostView({ post, related, excerpt }: { post: BlogPost; r
           <div className="fr-reading mx-auto max-w-[40rem] text-ink">
             <div className="mb-8 text-[1.2rem] italic leading-relaxed text-[#4a4652]">{excerpt}</div>
             <PostContent document={post.contentRichText} />
+            <HashtagList tags={post.hashtags} />
             <span className="fr-ornament mx-auto mt-14 block" aria-hidden="true" />
             <Signature className="mt-8" />
           </div>

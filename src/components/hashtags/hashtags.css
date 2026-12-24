@@ -1,0 +1,5 @@
+/* Hashtag pills. moss/sage are remapped per theme (Christmas turns them red/blue-grey). */
+.ht-list { display: flex; flex-wrap: wrap; gap: 0.55rem; margin: 2.5rem 0 0; padding: 0; list-style: none; }
+.ht-tag { display: inline-block; padding: 0.3rem 0.9rem; border-radius: 999px; font-size: 1rem; line-height: 1.5; overflow-wrap: anywhere; cursor: pointer; transition: background-color 0.3s, color 0.3s;
+  color: var(--color-moss); background: #fffdf7; border: 1px solid var(--color-sage); }
+.ht-tag:hover { background: var(--color-moss); color: #fff; }

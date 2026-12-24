@@ -82,6 +82,7 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
             )
           )}
           <Link href={ABOUT_HREF} className={linkCls('/about')}>Về mình</Link>
+          <Link href="/thong-diep-hom-nay" className={linkCls('/thong-diep-hom-nay')}>✦ Thông điệp hôm nay</Link>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
@@ -127,6 +128,7 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
                 </li>
               ))}
               <li><Link href={ABOUT_HREF} className="block py-1">Về mình</Link></li>
+              <li><Link href="/thong-diep-hom-nay" className="block py-1">✦ Thông điệp hôm nay</Link></li>
             </ul>
           </div>
         </div>

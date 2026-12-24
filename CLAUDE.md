@@ -99,6 +99,12 @@ CommentForm (Turnstile token) → /api/comments (Next, validates + hashes IP) �
 
 `sendNotification()` in `src/lib/comments.ts` → Worker `POST /notify` → `send_email` binding `EMAIL`. Sent from `blog@hypercoding.dev` (Email Routing is enabled on that zone) to the Worker secret `NOTIFY_TO`, which must be a **verified destination address** in the Cloudflare account (free on all plans). Callers can't choose the recipient; `replyTo` is set to the visitor's email so replies go to them. Don't touch the other Email Routing rules on `hypercoding.dev` — they belong to other projects.
 
+### Contact form, hashtags, daily message
+
+- **Contact** (`src/components/contact/`, section `#contact` above the footer in every theme): `/api/contact` validates, then calls the Worker's `POST /contact`, which verifies Turnstile and sends the email. `/notify` does not check Turnstile, so never send visitor input there directly. Deploy the Worker before the site.
+- **Hashtags** (`src/lib/hashtags.ts`, `/hashtag/[tag]`): optional Contentful field `hashtags` (Short text, list) on `blogPost`. Filtered in code, because Contentful answers 400 when a query names a field that doesn't exist.
+- **Thông điệp hôm nay** (`/thong-diep-hom-nay`, `src/components/messages/`): card texts in `forestCards.ts` (`draft: true` = not yet approved by Ngọc), decks in `decks.ts`. For a picture deck put `01.webp`, `02.webp`… in `public/images/messages/<id>/` and set its count; decks with no cards stay hidden. Draws are plain `Math.random`, nothing is stored.
+
 ### Homepage hero — forest (layered scene)
 
 `src/components/Hero.tsx` renders only Ngọc's handwritten hello (written on glyph by glyph with a CSS clip sweep, ~2.3 s once, static under reduced-motion; the page h1 is visually hidden) in the open sky upper left, plus a small 'cuộn xuống nha' cue, over `src/components/hero/HeroScene.tsx`: painted layers (sky → dragon → clouds → hills → wisteria tree + cat → girl + cloud pup → grass + spirit) on one stage with the 2752×1536 source aspect (`.hero-stage` in `globals.css`, cover + bottom-anchored, `--hero-focus` picks the visible part on mobile). Positions are frame-px in `hero/layout.ts`; crop boxes/sizes come from the generated `hero/heroAssets.json`. Motion uses anime.js v4 (dynamic import) + one rAF loop for parallax/wind; off under `prefers-reduced-motion`, paused when off-screen or the tab is hidden.

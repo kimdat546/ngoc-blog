@@ -74,12 +74,22 @@ export interface Notification {
   html: string;
   text?: string;
   replyTo?: string | null;
+  /** Set for messages written by visitors: the Worker checks the token before it sends anything. */
+  turnstile?: { token: string; remoteIp: string | null };
 }
 
 // Emails the blog owner via Cloudflare Email Routing (recipient is set on the Worker).
-export async function sendNotification({ subject, html, text, replyTo }: Notification) {
-  await callWorker<{ ok: true }>("/notify", {
+// /notify doesn't look at Turnstile, so visitor messages go to /contact. A Worker without that route answers
+// 404 and nothing is sent (never an unverified email).
+export async function sendNotification({ subject, html, text, replyTo, turnstile }: Notification) {
+  await callWorker<{ ok: true }>(turnstile ? "/contact" : "/notify", {
     method: "POST",
-    body: JSON.stringify({ subject, html, text, reply_to: replyTo ?? null }),
+    body: JSON.stringify({
+      subject,
+      html,
+      text,
+      reply_to: replyTo ?? null,
+      ...(turnstile ? { turnstile_token: turnstile.token, remote_ip: turnstile.remoteIp } : {}),
+    }),
   });
 }

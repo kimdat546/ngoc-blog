@@ -422,6 +422,8 @@ html[data-theme='christmas'] .btn-forest {
 .lp-frame-wrap::before { display: none; }
 .lp-frame-bow { position: absolute; top: -0.55rem; left: 50%; width: 42px; transform: translateX(-50%); z-index: 3; }
 .lp-frame-snow { position: absolute; top: calc(1.6rem - 8px); left: -4px; right: -4px; width: calc(100% + 8px); height: 15px; z-index: 2; pointer-events: none; }
+/* the corner holly must not widen the page */
+#blog.lp-wall { overflow-x: clip; }
 .lp-frame-holly { position: absolute; top: calc(1.6rem - 14px); left: -16px; width: 54px; z-index: 3; transform: rotate(-18deg); pointer-events: none; }
 .lp-frame-holly[style] { left: auto; right: -16px; transform: scaleX(-1) rotate(-18deg) !important; }
 

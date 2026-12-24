@@ -221,7 +221,7 @@ export default function LaplandScene() {
         <filter id="lp-gw" colorInterpolationFilters="sRGB"><feColorMatrix id="lp-gw-m" type="matrix" suppressHydrationWarning /></filter>
         <filter id="lp-gi" colorInterpolationFilters="sRGB"><feColorMatrix id="lp-gi-m" type="matrix" suppressHydrationWarning /></filter>
       </svg>
-      <script dangerouslySetInnerHTML={{ __html: SKY_PRE }} />
+      <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: SKY_PRE }} />
       <Stage mode="land" />
       <Stage mode="port" />
       {fallbackFx && (
