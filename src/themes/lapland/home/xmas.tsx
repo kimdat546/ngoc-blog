@@ -33,8 +33,8 @@ const SWAG = (() => {
   return { dark, mid, snow };
 })();
 
-function Swag({ i, dark }: { i: number; dark: boolean }) {
-  const baubles = [0.28, 0.5, 0.72].map((t, k) => ({ ...quad(t, 6, 50), k }));
+function Swag({ i, dark, hanger }: { i: number; dark: boolean; hanger: boolean }) {
+  const baubles = [0.28, 0.5, 0.72].map((t, k) => ({ ...quad(t, 6, 50), k })).filter((b) => !hanger || b.k !== 1);
   const bulbs = Array.from({ length: 7 }, (_, k) => ({ ...quad(0.1 + k * 0.133, 12, 66), k }));
   return (
     <g transform={`translate(${i * SW} 0)`}>
@@ -73,13 +73,14 @@ function Swag({ i, dark }: { i: number; dark: boolean }) {
   );
 }
 
-/** Spruce garland in swags with red/gold baubles and a string of warm bulbs (twinkle). */
-export function Garland({ dark = false, className = '' }: { dark?: boolean; className?: string }) {
+/** Spruce garland in swags with red/gold baubles and a string of warm bulbs (twinkle). `hanger`: the lowest
+ *  point of each swag stays free, for something else to hang there. */
+export function Garland({ dark = false, hanger = false, className = '' }: { dark?: boolean; hanger?: boolean; className?: string }) {
   const n = 12;
   return (
     <div className={`lp-garland ${className}`} aria-hidden="true">
       <svg width={n * SW} height="92" viewBox={`0 -6 ${n * SW} 92`} fill="none">
-        {Array.from({ length: n }, (_, i) => <Swag key={i} i={i} dark={dark} />)}
+        {Array.from({ length: n }, (_, i) => <Swag key={i} i={i} dark={dark} hanger={hanger} />)}
         <Bow x={n * SW} y={7} s={0.75} />
       </svg>
     </div>

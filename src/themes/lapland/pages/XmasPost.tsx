@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import type { PostSummary } from '@/lib/blogData';
 import { contentfulImageUrl } from '@/lib/gallery';
 import { formatDateVN } from '@/lib/format';
-import { Garland, Holly } from '../home/xmas';
+import { Bow, Garland, Holly } from '../home/xmas';
 import { Prop } from '../home/props';
 import SnowflakeDivider from '../blocks/SnowflakeDivider';
 import Snowfall from '../home/Snowfall';
@@ -57,25 +57,29 @@ export default function XmasPost({ post, excerpt, body, comments, related }: { p
       </section>
 
       {related.length > 0 && (
-        <section className="container mx-auto px-5 sm:px-6 max-w-5xl pb-16">
-          <h2 className="xp-h2">Đọc thêm bên lò sưởi</h2>
-          <ul className="xp-ornaments">
-            {related.map((r, i) => (
-              <li key={r.id} style={{ ['--d' as string]: `${-i * 1.3}s` }}>
-                <span className="xp-orn-string" aria-hidden="true" />
-                <Link href={`/post/${r.slug}`} className="xp-orn group">
-                  <span className="xp-orn-cap" aria-hidden="true" />
-                  <span className="xp-orn-ball">
-                    {r.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={contentfulImageUrl(r.image, 320)} alt="" loading="lazy" decoding="async" />
-                    ) : null}
-                  </span>
-                  <span className="xp-orn-title">{r.title}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <section className="xp-related" aria-labelledby="xp-related-h">
+          <h2 id="xp-related-h" className="xp-h2">Có thể bạn cũng thích</h2>
+          {/* the posts hang from the garland: one bow or swag every 220 px, same pitch as the ornaments */}
+          <div className="xp-hang">
+            <Garland hanger />
+            <ul className={`xp-ornaments is-n${related.length}`}>
+              {related.map((r, i) => (
+                <li key={r.id} style={{ ['--d' as string]: `${-i * 1.3}s` }}>
+                  <Link href={`/post/${r.slug}`} className="xp-orn group">
+                    <svg viewBox="-20 -14 40 40" className="xp-orn-bow" aria-hidden="true"><Bow /></svg>
+                    <span className="xp-orn-cap" aria-hidden="true" />
+                    <span className="xp-orn-ball">
+                      {r.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={contentfulImageUrl(r.image, 320)} alt="" loading="lazy" decoding="async" />
+                      ) : null}
+                    </span>
+                    <span className="xp-orn-title">{r.title}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         </section>
       )}
     </div>
