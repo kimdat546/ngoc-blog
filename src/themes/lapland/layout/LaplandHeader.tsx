@@ -47,7 +47,7 @@ export default function LaplandHeader({ menuCategories }: { menuCategories: Menu
           <span className="lp-brand">My Forest Blog</span>
         </Link>
 
-        <div className="hidden md:flex items-center gap-5 lg:gap-7">
+        <div className="hidden xl:flex items-center gap-7">
           <button onClick={() => go('hero')} className={item}>Trang chủ</button>
           <button onClick={() => go('about')} className={item}>Về Ngọc</button>
           {menuCategories.map((cat) =>
@@ -73,13 +73,14 @@ export default function LaplandHeader({ menuCategories }: { menuCategories: Menu
           )}
           <button onClick={() => go('blog')} className={item}>Bài mới</button>
           <button onClick={() => go('wishes')} className={item}>Lời chúc</button>
+          <Link href="/thong-diep-hom-nay" className={`${item} whitespace-nowrap`}>✦ Thông điệp hôm nay</Link>
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-        <Link href="/posts" className="hidden md:inline-flex lp-btn lp-btn-red lp-btn-sm">Tất cả bài</Link>
+        <Link href="/posts" className="hidden xl:inline-flex lp-btn lp-btn-red lp-btn-sm">Tất cả bài</Link>
         <ThemePicker current="christmas" buttonClassName={`${item} rounded-full px-2 py-1`} panelClassName="lp-dropdown lp-theme-panel" />
 
-        <button onClick={() => setOpen(!open)} className={`md:hidden ${item}`} aria-label="Mở menu" aria-expanded={open}>
+        <button onClick={() => setOpen(!open)} className={`xl:hidden ${item}`} aria-label="Mở menu" aria-expanded={open}>
           <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             {open ? (
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -92,7 +93,7 @@ export default function LaplandHeader({ menuCategories }: { menuCategories: Menu
       </nav>
 
       {open && (
-        <div className="md:hidden lp-mobile-menu">
+        <div className="xl:hidden lp-mobile-menu">
           <div className="container mx-auto px-6 py-4 flex flex-col gap-4">
             <button onClick={() => go('hero')} className="lp-nav-item text-left">Trang chủ</button>
             <button onClick={() => go('about')} className="lp-nav-item text-left">Về Ngọc</button>
@@ -110,6 +111,7 @@ export default function LaplandHeader({ menuCategories }: { menuCategories: Menu
             ))}
             <button onClick={() => go('blog')} className="lp-nav-item text-left">Bài mới</button>
             <button onClick={() => go('wishes')} className="lp-nav-item text-left">Lời chúc</button>
+            <Link href="/thong-diep-hom-nay" onClick={() => setOpen(false)} className="lp-nav-item">✦ Thông điệp hôm nay</Link>
             <Link href="/posts" onClick={() => setOpen(false)} className="lp-btn lp-btn-red text-center">Tất cả bài</Link>
           </div>
         </div>
