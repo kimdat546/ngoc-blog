@@ -27,34 +27,34 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
 
   const isHome = pathname === '/';
   const overHero = isHome && !isScrolled && !open;
-  const text = overHero ? 'text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.7)]' : 'text-page';
+  const text = overHero ? 'text-cream [text-shadow:0_1px_6px_rgba(0,0,0,0.7)]' : 'text-page';
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
+  const current = (href: string) => (isActive(href) ? ('page' as const) : undefined);
   const linkCls = (href: string) =>
     `relative whitespace-nowrap px-1 py-1 transition-colors duration-500 ${text} ${
-      isActive(href) ? 'scribble-underline' : 'hover:opacity-80'
+      isActive(href) ? 'fr-nav-on' : 'fr-nav'
     }`;
 
   return (
     <header
       className={`fixed top-0 z-50 w-full transition-[background-color,box-shadow] duration-700 ${
-        overHero ? 'bg-gradient-to-b from-black/40 to-transparent' : 'fr-header shadow-[0_1px_0_rgba(43,43,54,0.1),0_10px_24px_-18px_rgba(38,48,28,0.45)]'
+        overHero ? 'bg-gradient-to-b from-black/40 to-transparent' : 'fr-header'
       }`}
     >
       <nav className="container mx-auto flex items-center justify-between gap-4 px-5 py-3 sm:px-6" aria-label="Điều hướng chính">
         <Link href="/" className="flex shrink-0 items-center gap-2">
-          <Image src="/logo.svg" alt="" width={36} height={36} className={`size-9 ${overHero ? 'drop-shadow-md' : ''}`} />
+          <Image src="/logo.svg" alt="" width={36} height={36} className={`size-9 ${overHero ? 'fr-logo-light' : ''}`} />
           <span className={`text-lg font-semibold leading-tight ${text}`}>
             My Forest Blog
-            <span className="mt-0.5 block font-hand text-sm font-normal leading-none opacity-90">khu rừng nhỏ của Ngọc</span>
           </span>
         </Link>
 
         <div className="hidden items-center gap-5 lg:flex xl:gap-7">
-          <Link href="/" className={linkCls('/')}>Trang chủ</Link>
-          <Link href="/posts" className={linkCls('/posts')}>Bài viết</Link>
+          <Link href="/" aria-current={current('/')} className={linkCls('/')}>Trang chủ</Link>
+          <Link href="/posts" aria-current={current('/posts')} className={linkCls('/posts')}>Bài viết</Link>
           {menuCategories.map((cat) =>
             cat.children.length === 0 ? (
-              <Link key={cat.id} href={`/category/${cat.slug}`} className={linkCls(`/category/${cat.slug}`)}>
+              <Link key={cat.id} href={`/category/${cat.slug}`} aria-current={current(`/category/${cat.slug}`)} className={linkCls(`/category/${cat.slug}`)}>
                 {cat.name}
               </Link>
             ) : (
@@ -65,12 +65,12 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
                 </Link>
                 <div className="invisible absolute left-1/2 top-full -translate-x-1/2 translate-y-1 pt-3 opacity-0 transition-all duration-300 group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100">
                   <div className="fr-panel min-w-52 py-3">
-                    <Link href={`/category/${cat.slug}`} className="block px-5 py-1.5 text-sm text-ink hover:text-wisteria">
+                    <Link href={`/category/${cat.slug}`} className="block px-5 py-1.5 text-sm text-ink fr-menu-link">
                       Tất cả bài trong “{cat.name}”
                     </Link>
-                    <div className="mx-5 my-1 border-t border-dashed border-[#463e34]/25" />
+                    <div className="mx-5 my-1 border-t border-dashed border-sage/60" />
                     {cat.children.map((child) => (
-                      <Link key={child.id} href={`/category/${child.slug}`} className="block whitespace-nowrap px-5 py-1.5 text-sm text-ink hover:text-wisteria">
+                      <Link key={child.id} href={`/category/${child.slug}`} className="block whitespace-nowrap px-5 py-1.5 text-sm text-ink fr-menu-link">
                         {child.name}
                       </Link>
                     ))}
@@ -79,18 +79,18 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
               </div>
             )
           )}
-          <Link href={ABOUT_HREF} className={linkCls('/about')}>Về mình</Link>
+          <Link href={ABOUT_HREF} aria-current={current('/about')} className={linkCls('/about')}>Về mình</Link>
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
         <ThemePicker
           current="forest"
           buttonClassName={`rounded-full px-2.5 py-1.5 transition-colors duration-500 hover:bg-black/5 ${text}`}
-          panelClassName="fr-panel text-ink font-hand text-lg"
+          panelClassName="fr-panel text-ink text-lg"
         />
         <button
           onClick={() => setOpen(!open)}
-          className={`lg:hidden inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-hand text-lg ${text}`}
+          className={`lg:hidden inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-lg ${text}`}
           aria-expanded={open}
           aria-controls="mobile-menu"
         >
@@ -105,7 +105,7 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
       {open && (
         <div id="mobile-menu" className="lg:hidden px-4 pb-5">
           <div className="fr-panel mx-auto max-w-md px-6 pb-6 pt-5">
-            <p className="font-hand text-xl text-wisteria">Mục lục</p>
+            <p className="text-xl font-semibold text-ink">Mục lục</p>
             <ul className="mt-2 space-y-1 text-lg text-ink">
               <li><Link href="/" className="block py-1">Trang chủ</Link></li>
               <li><Link href="/posts" className="block py-1">Tất cả bài viết</Link></li>
@@ -113,10 +113,10 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
                 <li key={cat.id}>
                   <Link href={`/category/${cat.slug}`} className="block py-1">{cat.name}</Link>
                   {cat.children.length > 0 && (
-                    <ul className="mb-1 ml-3 border-l border-dashed border-[#463e34]/30 pl-3 text-base">
+                    <ul className="mb-1 ml-3 border-l border-dashed border-sage/60 pl-3 text-base">
                       {cat.children.map((child) => (
                         <li key={child.id}>
-                          <Link href={`/category/${child.slug}`} className="block py-1 text-[#4a4652]">{child.name}</Link>
+                          <Link href={`/category/${child.slug}`} className="block py-1 text-ink">{child.name}</Link>
                         </li>
                       ))}
                     </ul>
