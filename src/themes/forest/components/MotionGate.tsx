@@ -9,7 +9,7 @@ import { usePathname } from '@/themes/usePathname';
  *    (animation-play-state), so nothing animates off-screen.
  *  - [data-lazy] gets [data-near] about one screen ahead → background images load late.
  *  - [data-parallax] gets --p (−1…1) while on screen, one rAF per scroll, nothing
- *    under prefers-reduced-motion or reading mode.
+ *    under prefers-reduced-motion.
  */
 export default function MotionGate() {
   const pathname = usePathname();
@@ -44,7 +44,7 @@ export default function MotionGate() {
     let raf = 0;
     function update() {
       raf = 0;
-      if (reduce.matches || document.documentElement.dataset.quiet === "1") return;
+      if (reduce.matches) return;
       const vh = window.innerHeight;
       visible.forEach((el) => {
         if (!el.hasAttribute("data-parallax")) return;

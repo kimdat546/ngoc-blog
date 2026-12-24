@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { PostSummary } from "@/lib/blogData";
 import type { ThemeId } from "@/themes/registry";
 import { Footer as ForestFooter } from "@/themes/forest";
-import { PlateSpread } from "@/themes/forest/components/plates";
+import { PostGrid } from "@/themes/forest/components/plates";
 import LadakhFooter from "@/themes/ladakh/components/Footer";
 import PostCard from "@/themes/ladakh/components/PostCard";
 import { FramedCard } from "@/themes/lapland/home/FramedPosts";
@@ -32,12 +32,12 @@ export default function HashtagView({ theme, label, posts }: { theme: ThemeId; l
   return (
     <div className="min-h-screen">
       <main className="container mx-auto max-w-6xl px-5 pb-20 pt-28 sm:px-6 sm:pt-32">
-        <Link href="/posts" className="text-page-muted hover:opacity-80">← Trở về</Link>
+        <Link href="/posts" className={theme === "forest" ? "fr-back" : "text-page-muted hover:opacity-80"}>← Trở về</Link>
         <h1 className="text-page mt-6 break-words text-4xl font-semibold leading-tight sm:text-5xl">#{label}</h1>
         <p className="text-page-muted mt-3">{posts.length} bài viết</p>
         {theme === "forest" ? (
           <div className="mt-16">
-            <PlateSpread posts={posts} headingLevel={2} eager={1} notes={false} />
+            <PostGrid posts={posts} headingLevel={2} eager={1} />
           </div>
         ) : (
           <div className="mt-12 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">

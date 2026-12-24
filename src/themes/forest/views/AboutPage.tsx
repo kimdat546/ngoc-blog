@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { WisteriaScene } from "../components/Scenes";
-import { Char, type CharName, SectionTitle, Signature } from "../components/ui";
+import { Char, type CharName, SectionTitle } from "../components/ui";
 import { Dab, SpreadHead } from "../components/plates";
 import { CharacterSheet } from "./Home";
 
@@ -43,7 +43,6 @@ export default function AboutPage() {
               tự hẹn hò với chính mình: đi xe buýt, ngồi quán quen, nhấm nháp ly trà và nhìn mây.
             </p>
             <p className="mt-4">Nếu bạn đang mệt, cứ ngồi lại đây một chút nha. Khu rừng này không vội, gió vẫn thổi, trăng vẫn lên, và mọi thứ rồi sẽ ổn.</p>
-            <Signature className="mt-8" />
           </div>
         </article>
       </div>
@@ -59,7 +58,7 @@ export default function AboutPage() {
                   <Dab color={f.bg} seed={i + 2} className="absolute inset-x-[6%] bottom-0 top-[18%]" />
                   <Char name={f.char} width={f.w} className="fr-breathe relative! mb-3" />
                 </div>
-                <h3 className="text-page mt-4 text-[1.4rem] font-medium">{f.name}</h3>
+                <h3 className="text-page mt-4 text-[1.4rem] font-semibold">{f.name}</h3>
                 <p className="text-page-muted mt-1 leading-relaxed">{f.text}</p>
               </li>
             ))}
@@ -77,7 +76,7 @@ export default function AboutPage() {
                 <span className="relative text-2xl">{l.e}</span>
               </span>
               <div>
-                <h3 className="text-page font-hand text-2xl">{l.title}</h3>
+                <h3 className="text-page text-xl font-semibold">{l.title}</h3>
                 <p className="text-page-muted mt-1 leading-relaxed">{l.text}</p>
               </div>
             </li>

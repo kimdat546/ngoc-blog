@@ -74,15 +74,16 @@ export const L = {
   cat: { key: 'cat-open', x: branch.x - 640 * CS, y: branch.y + 4 - 375 * CS, w: 1183 * CS, rotate: -2 } as Placement,
   // Sits just left of the trunk, skirt sinking into the foreground grass.
   girl: { key: 'girl', x: 2275, y: BASE_Y + 55 - GIRL_H, w: GIRL_W } as Placement,
-  pup: { key: 'pup', x: 2120, y: BASE_Y - 140, w: PUP_W } as Placement,
+  pup: { key: 'pup', x: 2075, y: BASE_Y - 140, w: PUP_W } as Placement,
   // Grass crop top edge runs from row ≈250 (left) to ≈50–90 (right).
   grass: { key: 'grass', x: -70, y: 1095 - (630 - assets.layers.grass.box[1]) * (2892 / 2752), w: 2892 } as Placement,
-  spirit: { key: 'spirit', x: 600, y: 1115 + 184 - GIRL_H * 0.3 * 0.75, w: SPIRIT_W } as Placement,
+  // sits in the grass between the pup and Ngọc
+  spirit: { key: 'spirit', x: 2222, y: 1168 - SPIRIT_W * aspect('spirit'), w: SPIRIT_W } as Placement,
   // Portrait framing shows only x≈1150–1835 (sky on top, branch + cat coming
   // in from the right), so the ground characters regroup under the branch.
   girlPortrait: { key: 'girl', x: 1500, y: 1115 + 110 + 40 - GIRL_H, w: GIRL_W } as Placement,
   pupPortrait: { key: 'pup', x: 1345, y: 1115 + 110 - 100, w: PUP_W } as Placement,
-  spiritPortrait: { key: 'spirit', x: 1262, y: 1095 + 150 - GIRL_H * 0.3 * 0.62, w: SPIRIT_W } as Placement,
+  spiritPortrait: { key: 'spirit', x: 1462, y: 1282 - SPIRIT_W * aspect('spirit'), w: SPIRIT_W } as Placement,
 };
 
 /** Clip a copy of the grass to a small window in front of p (a tuft hiding its lower body). */

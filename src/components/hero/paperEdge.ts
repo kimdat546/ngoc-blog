@@ -34,7 +34,8 @@ function edgeLine(lift: number) {
   for (let x = 0; x <= EDGE_SPAN; x += 4) pts.push(`${x},${(H - depthPx(x) - lift).toFixed(1)}`);
   return pts.join(' L');
 }
-const fill = (lift: number) => `M0,${H} L${edgeLine(lift)} L${EDGE_SPAN},${H} Z`;
+// runs a little past the bottom, so the rough filter never nibbles the lower rim
+const fill = (lift: number) => `M0,${H + 8} L${edgeLine(lift)} L${EDGE_SPAN},${H + 8} Z`;
 
 /** Mask image (white = paper). */
 export function edgeMaskSvg() {
