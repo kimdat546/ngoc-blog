@@ -1,11 +1,27 @@
 import LadakhScene from '../hero/LadakhScene';
+import FlagString from './FlagString';
 import { Souvenir, souvenirAspect, widths } from '../hero/layout';
 
 // Homepage hero, theme "Sổ tay": the first page of the notebook opens on the
 // Ladakh trip — a painted scene taped onto the paper, the things a traveller
 // keeps around it, and a string of Lungta flags across the top of the page.
 
-const FLAG_BG = ['#3b6ea8', '#f6f1e3', '#b4443a', '#3f7a45', '#e8c25a'];
+const POLAROIDS: { k: Souvenir; tilt: string }[] = [
+  { k: 'pol-stupa', tilt: '3deg' },
+  { k: 'pol-tea', tilt: '-4deg' },
+  { k: 'pol-gompa', tilt: '4deg' },
+  { k: 'pol-stars', tilt: '-5deg' },
+];
+
+/** A keepsake stuck on the page with a strip of tape (same tape as the big photo). */
+function Taped({ k, w, className = '', tilt = '0deg' }: { k: Souvenir; w: number; className?: string; tilt?: string }) {
+  return (
+    <div className={`lk-taped ${className}`} style={{ rotate: tilt }}>
+      <span className="washi washi-top lk-tape" aria-hidden="true" />
+      <Keepsake k={k} w={w} />
+    </div>
+  );
+}
 
 function Keepsake({ k, w, className = '', style }: { k: Souvenir; w: number; className?: string; style?: React.CSSProperties }) {
   const ws = widths(k);
@@ -58,14 +74,7 @@ export default function HeroLadakh() {
     <section id="hero" className="lk-hero paper relative overflow-hidden">
       {/* Lungta string for the static / no-WebGL hero (the WebGL one simulates it) */}
       <div className="lk-lungta-static" aria-hidden="true">
-        <svg viewBox="0 0 1000 40" preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-10 w-full">
-          <path d="M-10 6 Q 500 46 1010 14" fill="none" stroke="#6b5f48" strokeWidth="1.4" vectorEffect="non-scaling-stroke" />
-        </svg>
-        <ul className="relative flex justify-between px-1">
-          {Array.from({ length: 22 }, (_, i) => (
-            <li key={i} className="sway lk-flag-static" style={{ background: FLAG_BG[i % 5], marginTop: `${Math.round(6 + Math.sin((Math.PI * (i + 0.5)) / 22) * 22)}px`, animationDelay: `${-((i * 1.3) % 6)}s` }} />
-          ))}
-        </ul>
+        <FlagString count={30} sag={30} height={92} />
       </div>
 
       <div className="container relative mx-auto grid items-center gap-10 lg:items-start px-5 pb-16 pt-[8.5rem] sm:px-6 lg:min-h-[min(100svh,960px)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:pb-20 lg:pt-32">
@@ -75,21 +84,19 @@ export default function HeroLadakh() {
             <div className="lk-photo">
               <LadakhScene />
             </div>
-            <figcaption className="lk-caption font-hand">Pangong, một chiều gió lộng ở Ladakh</figcaption>
+            <figcaption className="lk-caption ">Pangong, một chiều gió lộng ở Ladakh</figcaption>
           </div>
-          <span className="washi lk-tape-tl" aria-hidden="true" />
-          <span className="washi lk-tape-br" aria-hidden="true" />
-          {/* polaroids pinned on the paper under the painting (desktop), never over it */}
-          <div className="mt-5 hidden items-start justify-end gap-6 pr-4 lg:flex" aria-hidden="true">
-            <div className="lk-pinned w-[13%] -rotate-6"><span className="pin" /><Keepsake k="pol-stupa" w={120} /></div>
-            <div className="lk-pinned mt-3 w-[12%] rotate-3"><span className="pin" /><Keepsake k="pol-tea" w={110} /></div>
-            <div className="lk-pinned w-[12%] rotate-[5deg]"><span className="pin" /><Keepsake k="pol-stars" w={110} /></div>
+          <span className="washi lk-tape lk-tape-tl" aria-hidden="true" />
+          <span className="washi lk-tape lk-tape-br" aria-hidden="true" />
+          {/* four polaroids in an even row under the painting, never over it */}
+          <div className="lk-polaroids" aria-hidden="true">
+            {POLAROIDS.map((p) => <Taped key={p.k} k={p.k} w={150} tilt={p.tilt} />)}
           </div>
         </figure>
 
         {/* the words, left page */}
         <div className="relative z-20 order-2 lg:order-1 lg:pt-8">
-          <p className="mb-3 font-hand text-[2.3rem] leading-tight text-page-accent sm:text-5xl xl:text-[3.2rem]">Chào bạn, mình là <span className="whitespace-nowrap">Ngọc ^^</span></p>
+          <p className="mb-3 text-[1.65rem] leading-tight text-page-accent sm:text-[2.6rem] lg:text-4xl xl:text-[2.4rem]">Chào bạn, mình là <span className="whitespace-nowrap">Ngọc ^^</span></p>
           <h1 className="text-page mb-7 max-w-sm text-xl font-bold leading-snug sm:text-2xl xl:text-[1.7rem]">
             Nhật ký đường xa của những điều dịu dàng
           </h1>
@@ -97,13 +104,11 @@ export default function HeroLadakh() {
             Đọc chuyện của mình <span aria-hidden="true">→</span>
           </a>
 
-          {/* keepsakes under the words (desktop), in a row below everything (mobile) */}
+          {/* keepsakes under the words  */}
           <div className="lk-keepsakes" aria-hidden="true">
             <Ticket className="lk-ticket-pos" />
-            <div className="lk-pinned lk-stamp-pos"><Keepsake k="stamp" w={84} /></div>
-            <div className="lk-pinned lk-leaf-pos"><span className="pin" /><Keepsake k="leaf" w={74} /></div>
-            <div className="lk-pinned lk-mobile-only"><span className="pin" /><Keepsake k="pol-stupa" w={92} /></div>
-            <div className="lk-pinned lk-mobile-only rotate-3"><span className="pin" /><Keepsake k="pol-stars" w={92} /></div>
+            <Taped k="stamp" w={84} className="lk-stamp-pos" tilt="6deg" />
+            <Taped k="leaf" w={74} className="lk-leaf-pos" tilt="-10deg" />
           </div>
         </div>
       </div>
