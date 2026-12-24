@@ -49,17 +49,19 @@ html[data-tod='night'] .lk-stage .lk-night { display: block; }
 .lk-caption {
   padding: 0.35rem 0.2rem 0.55rem;
   text-align: right;
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   color: #4f4b57;
 }
-.lk-tape-tl { top: -0.55rem; left: -1.6rem; transform: rotate(-36deg); width: 6.5rem; z-index: 20; --tape: rgba(150, 180, 225, 0.75); }
-.lk-tape-br { top: -0.4rem; right: -1.7rem; transform: rotate(34deg); width: 6.5rem; z-index: 20; --tape: rgba(240, 210, 120, 0.75); }
-.lk-pinned { z-index: 20; }
-.lk-keepsakes > .lk-pinned { position: relative; }
-.lk-pinned .pin { top: -0.2rem; }
+/* one tape for the whole theme */
+html[data-theme='ladakh'] .washi { --tape: rgba(232, 196, 104, 0.8); }
+.washi.lk-tape-tl { top: -0.55rem; left: -1.6rem; transform: rotate(-36deg); width: 6.5rem; z-index: 20; }
+.washi.lk-tape-br { top: -0.4rem; right: -1.7rem; transform: rotate(34deg); width: 6.5rem; z-index: 20; }
+.lk-taped { position: relative; z-index: 20; }
+.lk-taped .washi.lk-tape { width: 3rem; height: 1.05rem; top: -0.5rem; }
+.lk-polaroids { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(0.6rem, 2.4vw, 2.2rem); margin-top: 2rem; padding-inline: 0.75rem; }
 .lk-keep { filter: drop-shadow(0 6px 6px rgba(60, 45, 25, 0.25)); transform-origin: 50% 10%; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .lk-keep:hover, .lk-pinned:hover .lk-keep { animation: lk-flutter 0.9s ease-in-out; }
+  .lk-keep:hover { animation: lk-flutter 0.9s ease-in-out; }
 }
 @keyframes lk-flutter {
   0%, 100% { transform: rotate(0) skewX(0); }
@@ -68,10 +70,7 @@ html[data-tod='night'] .lk-stage .lk-night { display: block; }
   80% { transform: rotate(0.7deg); }
 }
 /* static Lungta (no WebGL / reduced motion) */
-.lk-lungta-static { position: absolute; inset-inline: 0; top: 4.6rem; z-index: 4; pointer-events: none; }
-.lk-flag-static { width: clamp(1.1rem, 2.4vw, 1.9rem); aspect-ratio: 1 / 1.15; transform-origin: 50% 0; box-shadow: 1px 2px 0 rgba(0, 0, 0, 0.1); }
-.lk-flag-static:nth-child(n + 12) { display: none; }
-@media (min-width: 640px) { .lk-flag-static:nth-child(n + 12) { display: block; } }
+.lk-lungta-static { position: absolute; inset-inline: 0; top: 4rem; z-index: 4; pointer-events: none; }
 
 /* paper buttons */
 .lk-btn {
@@ -79,8 +78,8 @@ html[data-tod='night'] .lk-stage .lk-night { display: block; }
   align-items: center;
   gap: 0.5rem;
   padding: 0.7rem 1.4rem;
-  font-family: var(--font-hand);
-  font-size: 1.25rem;
+  font-size: 1.1rem;
+  font-weight: 500;
   color: #2b2b36;
   background: #fbf7ee;
   border-radius: 3px 5px 2px 4px;
@@ -102,10 +101,11 @@ html[data-tod='night'] .lk-stage .lk-night { display: block; }
   margin-top: 2.6rem;
 }
 .lk-ticket-pos { transform: rotate(-3deg); }
-.lk-stamp-pos { width: 76px; transform: rotate(6deg); margin-top: 0.4rem; }
-.lk-leaf-pos { width: 62px; transform: rotate(-14deg); }
+.lk-stamp-pos { width: 76px; margin-top: 0.4rem; }
+.lk-leaf-pos { width: 62px; }
 .lk-mobile-only { width: 84px; }
 @media (min-width: 1024px) {
+  .lk-polaroids { display: grid; }
   .lk-mobile-only { display: none; }
   .lk-stamp-pos { width: 84px; }
   .lk-leaf-pos { width: 74px; }
@@ -113,9 +113,9 @@ html[data-tod='night'] .lk-stage .lk-night { display: block; }
 @media (max-width: 639px) {
   .lk-keepsakes { gap: 0.9rem; flex-wrap: nowrap; justify-content: space-between; margin-top: 2rem; }
   .lk-keepsakes .lk-ticket { display: none; }
+  .lk-mobile-only { width: 72px; }
   .lk-stamp-pos { width: 64px; }
   .lk-leaf-pos { width: 52px; }
-  .lk-mobile-only { width: 72px; }
 }
 .lk-ticket {
   display: flex;
@@ -123,16 +123,15 @@ html[data-tod='night'] .lk-stage .lk-night { display: block; }
   background-color: #f3ead2;
   background-image: repeating-linear-gradient(90deg, rgba(106, 78, 152, 0.05) 0 2px, transparent 2px 9px);
   border-radius: 6px;
-  font-family: var(--font-hand);
   max-width: 19rem;
   mask: radial-gradient(circle 7px at calc(100% - 4.4rem) 0, #0000 98%, #000) top / 100% 51% no-repeat,
         radial-gradient(circle 7px at calc(100% - 4.4rem) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
 }
 .lk-ticket-main { padding: 0.65rem 0.9rem 0.6rem; }
-.lk-ticket-kicker { font-size: 0.85rem; letter-spacing: 0.08em; text-transform: uppercase; color: #6a4e98; }
-.lk-ticket-code { font-family: ui-serif, Georgia, serif; font-weight: 700; font-size: 1.55rem; line-height: 1; }
-.lk-ticket-city { font-size: 0.85rem; color: #4f4b57; }
-.lk-ticket-row { display: flex; gap: 0.8rem; margin-top: 0.4rem; font-size: 0.85rem; color: #4f4b57; }
+.lk-ticket-kicker { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: #6a4e98; }
+.lk-ticket-code { font-weight: 700; font-size: 1.55rem; line-height: 1; }
+.lk-ticket-city { font-size: 0.78rem; color: #4f4b57; }
+.lk-ticket-row { display: flex; gap: 0.8rem; margin-top: 0.4rem; font-size: 0.78rem; color: #4f4b57; }
 .lk-ticket-row b { color: #2b2b36; font-weight: 600; }
 .lk-ticket-stub {
   position: relative;
@@ -146,4 +145,82 @@ html[data-tod='night'] .lk-stage .lk-night { display: block; }
   padding: 0.5rem 0;
 }
 .lk-ticket-bar { width: 2.4rem; height: 2.6rem; background: repeating-linear-gradient(90deg, #2b2b36 0 2px, transparent 2px 4px, #2b2b36 4px 5px, transparent 5px 8px); opacity: 0.75; }
-.lk-ticket-stub-code { font-family: ui-serif, Georgia, serif; font-weight: 700; font-size: 0.95rem; color: #9a3b31; }
+.lk-ticket-stub-code { font-weight: 700; font-size: 0.95rem; color: #9a3b31; }
+
+/* ---------- posts: cards + category badges ---------- */
+.sheet.lk-round { border-radius: 1.1rem; }
+.sheet.lk-card { display: block; border-radius: 1.1rem; }
+/* the title link covers the card, so any spot opens the post; the badge sits above it */
+.lk-card-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; z-index: 1; }
+.lk-card:has(.lk-card-link:focus-visible) { outline: 2px dashed #6a4e98; outline-offset: 3px; }
+.lk-card-link:focus-visible { outline: none; }
+.lk-badge {
+  display: inline-block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+  padding: 0.22rem 0.8rem 0.28rem;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  box-shadow: 0 1px 3px rgba(43, 43, 54, 0.28);
+  transition: filter 0.3s, box-shadow 0.3s;
+}
+a.lk-badge:hover { filter: brightness(1.1); box-shadow: 0 2px 7px rgba(43, 43, 54, 0.4); }
+
+/* ---------- /posts search box: a string of flags from the spirit's paw to the page edge ---------- */
+.lk-search-flags { display: none; }
+@media (min-width: 1024px) {
+  .lk-search-flags { display: block; position: absolute; top: -2.7rem; left: calc(100% - 2.6rem); width: 60vw; transform: rotate(-3deg); transform-origin: 0 0; z-index: 9; pointer-events: none; }
+  .lk-search-flags > svg { width: 640px; }
+}
+
+/* ---------- category banner ---------- */
+.sheet.lk-cat-head { border-radius: 1.5rem; }
+.lk-cat-view {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 62%;
+  background: url('/images/hero-ladakh/footer-day-1600.webp') 62% 48% / auto 190%;
+  mask-image: linear-gradient(90deg, transparent, #000 75%);
+}
+html[data-tod='night'] .lk-cat-view { background-image: url('/images/hero-ladakh/footer-night-1600.webp'); }
+@media (max-width: 767px) {
+  .lk-cat-view { inset: 0 0 auto; width: 100%; height: 9rem; background-position: 62% 40%; mask-image: linear-gradient(#000 45%, transparent); }
+  .lk-cat-head > div:last-child { padding-top: 4.2rem; }
+}
+
+/* ---------- post page: text on the page itself, light paper day and night ---------- */
+html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) { --page-ink: #2b2b36; --page-muted: #4f4b57; --page-accent: #6a4e98; }
+html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) body.paper { background-color: #ebe4d5; background-image: none; }
+html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) .nb-header { background-color: rgba(246, 240, 228, 0.94); }
+html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) :focus-visible { outline-color: #6a4e98; }
+
+/* ---------- footer: the painted valley ---------- */
+.lk-foot {
+  position: relative;
+  height: clamp(41rem, 49vw, 58rem);
+  margin-top: 4rem;
+  overflow: hidden;
+  color: #fffaf0;
+  background: #1f55a0;
+  /* hand-torn top edge */
+  --edge: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 30' preserveAspectRatio='none'%3E%3Cpath d='M0 30V14l60-5 70 6 90-9 80 7 110-4 60 8 120-10 90 5 80-6 110 9 90-7 100 4 70 6 110-9 90 6 80-5 100 8 90-9 100 5v16z'/%3E%3C/svg%3E");
+  mask: var(--edge) top / 1600px 30px repeat-x, linear-gradient(#000, #000) 0 29px / 100% 100% no-repeat;
+}
+.lk-foot-art, .lk-foot-art img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.lk-foot-art img { object-fit: cover; object-position: 88% 100%; }
+html[data-tod='night'] .lk-foot-day, html:not([data-tod='night']) .lk-foot-night { display: none; }
+html[data-tod='night'] .lk-foot { background: #14264e; }
+.lk-foot-body { position: relative; height: 100%; padding-top: 5rem; padding-bottom: 1.1rem; display: flex; flex-direction: column; justify-content: space-between; text-shadow: 0 1px 8px rgba(10, 30, 70, 0.55); }
+.lk-foot-art::after { content: ''; position: absolute; inset: auto 0 0; height: 6rem; background: linear-gradient(transparent, rgba(240, 235, 222, 0.85) 65%); }
+html[data-tod='night'] .lk-foot-art::after { background: linear-gradient(transparent, rgba(24, 32, 66, 0.75) 65%); }
+.lk-foot-copy { color: #2b2b36; text-shadow: 0 0 6px rgba(235, 230, 215, 0.9); }
+html[data-tod='night'] .lk-foot-copy { color: #f3ecdb; text-shadow: 0 1px 6px rgba(10, 20, 50, 0.8); }
+@media (max-width: 640px) {
+  .lk-foot { height: 44rem; }
+  .lk-foot-body { padding-top: 3.6rem; }
+  .lk-foot-art img { object-position: 91% 100%; }
+}

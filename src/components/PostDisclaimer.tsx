@@ -33,7 +33,7 @@ export default function PostDisclaimer() {
 
         <div className="mt-5 rounded-2xl bg-cream/60 px-5 py-6 sm:px-8 text-left text-sm leading-relaxed text-forest/80 space-y-4">
           <p>
-            Chào bạn, cảm ơn bạn đã ghé thăm góc nhỏ của mình — nơi mình lưu giữ
+            Chào bạn, cảm ơn bạn đã ghé thăm góc nhỏ của mình, nơi mình lưu giữ
             những câu chuyện, trải nghiệm và những chiêm nghiệm trên hành trình
             khám phá bản thân. Mình có vài lưu ý nhỏ sau, để chúng ta có thể
             đồng hành cùng nhau một cách trọn vẹn nhất nhe:

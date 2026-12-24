@@ -47,10 +47,7 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
       <nav className="container mx-auto flex items-center justify-between gap-4 px-5 py-3 sm:px-6" aria-label="Điều hướng chính">
         <Link href="/" className="flex shrink-0 items-center gap-2">
           <Image src="/logo-ladakh.svg" alt="" width={36} height={36} className={`size-9 ${overHero ? 'drop-shadow-md' : ''}`} />
-          <span className={`text-lg font-semibold ${text}`}>
-            My Forest Blog
-            <span className="block font-hand text-sm font-normal leading-none opacity-90">nhật ký trên đường của Ngọc</span>
-          </span>
+          <span className={`text-lg font-semibold ${text}`}>My Forest Blog</span>
         </Link>
 
         <div className="hidden items-center gap-5 lg:flex xl:gap-7">
@@ -91,11 +88,11 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
         <ThemePicker
           current="ladakh"
           buttonClassName={`rounded-full px-2.5 py-1.5 transition-colors duration-500 hover:bg-black/5 ${text}`}
-          panelClassName="sheet text-ink font-hand text-lg"
+          panelClassName="sheet text-ink text-base"
         />
         <button
           onClick={() => setOpen(!open)}
-          className={`lg:hidden inline-flex items-center gap-2 rounded-full px-3 py-1.5 font-hand text-lg ${text}`}
+          className={`lg:hidden inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-base ${text}`}
           aria-expanded={open}
           aria-controls="mobile-menu"
         >
@@ -111,7 +108,7 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
         <div id="mobile-menu" className="lg:hidden px-4 pb-5">
           <div className="sheet sheet-ruled mx-auto max-w-md px-6 pb-6 pt-7" style={{ ['--tilt' as string]: '-0.4deg' }}>
             <span className="washi washi-top" aria-hidden="true" />
-            <p className="pl-6 font-hand text-xl text-wisteria">Mục lục</p>
+            <p className="pl-6 text-lg text-wisteria">Mục lục</p>
             <ul className="mt-2 space-y-1 pl-6 text-lg text-ink">
               <li><Link href="/" className="block py-1">Trang chủ</Link></li>
               <li><Link href="/posts" className="block py-1">Tất cả bài viết</Link></li>

@@ -9,6 +9,7 @@ const ASSETS = {
   catAwake: { dir: F, file: "cat-open", w: 1183, h: 1037, widths: [120, 200, 300] },
   pup: { dir: L, file: "pup", w: 1047, h: 1130, widths: [160, 240, 360] },
   spirit: { dir: L, file: "spirit-sit", w: 649, h: 1098, widths: [60, 100, 150] },
+  spiritWave: { dir: L, file: "spirit-ride-wave", w: 1073, h: 1135, widths: [60, 100, 150] },
   dragon: { dir: L, file: "dragon", w: 2589, h: 676, widths: [320, 480, 720] },
   girl: { dir: F, file: "girl", w: 1105, h: 1295, widths: [180, 300, 440] },
 } as const;

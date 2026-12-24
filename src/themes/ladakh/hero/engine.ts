@@ -5,8 +5,7 @@
  * background, gravel ledge, bike / helmet / girl / pup) with
  * time-of-day grading from ../gl/daycycle, plus hand-drawn wind strokes and
  * a few snow/dust specks that blow through with every gust. Across the page top
- * it simulates a Lungta string that flutters, blows harder near the pointer and
- * now and then releases a flag into the wind.
+ * it simulates two strings of Lungta flags that sway in a light breeze.
  */
 import { L, LAKE_SHORES, MASK_SRC, FRAME, rectOf, aspect, widths, spriteUrl, Placement, Key } from './layout';
 import { grade, vnHour, Grade } from '@/components/hero/gl/daycycle';
@@ -75,13 +74,12 @@ interface Draw {
   wave?: [number, number, number, number];
 }
 
-/** One flag string: endpoints + sag are recomputed every frame (CSS px). */
+/** One flag string: endpoints + sag in CSS px, recomputed on resize. */
 interface Rope {
-  scene: boolean; // inside the painting (graded, clipped) vs across the page
+  far: number; // 0 front string … 1 the one behind it
   n: number;
-  flags: { gone: number; back: number }[]; // gone: released (>0 → hidden), back: fade-in 0…1
-  pts: [number, number][]; // sampled rope polyline
-  a: [number, number]; b: [number, number]; sag: number; fw: number; fh: number; gap: number; colour0: number;
+  pts: [number, number][]; // sampled cord polyline
+  a: [number, number]; b: [number, number]; sag: number; fw: number; fh: number; colour0: number;
 }
 
 export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage: HTMLElement, opts: LadakhGLOptions): Promise<LadakhGLHandle | null> {
@@ -117,15 +115,15 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   gl.enableVertexAttribArray(gl.getAttribLocation(layer.p, 'aPos'));
   gl.vertexAttribPointer(gl.getAttribLocation(layer.p, 'aPos'), 2, gl.FLOAT, false, 0, 0);
 
-  // flag cloth: an 8×6 grid as indexed triangles, instanced
-  const GX = 8, GY = 6;
+  // flag cloth: a 14×8 grid as indexed triangles, instanced
+  const GX = 14, GY = 8;
   const grid: number[] = [], idx: number[] = [];
   for (let j = 0; j <= GY; j++) for (let i = 0; i <= GX; i++) grid.push(i / GX, j / GY);
   for (let j = 0; j < GY; j++) for (let i = 0; i < GX; i++) {
     const a = j * (GX + 1) + i, b = a + 1, c = a + GX + 1, d = c + 1;
     idx.push(a, b, c, b, d, c);
   }
-  const MAXF = 64;
+  const MAXF = 200;
   const STRIDE = 10; // aA(4) aB(4) aC(2)
   const flagData = new Float32Array(MAXF * STRIDE);
   const flagVao = gl.createVertexArray();
@@ -240,20 +238,15 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     canvas.height = Math.round(H * pr);
   };
 
-  // ---------- flag strings
-  const pageRope: Rope = { scene: false, n: 0, flags: [], pts: [], a: [0, 0], b: [0, 0], sag: 0, fw: 0, fh: 0, gap: 0, colour0: 0 };
-  const ropes = [pageRope];
+  // ---------- flag strings: a big one across the page and a smaller one behind it
+  const rope0 = (far: number, colour0: number): Rope => ({ far, n: 0, pts: [], a: [0, 0], b: [0, 0], sag: 0, fw: 0, fh: 0, colour0 });
+  const frontRope = rope0(0, 0), backRope = rope0(1, 2);
   const layoutRopes = () => {
-    // page: hung right under the header, a little lower in the middle
-    const fw = clamp(W * 0.028, 22, 34);
-    pageRope.fw = fw; pageRope.fh = fw * 1.15; pageRope.gap = fw * 0.42;
-    pageRope.a = [-12, headerB + 6]; pageRope.b = [W + 12, headerB + 14];
-    pageRope.sag = W < 640 ? 14 : clamp(H * 0.05, 18, 46);
-    for (const r of ropes) {
-      const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
-      const n = Math.max(2, Math.floor(len / (r.fw + r.gap)));
-      if (n !== r.n) { r.n = n; r.flags = Array.from({ length: n }, () => ({ gone: 0, back: 1 })); }
-    }
+    const small = W < 640;
+    const fw = clamp(W * 0.029, 25, 46);
+    Object.assign(frontRope, { fw, fh: fw * 1.06, a: [-14, headerB + 3], b: [W + 14, headerB + 9], sag: small ? 12 : clamp(H * 0.035, 16, 34) });
+    Object.assign(backRope, { fw: fw * 0.72, fh: fw * 0.75, a: [-14, headerB + (small ? 20 : 34)], b: [W + 14, headerB - 10], sag: small ? 8 : 16 });
+    for (const r of [frontRope, backRope]) r.n = Math.ceil(Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]) / r.fw);
   };
   const onResize = () => { measure(); resizeCanvas(); layoutRopes(); };
   onResize();
@@ -333,13 +326,6 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     return base + g + p;
   };
 
-  // ---------- released flags
-  interface Free { x: number; y: number; vx: number; vy: number; a: number; va: number; w: number; h: number; col: number; ph: number; age: number; scene: boolean }
-  const free: Free[] = [];
-  let nextRelease = rand(6, 12);
-  const forceRelease = new URLSearchParams(window.location.search).has('flag');
-  if (forceRelease) nextRelease = 2;
-
   // ---------- hand-drawn wind strokes + snow/dust specks (CSS px, inside the photo)
   interface Stroke { pts: [number, number][]; t0: number; life: number; vx: number; w: number; a: number }
   const strokes: Stroke[] = [];
@@ -384,7 +370,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
   };
 
   let shown = false;
-  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, free: 0, dragon: false, ride: false, riderWave: 0, riderAt: [0, 0] as number[], ripples: 0, strokes: 0, blink: 0, ski: false, skiRuns: 0, skiAt: [0, 0] as number[], skiPhase: '' };
+  const stats = { cap: 60, idle: false, paused: false, lowPower: false, fps: 0, ms: 0, quality: 1, inputAgo: 0, pr: 0, w: 0, h: 0, renderer, hour: 0, night: 0, flags: 0, dragon: false, ride: false, riderWave: 0, riderAt: [0, 0] as number[], ripples: 0, strokes: 0, blink: 0, ski: false, skiRuns: 0, skiAt: [0, 0] as number[], skiPhase: '' };
   (window as unknown as { __heroGL?: typeof stats }).__heroGL = stats;
 
   // camera pan: one offset per plane, near moves most (same direction for all)
@@ -443,49 +429,23 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
 
   // ---------- rope geometry + flag instances
   let nFlags = 0;
-  const pushFlag = (x: number, y: number, tang: number, blow: number, w: number, h: number, col: number, phs: number, alpha: number, wind: number) => {
-    if (nFlags >= MAXF) return;
-    const o = nFlags++ * STRIDE;
-    flagData.set([x, y, tang, blow, w, h, col, phs, alpha, wind], o);
-  };
   const ropePoint = (r: Rope, t: number, sway: number): [number, number] => {
     const x = lerp(r.a[0], r.b[0], t), y = lerp(r.a[1], r.b[1], t);
     return [x, y + Math.sin(Math.PI * t) * (r.sag + sway)];
   };
-  const buildFlags = (r: Rope, dt: number, g: Grade) => {
+  const buildFlags = (r: Rope) => {
     const start = nFlags;
-    const sway = Math.sin(clock * 0.9) * 3 + noise1(clock * 0.4 + (r.scene ? 9 : 0)) * 4;
-    const pts: [number, number][] = [];
-    for (let i = 0; i <= ROPE_SEG; i++) pts.push(ropePoint(r, i / ROPE_SEG, sway));
-    r.pts = pts;
-    const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
-    const used = r.n * (r.fw + r.gap) - r.gap;
-    const t0 = (len - used) / 2 / len;
-    for (let i = 0; i < r.n; i++) {
-      const f = r.flags[i];
-      if (f.gone > 0) { f.gone -= dt; if (f.gone <= 0) f.back = 0; continue; }
-      f.back = Math.min(1, f.back + dt / 2.5);
-      const ta = t0 + (i * (r.fw + r.gap)) / len, tb = ta + r.fw / len;
-      const [x0, y0] = ropePoint(r, ta, sway), [x1, y1] = ropePoint(r, tb, sway);
-      const tang = Math.atan2(y1 - y0, x1 - x0);
-      const w = windAt(x0) * (r.scene ? 0.8 : 1);
-      const blow = clamp(0.25 + w * 0.55 + noise1(clock * 0.8 + i * 1.7) * 0.18, 0.05, 1.45);
-      pushFlag(x0, y0, tang, blow, Math.hypot(x1 - x0, y1 - y0), r.fh, (i + r.colour0) % 5, i * 2.3 + (r.scene ? 5 : 0), f.back, w);
+    const sway = Math.sin(clock * 0.5 + r.far * 2) * 1.5;
+    r.pts = Array.from({ length: ROPE_SEG + 1 }, (_, i) => ropePoint(r, i / ROPE_SEG, sway));
+    for (let i = 0; i < r.n && nFlags < MAXF; i++) {
+      const [x0, y0] = ropePoint(r, i / r.n, sway), [x1, y1] = ropePoint(r, (i + 1) / r.n, sway);
+      const ph = i * 2.39 + r.far * 5;
+      // gentle: gusts and the pointer only add a little to a light, uneven breeze
+      const breeze = clamp(0.12 + 0.2 * windAt(x0) + 0.1 * noise1(clock * 0.35 + i * 0.6), 0, 0.62);
+      const h = r.fh * (0.95 + 0.1 * noise1(i * 3.1 + r.far * 9));
+      flagData.set([x0, y0, Math.atan2(y1 - y0, x1 - x0), breeze, Math.hypot(x1 - x0, y1 - y0) * 0.97, h, (i + r.colour0) % 5, ph, 1, r.far], nFlags++ * STRIDE);
     }
     return [start, nFlags] as const;
-  };
-
-  const releaseOne = () => {
-    const r = pageRope;
-    const cands = r.flags.map((f, i) => [f, i] as const).filter(([f]) => f.gone <= 0 && f.back >= 1);
-    if (!cands.length) return;
-    const [f, i] = cands[Math.floor(Math.random() * cands.length)];
-    const len = Math.hypot(r.b[0] - r.a[0], r.b[1] - r.a[1]);
-    const used = r.n * (r.fw + r.gap) - r.gap;
-    const ta = (len - used) / 2 / len + (i * (r.fw + r.gap)) / len;
-    const [x, y] = ropePoint(r, ta, 0);
-    free.push({ x, y, vx: rand(60, 120), vy: rand(-50, -15), a: 0, va: rand(-1.2, 1.2), w: r.fw, h: r.fh, col: (i + r.colour0) % 5, ph: rand(0, 9), age: 0, scene: r.scene });
-    f.gone = rand(7, 12);
   };
 
   // the cat's slow, irregular blink: close ~0.18 s, hold, open ~0.25 s;
@@ -540,20 +500,6 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       if (p.age > p.life) specks.splice(i, 1);
     }
 
-    // released flags: carried by the wind, tumbling, rising a little, then gone
-    nextRelease -= dt;
-    if (nextRelease <= 0) { releaseOne(); nextRelease = forceRelease ? rand(3, 5) : rand(9, 18); }
-    for (let i = free.length - 1; i >= 0; i--) {
-      const f = free[i];
-      f.age += dt;
-      const w = windAt(f.x);
-      f.vx += (w * 140 + 30 - f.vx) * Math.min(1, dt * 0.8);
-      f.vy += (-12 + Math.sin(clock * 1.3 + f.ph) * 40 - f.vy) * Math.min(1, dt * 0.9);
-      f.x += f.vx * dt; f.y += f.vy * dt;
-      f.a += (f.va + Math.sin(clock * 1.7 + f.ph) * 0.8) * dt;
-      if (f.x > W + 120 || f.y < -120 || f.age > 22) free.splice(i, 1);
-    }
-
     // ripples age out
     for (let i = ripples.length - 1; i >= 0; i--) if (clock - ripples[i].t0 > 3.2) ripples.splice(i, 1);
 
@@ -582,7 +528,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       stats.skiRuns++;
     }
     stats.ski = !!ski;
-    stats.free = free.length; stats.ripples = ripples.length; stats.strokes = strokes.length;
+    stats.ripples = ripples.length; stats.strokes = strokes.length;
     draw(g, dt);
 
     if (!shown) {
@@ -842,15 +788,10 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
 
-    // ---- flags: scene string (clipped, graded), then the page string + free flags (whole hero)
+    // ---- flags: far string, then the front one (across the whole hero)
     nFlags = 0;
-    const [p0, p1] = buildFlags(pageRope, dt, g);
-    const f0 = nFlags;
-    for (const f of free) {
-      const fade = clamp(f.age / 0.3, 0, 1) * clamp((22 - f.age) / 2, 0, 1);
-      pushFlag(f.x, f.y, f.a, clamp(Math.atan2(f.vx, 40) * 0.9, 0.2, 1.4), f.w, f.h, f.col, f.ph, fade, windAt(f.x) + 0.6);
-    }
-    const f1 = nFlags;
+    const [b0, b1] = buildFlags(backRope);
+    const [p0, p1] = buildFlags(frontRope);
     stats.flags = nFlags;
     gl.bindBuffer(gl.ARRAY_BUFFER, inst);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, flagData, 0, nFlags * STRIDE);
@@ -868,14 +809,12 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, ropeData);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, (ROPE_SEG + 1) * 2);
     };
-    const flags = (a: number, b: number, gradeK: number) => {
+    const flags = (a: number, b: number) => {
       if (b <= a) return;
       gl.useProgram(flagP.p);
       gl.uniform1f(flagP.u('uTime'), clock);
       gl.uniform2f(flagP.u('uRes'), W, H);
-      gl.uniform1f(flagP.u('uGradeK'), gradeK);
       gl.uniform1f(flagP.u('uNight'), g.night);
-      setGrade(flagP.u, g, 0.3, 0.3);
       gl.bindVertexArray(flagVao);
       // instance attributes start at instance `a`
       for (const [name, size, off] of [['aA', 4, 0], ['aB', 4, 16], ['aC', 2, 32]] as const) {
@@ -937,16 +876,18 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     };
     drawWind(night);
     gl.disable(gl.SCISSOR_TEST);
-    rope(pageRope, night > 0.5 ? [0.78, 0.74, 0.66, 0.8] : [0.42, 0.37, 0.28, 0.85], 1.5);
-    flags(p0, p1, 0);
-    flags(f0, f1, 0);
+    const cord: [number, number, number, number] = night > 0.5 ? [0.78, 0.74, 0.66, 0.8] : [0.42, 0.37, 0.28, 0.85];
+    flags(b0, b1);
+    rope(backRope, cord, 1.1);
+    flags(p0, p1);
+    rope(frontRope, cord, 1.6);
   };
 
   // ---------- run / pause (frame budget in ../gl/core)
   loop = frameLoop({
     observe: hero,
     step,
-    idle: () => !dragon && !ski && free.length === 0 && ripples.length === 0 && introT >= INTRO,
+    idle: () => !dragon && !ski && ripples.length === 0 && introT >= INTRO,
     onQuality: (q) => { quality = q; resizeCanvas(); },
     stats: stats as unknown as LoopStats,
   });

@@ -259,66 +259,70 @@ void main(){
   o = vec4(rgb * c.a, c.a) * uAlpha;
 }`;
 
-/* Lungta prayer flags: instanced cloth quads (a small grid each), CSS px.
-   Attached flags hang from the rope and blow out with the wind; released ones
-   tumble freely. Colour order blue, white, red, green, yellow. */
+/* Lungta prayer flags: instanced cloth quads (a small grid each), CSS px. Sewn side by side on
+   the cord, hanging, with soft folds; the breeze only lifts the hem. Colour order blue, white,
+   red, green, yellow. No script or print on them. */
 export const FLAG_VS = /* glsl */ `#version 300 es
 in vec2 aV;          // u across (0..1), v down (0..1)
-in vec4 aA;          // anchor css x, y; rope tangent angle; blow angle (0 = hanging, ~1.5 = streaming)
+in vec4 aA;          // anchor css x, y; cord angle; breeze 0 (still) … 1
 in vec4 aB;          // width, height, colour index, phase
-in vec2 aC;          // alpha, wind strength
+in vec2 aC;          // alpha, depth (0 front string … 1 far string)
 uniform float uTime;
 uniform vec2 uRes;
-out vec2 vUv; out float vShade; out float vA; out float vCol; out vec2 vCss; out float vPh;
+out vec2 vUv; out float vFold; out float vA; out float vCol; out float vPh; out float vFar;
 void main(){
+  float u = aV.x, v = aV.y, ph = aB.w, br = aA.w;
   vec2 tg = vec2(cos(aA.z), sin(aA.z));
-  float th = aA.w;
-  vec2 d = vec2(sin(th), cos(th));              // down, rotated toward +x by the wind
-  vec2 n = vec2(-d.y, d.x);
-  float u = aV.x, v = aV.y;
-  float w = aC.y;
-  // travelling wave down the cloth, growing away from the rope
-  float ph = v * 4.2 + u * 1.3 - uTime * (4. + 3.*w) + aB.w;
-  float amp = aB.y * (.05 + .07*w) * v;
-  vec2 p = aA.xy + tg * u * aB.x + d * v * aB.y + n * sin(ph) * amp;
-  p.y += sin(u * 3.1 + uTime*2. + aB.w) * aB.y * .03 * v; // small cross ripple
-  vCss = p;
+  // the cloth sags a little between its two sewn corners
+  vec2 p = aA.xy + tg * u * aB.x;
+  p.y += sin(3.1416 * u) * aB.y * .045;
+  // folds: vertical pleats that open toward the hem and travel slowly
+  float k = 5.2 + 2.4 * fract(ph * 1.7);
+  float a1 = u * k + ph + v * .9 - uTime * (.55 + .5 * br);
+  float a2 = u * 2.6 - ph * 2.1 - v * 1.6 + uTime * .7;
+  float z = (sin(a1) * .65 + sin(a2) * .5) * (.25 + .75 * v);
+  // breeze: the hem swings sideways + up, more toward the free lower corner
+  float swing = (br * .5 + .1 * sin(uTime * .8 + ph) + .05 * sin(uTime * 1.7 + ph * 3.)) * v * v * (.75 + .5 * u);
+  p.x += swing * aB.y;
+  p.y += v * aB.y * (1. - .32 * swing * swing) + z * aB.y * .05 * v;
+  p.x += sin(a2) * aB.x * .035 * v;
   vec2 c = p / uRes * 2. - 1.;
   gl_Position = vec4(c.x, -c.y, 0., 1.);
-  vUv = aV; vShade = cos(ph) * (.4 + .6*v); vA = aC.x; vCol = aB.z; vPh = aB.w;
+  vUv = aV; vA = aC.x; vCol = aB.z; vPh = ph; vFar = aC.y;
+  vFold = (cos(a1) * .65 + cos(a2) * .35) * (.35 + .65 * v); // slope of the folds = light
 }`;
 
 export const FLAG_FS = /* glsl */ `#version 300 es
 precision highp float;
-in vec2 vUv; in float vShade; in float vA; in float vCol; in vec2 vCss; in float vPh;
-uniform float uGradeK;  // 0 page flags (paper isn't graded) … 1 flags inside the painting
+in vec2 vUv; in float vFold; in float vA; in float vCol; in float vPh; in float vFar;
 uniform float uNight;
 ${NOISE}
-${GRADE}
 out vec4 o;
 vec3 pal(float i){
-  return i < .5 ? vec3(.23,.43,.69) : i < 1.5 ? vec3(.96,.95,.9) : i < 2.5 ? vec3(.74,.25,.21) : i < 3.5 ? vec3(.25,.5,.29) : vec3(.92,.76,.3);
+  return i < .5 ? vec3(.12,.34,.70) : i < 1.5 ? vec3(.965,.945,.89) : i < 2.5 ? vec3(.80,.17,.14) : i < 3.5 ? vec3(.13,.50,.29) : vec3(.96,.73,.13);
 }
 void main(){
   vec2 q = vUv;
-  // frayed, slightly irregular bottom + side edges
-  float fray = .9 + .1 * vnoise(vec2(q.x * 26. + vPh*7., 1.));
-  if (q.y > fray) discard;
-  float side = min(q.x, 1. - q.x);
-  float a = smoothstep(0., .025, side) * vA;
+  // worn hem with a few loose threads, slightly uneven sides
+  float n = vnoise(vec2(q.x * 9. + vPh * 7., 1.));
+  float thread = smoothstep(.62, .92, vnoise(vec2(q.x * 30. + vPh * 3., 4.)));
+  float hem = .955 + .025 * n + thread * .035;
+  float side = min(q.x, 1. - q.x) - .012 * vnoise(vec2(q.y * 22., vPh));
+  float a = smoothstep(0., .03, side) * (1. - smoothstep(hem - .035, hem, q.y)) * vA;
   if (a < .003) discard;
   vec3 c = pal(vCol);
-  // block print: a faded square + a few lines of script, never legible text
-  vec2 m = abs(q - vec2(.5, .48));
-  float frame = step(max(m.x, m.y * .8), .3) * (1. - step(max(m.x, m.y * .8), .27));
-  float lines = step(.3, fract(q.y * 7.)) * (1. - step(.42, fract(q.y * 7.))) * step(.62, vnoise(vec2(q.x * 30. + vPh, floor(q.y * 7.))));
-  float ink = max(frame * .9, lines * step(m.x, .36) * step(.12, q.y) * step(q.y, .82));
-  c = mix(c, c * .45, ink * .35);
-  // cloth: weave + light from the wave
-  c *= .9 + .06 * vnoise(q * vec2(80., 60.)) + vShade * .12;
-  c *= 1. - .1 * smoothstep(.6, 1., q.y); // weathered hem
-  vec3 g = grade(c, 1., vCss);
-  c = mix(c * (1. - .15 * uNight), g, uGradeK);
+  // each flag has faded differently in the sun
+  float age = fract(vPh * 3.77);
+  c = mix(c, vec3(dot(c, vec3(.3, .59, .11))) * .55 + .42, .05 + .16 * age * (.5 + .5 * vnoise(q * 3. + vPh)));
+  // thin cotton: light comes through the raised folds, the valleys stay deep
+  c *= 1. + vFold * (vCol > .5 && vCol < 1.5 ? .11 : .2);
+  c += max(vFold, 0.) * vec3(.10, .08, .04);
+  c *= .965 + .05 * vnoise(q * vec2(90., 12.)) + .035 * vnoise(q * vec2(14., 95.)); // weave
+  c *= 1. - .3 * (1. - smoothstep(.05, .095, q.y)); // folded over the cord and stitched
+  c *= 1. - .1 * (1. - smoothstep(0., .07, side));
+  c = mix(c, vec3(.80, .81, .80), vFar * .2);
+  c = mix(c, c * vec3(.62, .68, .86), uNight * .75);
+  a *= .97 - .1 * vFar;
   o = vec4(c * a, a);
 }`;
 
