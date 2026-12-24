@@ -150,17 +150,13 @@ html[data-theme='christmas'] .btn-forest {
   width: min(36rem, 46%);
   color: #fff;
 }
-.lp-hero-copy::before {
-  content: ''; position: absolute; inset: -2.2rem -2.6rem; z-index: -1; border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(14, 27, 46, calc(0.5 - var(--lp-night) * 0.2)), rgba(14, 27, 46, calc(0.3 - var(--lp-night) * 0.12)) 62%, transparent);
-  filter: blur(6px);
-}
 .lp-hero-kicker { color: var(--lp-frost); opacity: 0.95; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5); }
 .lp-hero-title {
   font-family: var(--font-lp-title), Georgia, serif;
   font-weight: 600; font-size: clamp(2.6rem, 1.6rem + 3.6vw, 5rem); line-height: 1.02;
   color: #fff !important; margin-top: 0.4rem;
-  text-shadow: 0 2px 18px rgba(14, 27, 46, 0.55), 0 1px 2px rgba(14, 27, 46, 0.5);
+  /* just an edge: no blur wide enough to read as a dark patch on the sky (feedback #35) */
+  text-shadow: 0 0 2px rgba(20, 45, 80, 0.7), 0 1px 3px rgba(20, 45, 80, 0.6), 0 2px 7px rgba(20, 45, 80, 0.3);
 }
 .lp-hero-sub { margin-top: 1rem; font-size: clamp(1rem, 0.92rem + 0.3vw, 1.2rem); line-height: 1.55; text-shadow: 0 1px 8px rgba(14, 27, 46, 0.7); max-width: 32rem; }
 .lp-hero-actions { margin-top: 1.6rem; display: flex; flex-wrap: wrap; gap: 0.75rem; }
@@ -462,7 +458,6 @@ html[data-theme='christmas'] .btn-forest {
 /* ================================================================== hero: short handwritten title */
 @layer components {
 .lp-hero-copy { left: max(1.25rem, 6%); top: max(6.5rem, 14%); width: min(30rem, 40%); }
-.lp-hero-copy::before { inset: -2rem -2.4rem; }
 .lp-hero-title {
   font-family: var(--font-lp-script), 'Dancing Script', cursive !important; font-weight: 700;
   font-size: clamp(3.4rem, 2rem + 4.6vw, 6.4rem); line-height: 1.12; letter-spacing: 0.005em; margin-top: 0;
