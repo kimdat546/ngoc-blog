@@ -13,7 +13,7 @@ export default function About() {
             <span className="washi washi-top" aria-hidden="true" />
             <div className="photo-frame">
               <div className="flex aspect-[4/5] items-end justify-center overflow-hidden bg-gradient-to-b from-[#cfe0ee] via-[#e9eadb] to-[#cfe0b9]">
-                <img src="/images/hero/girl-440.webp" alt="Ngọc — cô gái ngồi dưới gốc tử đằng (tranh vẽ)" width={300} height={352} loading="lazy" decoding="async" className="w-[82%] translate-y-[6%]" />
+                <img src="/images/hero/girl-440.webp" alt="Tranh vẽ Ngọc ngồi dưới gốc tử đằng" width={300} height={352} loading="lazy" decoding="async" className="w-[82%] translate-y-[6%]" />
               </div>
             </div>
             <figcaption className="pt-2 text-center font-hand text-lg text-[#4a4652]">Ngọc, dưới gốc tử đằng</figcaption>

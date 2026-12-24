@@ -24,10 +24,10 @@ export default function AboutPage() {
             <span className="washi washi-corner" aria-hidden="true" />
             <div className="photo-frame">
               <div className="relative flex aspect-[4/5] items-end justify-center overflow-hidden bg-gradient-to-b from-[#bcd3ea] via-[#e6e6d8] to-[#c8ddb0]">
-                <img src="/images/hero/girl-440.webp" alt="Ngọc — tranh vẽ cô gái ngồi trên đồi cỏ" width={340} height={398} className="w-[85%] translate-y-[5%]" />
+                <img src="/images/hero/girl-440.webp" alt="Tranh vẽ Ngọc ngồi trên đồi cỏ" width={340} height={398} className="w-[85%] translate-y-[5%]" />
               </div>
             </div>
-            <figcaption className="pt-2 text-center font-hand text-xl text-[#4a4652]">Ngọc 🍀 — trốn trong bụi hoa</figcaption>
+            <figcaption className="pt-2 text-center font-hand text-xl text-[#4a4652]">Ngọc 🍀 trốn trong bụi hoa</figcaption>
             <Companion name="pup" width={96} className="-bottom-6 -left-8" />
           </figure>
 

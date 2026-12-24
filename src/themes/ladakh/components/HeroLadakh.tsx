@@ -75,7 +75,7 @@ export default function HeroLadakh() {
             <div className="lk-photo">
               <LadakhScene />
             </div>
-            <figcaption className="lk-caption font-hand">Pangong, một chiều gió lộng — Ladakh</figcaption>
+            <figcaption className="lk-caption font-hand">Pangong, một chiều gió lộng ở Ladakh</figcaption>
           </div>
           <span className="washi lk-tape-tl" aria-hidden="true" />
           <span className="washi lk-tape-br" aria-hidden="true" />
