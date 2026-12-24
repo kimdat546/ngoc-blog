@@ -261,7 +261,8 @@ void main(){
 
 /* Lungta prayer flags: instanced cloth quads (a small grid each), CSS px. Sewn side by side on
    the cord, hanging, with soft folds; the breeze only lifts the hem. Colour order blue, white,
-   red, green, yellow. No script or print on them. */
+   red, green, yellow. The block print (wind horse, no script) comes from the painted flags
+   (flag-0…4.webp, also used by FlagString). */
 export const FLAG_VS = /* glsl */ `#version 300 es
 in vec2 aV;          // u across (0..1), v down (0..1)
 in vec4 aA;          // anchor css x, y; cord angle; breeze 0 (still) … 1
@@ -296,8 +297,14 @@ export const FLAG_FS = /* glsl */ `#version 300 es
 precision highp float;
 in vec2 vUv; in float vFold; in float vA; in float vCol; in float vPh; in float vFar;
 uniform float uNight;
+uniform sampler2D uF0, uF1, uF2, uF3, uF4;
 ${NOISE}
 out vec4 o;
+// painted cloth without its cord edge and frayed hem (both are drawn below); fixed mip: no derivatives in branches
+vec4 cloth(float i, vec2 q){
+  vec2 t = vec2(mix(.07, .93, q.x), mix(.05, .87, q.y));
+  return i < .5 ? textureLod(uF0, t, .8) : i < 1.5 ? textureLod(uF1, t, .8) : i < 2.5 ? textureLod(uF2, t, .8) : i < 3.5 ? textureLod(uF3, t, .8) : textureLod(uF4, t, .8);
+}
 vec3 pal(float i){
   return i < .5 ? vec3(.12,.34,.70) : i < 1.5 ? vec3(.965,.945,.89) : i < 2.5 ? vec3(.80,.17,.14) : i < 3.5 ? vec3(.13,.50,.29) : vec3(.96,.73,.13);
 }
@@ -310,7 +317,8 @@ void main(){
   float side = min(q.x, 1. - q.x) - .012 * vnoise(vec2(q.y * 22., vPh));
   float a = smoothstep(0., .03, side) * (1. - smoothstep(hem - .035, hem, q.y)) * vA;
   if (a < .003) discard;
-  vec3 c = pal(vCol);
+  vec4 pr = cloth(vCol, q);
+  vec3 c = mix(pal(vCol), pr.rgb / max(pr.a, .01), .8 * smoothstep(.5, 1., pr.a)); // print over the dyed cotton
   // each flag has faded differently in the sun
   float age = fract(vPh * 3.77);
   c = mix(c, vec3(dot(c, vec3(.3, .59, .11))) * .55 + .42, .05 + .16 * age * (.5 + .5 * vnoise(q * 3. + vPh)));

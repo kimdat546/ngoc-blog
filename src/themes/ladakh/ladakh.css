@@ -214,6 +214,7 @@ html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) :focus-visible { ou
 .lk-foot-art img { object-fit: cover; object-position: 88% 100%; }
 html[data-tod='night'] .lk-foot-day, html:not([data-tod='night']) .lk-foot-night { display: none; }
 html[data-tod='night'] .lk-foot { background: #14264e; }
+.lk-foot-art img.lk-lamps { inset: auto 8% 12% auto; width: clamp(100px, 12vw, 190px); height: auto; }
 .lk-foot-body { position: relative; height: 100%; padding-top: 5rem; padding-bottom: 1.1rem; display: flex; flex-direction: column; justify-content: space-between; text-shadow: 0 1px 8px rgba(10, 30, 70, 0.55); }
 .lk-foot-art::after { content: ''; position: absolute; inset: auto 0 0; height: 6rem; background: linear-gradient(transparent, rgba(240, 235, 222, 0.85) 65%); }
 html[data-tod='night'] .lk-foot-art::after { background: linear-gradient(transparent, rgba(24, 32, 66, 0.75) 65%); }

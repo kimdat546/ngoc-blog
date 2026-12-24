@@ -215,6 +215,7 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
     bg: src('bg-day', L.bg.w), 'bg-night': src('bg-night', L.bg.w), mask: MASK_SRC, ledge: src('ledge', L.ledge.w),
     'cairn-l': src('cairn-l', L.cairnL.w), 'cairn-r': src('cairn-r', L.cairnR.w), 'cat-open': src('cat-open', L.cat.w), 'cat-closed': src('cat-closed', L.cat.w),
     bike: src('bike', L.bike.w), helmet: src('helmet', L.helmet.w), girl: src('girl', L.girl.w), pup: src('pup', L.pup.w), dragon: src('dragon', L.dragon.w),
+    ...Object.fromEntries([0, 1, 2, 3, 4].map((i) => [`flag-${i}`, `/images/hero-ladakh/flag-${i}.webp`])),
     hair: '/images/hero-ladakh/girl-hair.png', shadow: contactShadow(), puff: powderPuff(), spirit: src('spirit', L.spirit.w * 1.5),
     'spirit-ride': src('spirit-ride', RIDE_W * 1.5), 'spirit-ride-wave': src('spirit-ride-wave', RIDE_W * 1.5),
     ...Object.fromEntries((['spirit-stumble', 'spirit-fallen', 'spirit-fallen-front'] as const).map((k) => [k, src(k, (assets.layers[k].box[2] / assets.layers.spirit.box[2]) * L.spirit.w * 1.5)])),
@@ -815,6 +816,12 @@ export async function startLadakhGL(hero: HTMLElement, photo: HTMLElement, stage
       gl.uniform1f(flagP.u('uTime'), clock);
       gl.uniform2f(flagP.u('uRes'), W, H);
       gl.uniform1f(flagP.u('uNight'), g.night);
+      for (let i = 0; i < 5; i++) { // units 5…9: the layers use 0…4
+        gl.activeTexture(gl.TEXTURE5 + i);
+        gl.bindTexture(gl.TEXTURE_2D, T[`flag-${i}`].t);
+        gl.uniform1i(flagP.u(`uF${i}`), 5 + i);
+      }
+      gl.activeTexture(gl.TEXTURE0);
       gl.bindVertexArray(flagVao);
       // instance attributes start at instance `a`
       for (const [name, size, off] of [['aA', 4, 0], ['aB', 4, 16], ['aC', 2, 32]] as const) {

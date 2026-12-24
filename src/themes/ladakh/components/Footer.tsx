@@ -24,6 +24,7 @@ export default function Footer() {
       <div className="lk-foot-art" aria-hidden="true">
         <Painting tod="day" />
         <Painting tod="night" />
+        <img className="lk-lamps" src="/images/hero-ladakh/butter-lamps.webp" alt="" loading="lazy" />
       </div>
       <div className="lk-foot-body container mx-auto px-5 sm:px-6">
         <div className="text-center">

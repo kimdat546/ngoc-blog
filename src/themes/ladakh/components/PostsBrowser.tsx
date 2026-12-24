@@ -8,7 +8,6 @@ import { postsHref, usePostsPage } from "@/lib/usePostsPage";
 import { foldSearch } from "@/lib/hashtags";
 import PostCard from "./PostCard";
 import Lungta from "./Lungta";
-import Companion from "./Companion";
 import FlagString from "./FlagString";
 
 // Interactive part of /posts: title, wide search box, Lungta flag filters.
@@ -49,9 +48,8 @@ export default function PostsBrowser({ posts, categories }: { posts: PostSummary
         <h1 className="text-page text-4xl font-semibold sm:text-5xl">Tất cả bài viết</h1>
 
         <div className="relative mt-16 max-w-4xl sm:mt-14">
-          {/* the wooden spirit, dressed for the cold, sits on the box; a string of flags runs from its paw */}
           <div className="lk-search-flags"><FlagString count={16} width={640} sag={0} height={52} /></div>
-          <Companion name="spiritWave" width={84} className="-top-[4.6rem] right-5 z-10 sm:right-8" />
+          <img src="/images/hero-ladakh/spirit-lungta.webp" alt="" width={78} height={112} className="absolute -top-[5.3rem] right-4 z-10 w-16 sm:-top-[6.6rem] sm:right-8 sm:w-[78px]" />
           <div className="sheet lk-round px-5 pb-5 pt-4 sm:px-7 sm:pb-6 sm:pt-5">
             <label htmlFor="post-search" className="block text-lg font-semibold text-ink">
               Tìm kiếm bài viết
