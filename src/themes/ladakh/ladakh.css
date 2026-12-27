@@ -1,8 +1,46 @@
 /* Theme "Sổ tay Ladakh" (html[data-theme="ladakh"]): the shared sketchbook base in globals.css + the Ladakh hero (.lk-*). */
 
-/* ---------- Ladakh hero ("Sổ tay"): a painting taped onto the first page ---------- */
-.lk-hero { isolation: isolate; }
-/* WebGL canvas over the whole hero: painting inside the photo, Lungta across the top */
+/* The reading page has its own light paper, even after sunset. */
+html[data-theme='ladakh'][data-tod='night']:not(:has(.lk-reading)) {
+  --page-ink: #fffdf8;
+  --page-muted: #fffaf1;
+  --page-accent: #fff1c7;
+}
+html[data-theme='ladakh'][data-tod='night'] body.paper {
+  background-color: #3d659f;
+  background-image:
+    radial-gradient(1.4px at 14% 31%, #fffdf9aa, transparent),
+    radial-gradient(1.8px at 71% 74%, #fff5dcb0, transparent),
+    radial-gradient(1.1px at 33% 13%, #fff9, transparent),
+    radial-gradient(1.5px at 59% 45%, #fff7, transparent),
+    linear-gradient(#2f5290, #3d659f 50%, #4a74ae);
+  background-size: 127px 131px, 197px 173px, 101px 79px, 157px 107px, 100% 100%;
+}
+html[data-theme='ladakh'][data-tod='night'] .nb-header { background-color: rgb(43 76 135 / 95%); }
+html[data-theme='ladakh'][data-tod='night']:not(:has(.lk-reading)) .nb-header img[src*='logo-ladakh'] {
+  padding: 2px;
+  border-radius: 50%;
+  background: #fffaf1;
+}
+
+/* ---------- Pangong ---------- */
+.lk-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: clamp(44rem, 100svh, max(54rem, 59vw));
+  color: #fffdf6;
+  --inset: max(4vw, (100vw - 88rem) / 2);
+}
+.lk-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  background: linear-gradient(105deg, #0c234bbd 4%, #10295080 28%, transparent 59%),
+              linear-gradient(transparent 80%, #0c193880);
+  pointer-events: none;
+}
 .lk-gl {
   position: absolute;
   inset: 0;
@@ -16,49 +54,39 @@
 .lk-hero[data-gl='true'] .lk-stage { visibility: hidden; }
 .lk-hero[data-gl='true'] .lk-lungta-static,
 .lk-hero[data-gl-flags='true'] .lk-lungta-static { display: none; }
-.lk-print {
-  position: relative;
-  padding: clamp(0.5rem, 1.1vw, 0.9rem) clamp(0.5rem, 1.1vw, 0.9rem) 0;
-  background: #fffdf7;
-  border-radius: 2px;
-  transform: rotate(1.2deg);
-  box-shadow: 0 1px 2px rgba(60, 45, 25, 0.15), 0 22px 36px -20px rgba(60, 45, 25, 0.55);
-}
-html[data-tod='night'] .lk-print { background: #f4efe2; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 22px 36px -18px rgba(0, 0, 0, 0.7); }
 .lk-photo {
-  position: relative;
+  position: absolute;
+  inset: 0;
   overflow: hidden;
-  aspect-ratio: 4 / 3;
   container-type: size;
   background: #2f5f8f;
 }
-@media (min-width: 1024px) { .lk-photo { aspect-ratio: 3 / 2; } }
 /* cover the photo with the 2752×1600 frame, a little slack for parallax */
 .lk-stage {
-  --fx: 0.38;
+  --fx: 0.74;
   --sw: max(103cqw, calc(103cqh * 2752 / 1600));
   position: absolute;
   width: var(--sw);
   aspect-ratio: 2752 / 1600;
   left: calc((100cqw - var(--sw)) * var(--fx));
-  top: calc((100cqh - var(--sw) * 1600 / 2752) * 0.7);
+  top: calc((100cqh - var(--sw) * 1600 / 2752) * 0.74);
 }
 @media (min-width: 1024px) { .lk-stage { --fx: 0.5; } }
 .lk-stage .lk-night { display: none; }
 html[data-tod='night'] .lk-stage .lk-night { display: block; }
-.lk-caption {
-  padding: 0.35rem 0.2rem 0.55rem;
-  text-align: right;
-  font-size: 0.95rem;
-  color: #4f4b57;
+.lk-caption, .lk-greeting, .lk-keepsakes {
+  position: absolute;
+  z-index: 7;
+  text-shadow: 0 1px 5px #071835, 0 2px 16px #07183588;
 }
+.lk-caption { right: var(--inset); bottom: 4%; font-size: 1.125rem; font-style: italic; }
+.lk-greeting { top: max(11rem, 26%); left: var(--inset); }
+.lk-greeting .lk-btn { text-shadow: none; }
+
 /* one tape for the whole theme */
 html[data-theme='ladakh'] .washi { --tape: rgba(232, 196, 104, 0.8); }
-.washi.lk-tape-tl { top: -0.55rem; left: -1.6rem; transform: rotate(-36deg); width: 6.5rem; z-index: 20; }
-.washi.lk-tape-br { top: -0.4rem; right: -1.7rem; transform: rotate(34deg); width: 6.5rem; z-index: 20; }
 .lk-taped { position: relative; z-index: 20; }
 .lk-taped .washi.lk-tape { width: 3rem; height: 1.05rem; top: -0.5rem; }
-.lk-polaroids { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(0.6rem, 2.4vw, 2.2rem); margin-top: 2rem; padding-inline: 0.75rem; }
 .lk-keep { filter: drop-shadow(0 6px 6px rgba(60, 45, 25, 0.25)); transform-origin: 50% 10%; }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .lk-keep:hover { animation: lk-flutter 0.9s ease-in-out; }
@@ -70,7 +98,7 @@ html[data-theme='ladakh'] .washi { --tape: rgba(232, 196, 104, 0.8); }
   80% { transform: rotate(0.7deg); }
 }
 /* static Lungta (no WebGL / reduced motion) */
-.lk-lungta-static { position: absolute; inset-inline: 0; top: 4rem; z-index: 4; pointer-events: none; }
+.lk-lungta-static { position: absolute; inset-inline: 0; top: 3.7rem; z-index: 8; pointer-events: none; }
 
 /* paper buttons */
 .lk-btn {
@@ -91,31 +119,42 @@ html[data-theme='ladakh'] .washi { --tape: rgba(232, 196, 104, 0.8); }
 .lk-btn-main { background: #6a4e98; color: #fff; transform: rotate(1deg); }
 .lk-btn-main:hover { background: #5b4185; }
 
-/* keepsakes */
+
+/* Scale the 465px keepsake row together and keep the motorcycle clear. */
 .lk-keepsakes {
-  position: relative;
+  left: var(--inset);
+  bottom: 4%;
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 1.1rem 1.4rem;
-  margin-top: 2.6rem;
+  align-items: center;
+  gap: 1.2rem;
+  text-shadow: none;
+  transform-origin: left bottom;
+  scale: min(1, tan(atan2(28vw, 465px)));
 }
 .lk-ticket-pos { transform: rotate(-3deg); }
-.lk-stamp-pos { width: 76px; margin-top: 0.4rem; }
+.lk-stamp-pos { width: 76px; }
 .lk-leaf-pos { width: 62px; }
-.lk-mobile-only { width: 84px; }
-@media (min-width: 1024px) {
-  .lk-polaroids { display: grid; }
-  .lk-mobile-only { display: none; }
-  .lk-stamp-pos { width: 84px; }
-  .lk-leaf-pos { width: 74px; }
+@media (max-width: 1023px) {
+  .lk-hero { min-height: clamp(49rem, 100svh, 64rem); }
+  .lk-hero::after {
+    background: linear-gradient(#07193630, #0d234db8 25%, #10295080 45%, transparent 62%, transparent 82%, #071835c9);
+  }
+  .lk-greeting { position: relative; inset: auto; padding: 9.5rem 1rem 0; text-align: center; }
+  .lk-greeting h1 { margin-inline: auto; text-wrap: balance; }
+  .lk-caption { inset: auto 1rem 4%; text-align: center; font-size: 1rem; }
+  .lk-keepsakes {
+    bottom: auto;
+    left: 50%;
+    translate: -50%;
+    margin-top: 2rem;
+    transform-origin: center top;
+    width: max-content;
+    scale: min(0.88, tan(atan2(91vw, 465px)));
+  }
 }
-@media (max-width: 639px) {
-  .lk-keepsakes { gap: 0.9rem; flex-wrap: nowrap; justify-content: space-between; margin-top: 2rem; }
-  .lk-keepsakes .lk-ticket { display: none; }
-  .lk-mobile-only { width: 72px; }
-  .lk-stamp-pos { width: 64px; }
-  .lk-leaf-pos { width: 52px; }
+@media (max-width: 374px) {
+  .lk-greeting p { font-size: 1.37rem; }
+  .lk-caption { font-size: 0.9rem; }
 }
 .lk-ticket {
   display: flex;
@@ -170,26 +209,20 @@ html[data-theme='ladakh'] .washi { --tape: rgba(232, 196, 104, 0.8); }
 }
 a.lk-badge:hover { filter: brightness(1.1); box-shadow: 0 2px 7px rgba(43, 43, 54, 0.4); }
 
-/* ---------- /posts search box: a string of flags from the spirit's paw to the page edge ---------- */
-.lk-search-flags { display: none; }
-@media (min-width: 1024px) {
-  .lk-search-flags { display: block; position: absolute; top: -2.7rem; left: calc(100% - 2.6rem); width: 60vw; transform: rotate(-3deg); transform-origin: 0 0; z-index: 9; pointer-events: none; }
-  .lk-search-flags > svg { width: 640px; }
-}
-
 /* ---------- category banner ---------- */
-.sheet.lk-cat-head { border-radius: 1.5rem; }
+.sheet.lk-cat-head { border-radius: 1.5rem; min-height: 19rem; }
 .lk-cat-view {
   position: absolute;
   inset: 0 0 0 auto;
-  width: 62%;
-  background: url('/images/hero-ladakh/footer-day-1600.webp') 62% 48% / auto 190%;
-  mask-image: linear-gradient(90deg, transparent, #000 75%);
+  width: 66%;
+  background: url('/images/hero-ladakh/pangong-candles.webp') center / 100% 100% no-repeat;
+  mask-image: linear-gradient(90deg, transparent, #000 59%);
 }
-html[data-tod='night'] .lk-cat-view { background-image: url('/images/hero-ladakh/footer-night-1600.webp'); }
+.lk-cat-info { max-width: 55%; }
 @media (max-width: 767px) {
-  .lk-cat-view { inset: 0 0 auto; width: 100%; height: 9rem; background-position: 62% 40%; mask-image: linear-gradient(#000 45%, transparent); }
-  .lk-cat-head > div:last-child { padding-top: 4.2rem; }
+  .lk-cat-view { inset: 0 0 auto; width: 100%; height: clamp(12rem, 54vw, 19rem); mask-image: linear-gradient(#000 88%, transparent); }
+  .lk-cat-head > svg { position: absolute; top: 0; }
+  .lk-cat-info { padding-top: clamp(13rem, 58vw, 20rem); max-width: none; }
 }
 
 /* ---------- post page: text on the page itself, light paper day and night ---------- */
@@ -201,7 +234,7 @@ html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) :focus-visible { ou
 /* ---------- footer: the painted valley ---------- */
 .lk-foot {
   position: relative;
-  height: clamp(41rem, 49vw, 58rem);
+  height: clamp(30rem, 49vw, 60rem);
   margin-top: 4rem;
   overflow: hidden;
   color: #fffaf0;
@@ -211,17 +244,77 @@ html[data-theme='ladakh'][data-tod='night']:has(.lk-reading) :focus-visible { ou
   mask: var(--edge) top / 1600px 30px repeat-x, linear-gradient(#000, #000) 0 29px / 100% 100% no-repeat;
 }
 .lk-foot-art, .lk-foot-art img { position: absolute; inset: 0; width: 100%; height: 100%; }
-.lk-foot-art img { object-fit: cover; object-position: 88% 100%; }
-html[data-tod='night'] .lk-foot-day, html:not([data-tod='night']) .lk-foot-night { display: none; }
-html[data-tod='night'] .lk-foot { background: #14264e; }
-.lk-foot-art img.lk-lamps { inset: auto 8% 12% auto; width: clamp(100px, 12vw, 190px); height: auto; }
-.lk-foot-body { position: relative; height: 100%; padding-top: 5rem; padding-bottom: 1.1rem; display: flex; flex-direction: column; justify-content: space-between; text-shadow: 0 1px 8px rgba(10, 30, 70, 0.55); }
-.lk-foot-art::after { content: ''; position: absolute; inset: auto 0 0; height: 6rem; background: linear-gradient(transparent, rgba(240, 235, 222, 0.85) 65%); }
-html[data-tod='night'] .lk-foot-art::after { background: linear-gradient(transparent, rgba(24, 32, 66, 0.75) 65%); }
-.lk-foot-copy { color: #2b2b36; text-shadow: 0 0 6px rgba(235, 230, 215, 0.9); }
-html[data-tod='night'] .lk-foot-copy { color: #f3ecdb; text-shadow: 0 1px 6px rgba(10, 20, 50, 0.8); }
+.lk-foot-day { object-fit: cover; object-position: 87% center; }
+html[data-tod='night'] .lk-foot-day,
+html:not([data-tod='night']) :is(.lk-foot-night, .lk-candles-cave) { display: none; }
+html[data-tod='night'] .lk-foot { background: #14264e; height: clamp(27rem, 39vw, 55rem); }
+.lk-foot-body {
+  position: relative;
+  padding-top: clamp(3.5rem, 5vw, 6rem);
+  text-shadow: 0 1px 4px #0a1e46, 0 1px 10px #0a1e46aa;
+  text-wrap: balance;
+}
+.lk-foot-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(#0c285733, #0c285736 29%, transparent 44%);
+}
+.lk-foot-body a { text-underline-offset: 4px; }
+.lk-foot-body a:hover { text-decoration: underline; }
 @media (max-width: 640px) {
-  .lk-foot { height: 44rem; }
-  .lk-foot-body { padding-top: 3.6rem; }
-  .lk-foot-art img { object-position: 91% 100%; }
+  html[data-tod='night'] .lk-foot { height: clamp(30rem, 125vw, 42rem); }
+  .lk-foot-body { padding-top: 3rem; }
+  .lk-foot-body ul { display: grid; grid-template-columns: repeat(2, max-content); }
+}
+.lk-candles {
+  position: absolute;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.lk-candles-cave { inset: auto 8% 6%; height: 21%; }
+.lk-candles-lake { inset: auto 10% 13% auto; width: 39%; height: 19%; }
+.lk-cluster { position: relative; width: 49%; }
+.lk-candles-cave .lk-cluster { width: 23%; }
+.lk-cluster::before {
+  content: '';
+  position: absolute;
+  inset: 53% -22% -25%;
+  background: radial-gradient(ellipse, #ffb039a8, #e87f1838 45%, transparent 69%);
+}
+.lk-candle {
+  position: absolute;
+  background: url('/images/hero-ladakh/beeswax.webp') center / 100% 100% no-repeat;
+  filter: drop-shadow(1px 3px 2px #3a140c8f);
+}
+.lk-candle:nth-child(even) { scale: -1 1; }
+.lk-flame {
+  position: absolute;
+  bottom: 83%;
+  left: 35%;
+  width: 30%;
+  aspect-ratio: 0.44;
+  border-radius: 65% 35% 55% 45% / 78% 78% 22% 22%;
+  background: radial-gradient(ellipse at 48% 70%, white 15%, #fff9ac 44%, #ffae29 72%);
+  box-shadow: 0 0 4px 1px #ffdf6f, 0 0 12px 5px #ffab238c, 0 0 28px 9px #ff952854;
+  transform-origin: center bottom;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .lk-flame { animation: lk-candlelight 3.8s ease-in-out infinite; }
+  .lk-candle:nth-child(odd) .lk-flame { animation-duration: 4.7s; }
+}
+@keyframes lk-candlelight {
+  0%, 100% { transform: rotate(-4deg) scaleY(1); }
+  32% { transform: rotate(7deg) scaleY(0.91); }
+  66% { transform: rotate(-2deg) scaleY(1.06); }
+}
+@media (max-width: 900px) {
+  .lk-candles-cave { inset-inline: 4%; height: 17%; }
+  .lk-candles-cave .lk-cluster { width: 38%; }
+}
+@media (max-width: 640px) {
+  .lk-candles-cave { height: 13%; }
+  .lk-candles-cave .lk-cluster { width: 45%; }
+  .lk-candles-lake { width: 49%; }
 }

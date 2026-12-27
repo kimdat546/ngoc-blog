@@ -1,7 +1,7 @@
 /* Homepage "Liên hệ" section. Layout is shared; each theme only sets the colours below. */
 .ct { --ct-bg: #2d5a3d; --ct-btn: #fdfcf8; --ct-btn-ink: #2d5a3d; --ct-btn-hover: #e6eedd;
   position: relative; overflow: hidden; scroll-margin-top: 4rem; padding: clamp(4rem, 8vw, 6.5rem) 0; background: var(--ct-bg); color: #fff; }
-.ct[data-look='ladakh'] { --ct-bg: #2c5372; --ct-btn: #e8c25a; --ct-btn-ink: #2b2b36; --ct-btn-hover: #f1d27a; }
+.ct[data-look='ladakh'] { padding-top: clamp(5.7rem, 8vw, 6.5rem); --ct-bg: #2c5372; --ct-btn: #e8c25a; --ct-btn-ink: #2b2b36; --ct-btn-hover: #f1d27a; }
 .ct[data-look='christmas'] { --ct-bg: #1e4a3a; --ct-btn: #b3263a; --ct-btn-ink: #fff; --ct-btn-hover: #8c1c2c; }
 
 .ct-in { position: relative; z-index: 2; max-width: 64rem; margin: 0 auto; padding: 0 1.25rem; }

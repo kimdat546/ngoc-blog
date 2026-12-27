@@ -5,10 +5,10 @@ import { preload } from 'react-dom';
 import { L, ORDER, FRAME, boxStyle, widths, spriteUrl, Placement, Key } from './layout';
 import { hourParam } from '@/components/hero/gl/core';
 
-/** Photo width hint: ~58vw on desktop, full width on phones. */
+// The full-bleed frame also covers tall phone screens.
 const sizes = (p: Placement) => {
-  const f = p.w / FRAME.w;
-  return `(min-width: 1024px) ${Math.round(f * 62)}vw, ${Math.round(f * 104)}vw`;
+  const scale = (p.w / FRAME.w) * 103;
+  return `max(${Math.ceil(scale)}vw, ${Math.ceil(scale * FRAME.w / FRAME.h)}vh)`;
 };
 const srcSet = (key: Key, ext: string) => widths(key).map((w) => `${spriteUrl(key, w, ext)} ${w}w`).join(', ');
 
@@ -34,7 +34,7 @@ function Layer({ p, priority, className, lazy }: { p: Placement; priority?: bool
 }
 
 /**
- * The painting inside the taped photo. Static DOM layers first (LCP-safe,
+ * The full hero painting. Static DOM layers first (LCP-safe,
  * reduced-motion, no-WebGL fallback); after idle the WebGL engine takes over
  * the whole hero (`hero` = the section) and hides these layers.
  */

@@ -58,6 +58,6 @@ export function boxStyle(p: Placement): React.CSSProperties {
   return { position: 'absolute', left: `${(x / FRAME.w) * 100}%`, top: `${(y / FRAME.h) * 100}%`, width: `${(w / FRAME.w) * 100}%`, height: `${(h / FRAME.h) * 100}%` };
 }
 
-export const SOUVENIRS = ['leaf', 'stamp', 'pol-stupa', 'pol-tea', 'pol-gompa', 'pol-stars'] as const;
+export const SOUVENIRS = ['leaf', 'stamp'] as const;
 export type Souvenir = (typeof SOUVENIRS)[number];
 export const souvenirAspect = (k: Souvenir) => aspect(k);

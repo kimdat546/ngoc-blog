@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { Category } from "@/lib/categoryData";
 import type { PostSummary } from "@/lib/blogData";
+import Candles from "../components/Candles";
 import Footer from "../components/Footer";
 import PostCard from "../components/PostCard";
 import FlagString from "../components/FlagString";
@@ -16,9 +17,9 @@ export default function CategoryView({ category, parent, children, posts }: { ca
 
         {/* Title banner: a string of Lungta flags over the painted Pangong range */}
         <header className="lk-cat-head sheet relative mt-6 overflow-hidden">
-          <div className="lk-cat-view" aria-hidden="true" />
+          <div className="lk-cat-view" aria-hidden="true"><Candles scene="lake" /></div>
           <FlagString className="relative" />
-          <div className="relative px-7 pb-9 pt-5 sm:px-12 sm:pb-11">
+          <div className="lk-cat-info relative px-7 pb-9 pt-5 sm:px-12 sm:pb-11">
             <div className="flex items-center gap-4 sm:gap-6">
               {/* the site's clover with its little flags */}
               <img src="/logo-ladakh.svg" alt="" width={72} height={72} className="size-14 shrink-0 sm:size-[4.5rem]" />

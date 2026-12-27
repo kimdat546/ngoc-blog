@@ -1,6 +1,6 @@
 /**
  * Ladakh hero on the shared WebGL runtime (../gl/core): one transparent canvas
- * over the whole hero. Inside the taped photo it composites the painting
+ * over the whole hero. Across the viewport it composites the painting
  * (Pangong day ↔ night, the lake shader masked to the sapphire water of the
  * background, gravel ledge, bike / helmet / girl / pup) with
  * time-of-day grading from ../gl/daycycle, plus hand-drawn wind strokes and

@@ -11,27 +11,14 @@ import ThemePicker from '@/themes/ThemePicker';
 
 // Menu categories are fetched on the server (root layout) so they're in the HTML.
 // Full menu from lg (1024px) up; below that a sketchbook drawer (no overflow at 768px).
-const HERO_FULL_BLEED = false;
 
 export default function Header({ menuCategories }: { menuCategories: MenuCategory[] }) {
-  const [isScrolled, setIsScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
 
-  useEffect(() => {
-    const onScroll = () => setIsScrolled(window.scrollY > 50);
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
-
   useEffect(() => setOpen(false), [pathname]);
 
-  const isHome = pathname === '/';
-  // The Ladakh hero sits on the notebook paper, so the header keeps its paper look
-  // there too (the light-on-dark variant was for the full-bleed forest painting).
-  const overHero = HERO_FULL_BLEED && isHome && !isScrolled && !open;
-  const text = overHero ? 'text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.7)]' : 'text-page';
+  const text = 'text-page';
   const isActive = (href: string) => (href === '/' ? pathname === '/' : pathname.startsWith(href));
   const linkCls = (href: string) =>
     `relative whitespace-nowrap px-1 py-1 transition-colors duration-500 ${text} ${
@@ -39,14 +26,10 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
     }`;
 
   return (
-    <header
-      className={`fixed top-0 z-50 w-full transition-[background-color,box-shadow] duration-700 ${
-        overHero ? 'bg-gradient-to-b from-black/40 to-transparent' : 'nb-header shadow-[0_1px_0_rgba(43,43,54,0.12)]'
-      }`}
-    >
+    <header className="nb-header fixed top-0 z-50 w-full shadow-[0_1px_0_rgba(43,43,54,0.12)]">
       <nav className="container mx-auto flex items-center justify-between gap-4 px-5 py-3 sm:px-6" aria-label="Điều hướng chính">
         <Link href="/" className="flex shrink-0 items-center gap-2">
-          <Image src="/logo-ladakh.svg" alt="" width={36} height={36} className={`size-9 ${overHero ? 'drop-shadow-md' : ''}`} />
+          <Image src="/logo-ladakh.svg" alt="" width={36} height={36} className="size-9" />
           <span className={`text-lg font-semibold ${text}`}>My Forest Blog</span>
         </Link>
 
@@ -100,7 +83,7 @@ export default function Header({ menuCategories }: { menuCategories: MenuCategor
           <svg className="size-6" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" viewBox="0 0 24 24" aria-hidden="true">
             {open ? <path d="M6 18L18 6M6 6l12 12" /> : <path d="M4 7c5-1 11 1 16 0M4 12c6 1 10-1 16 0M4 17c5-1 11 1 16 0" />}
           </svg>
-          {open ? 'Đóng' : 'Mục lục'}
+          <span className="max-[375px]:sr-only">{open ? 'Đóng' : 'Mục lục'}</span>
         </button>
         </div>
       </nav>
