@@ -1,14 +1,13 @@
 // Example page showing every gallery layout with real Contentful images (kept for reference; remove when no longer needed).
 import ImageGallery from "@/components/gallery/ImageGallery";
 import { assetToGalleryImage, type GalleryImage } from "@/lib/gallery";
-import client from "@/lib/contentful";
+import { getBlogPosts } from "@/lib/blogData";
 
 export const metadata = { robots: { index: false, follow: false } };
 
 export default async function DevGallery() {
-  const res = await client.getEntries({ content_type: "blogPost", limit: 100, include: 2 } as any);
-  const images = res.items
-    .flatMap((p: any) => p.fields.content?.content ?? [])
+  const images = (await getBlogPosts())
+    .flatMap((post) => post.contentRichText.content)
     .filter((n: any) => n.nodeType === "embedded-asset-block")
     .map((n: any) => assetToGalleryImage(n.data.target))
     .filter((i): i is GalleryImage => i !== null)

@@ -1,4 +1,4 @@
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { NextResponse } from "next/server";
 
 // Called by a Contentful webhook on publish/unpublish so new or edited content
@@ -11,6 +11,7 @@ export async function POST(request: Request) {
   }
 
   // Posts, categories and the header menu are shared across pages, so refresh everything.
+  revalidateTag("published");
   revalidatePath("/", "layout");
   return NextResponse.json({ revalidated: true, at: new Date().toISOString() });
 }
