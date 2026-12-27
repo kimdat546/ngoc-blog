@@ -55,5 +55,5 @@ export async function POST(request: Request) {
     return fail(`Chưa gửi được lời nhắn. Bạn thử lại sau, hoặc viết thẳng tới ${CONTACT_EMAIL} nhé`, 502);
   }
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, preview: process.env.VERCEL_ENV === "preview" });
 }

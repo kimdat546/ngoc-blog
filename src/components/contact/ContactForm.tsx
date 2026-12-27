@@ -9,7 +9,7 @@ const EMPTY = { name: "", email: "", message: "", website: "" };
 export default function ContactForm() {
   const [values, setValues] = useState(EMPTY);
   const [turnstileToken, setTurnstileToken] = useState("");
-  const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
+  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "preview">("idle");
   const [error, setError] = useState("");
   const turnstile = useRef<TurnstileHandle>(null);
   const form = useRef<HTMLFormElement>(null);
@@ -68,7 +68,7 @@ export default function ContactForm() {
         setStatus("idle");
       } else {
         setValues(EMPTY);
-        setStatus("sent");
+        setStatus((await res.json()).preview ? "preview" : "sent");
       }
     } catch {
       setError("Chưa gửi được lời nhắn, bạn thử lại nhé");
@@ -99,6 +99,7 @@ export default function ContactForm() {
       <button type="submit" disabled={status === "sending"} className="ct-send">
         {status === "sending" ? "Đang gửi..." : "Gửi lời nhắn"}
       </button>
+      {status === "preview" && <p role="status">Bản thử đã nhận lời nhắn. Không gửi email thật.</p>}
       {status === "sent" && <p role="status">Lời nhắn đã được gửi tới Ngọc. Cảm ơn bạn nhiều nhé!</p>}
       {error && <p role="alert">{error}</p>}
     </form>
