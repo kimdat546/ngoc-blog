@@ -1,7 +1,6 @@
 // Small hero characters that keep the reader company in page corners.
 // Decorative only (empty alt), lazy, hidden in reading mode (html[data-quiet]).
-// Ladakh theme: dragon / pup / spirit are the scarf versions (public/images/hero-ladakh,
-// scripts/hero-ladakh-assets.py); the black cat stays the forest one.
+// The same Lungta poodle appears on the ledge and in the portrait.
 const F = "/images/hero";
 const L = "/images/hero-ladakh";
 const ASSETS = {

@@ -28,7 +28,7 @@ export default function AboutPage() {
               </div>
             </div>
             <figcaption className="pt-2 text-center text-lg text-[#4a4652]">Ngọc 🍀 trốn trong bụi hoa</figcaption>
-            <Companion name="pup" width={96} className="-bottom-6 -left-8" />
+            <Companion name="pup" width={96} className="-bottom-6 -left-3 sm:-left-8" />
           </figure>
 
           <article className="sheet sheet-ruled relative px-8 pb-10 pt-10 sm:px-12" style={{ ["--tilt" as string]: "0.4deg" }}>
