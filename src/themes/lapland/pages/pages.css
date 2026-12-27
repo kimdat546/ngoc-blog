@@ -91,7 +91,9 @@ html[data-lp-sky='night'] .xp-spruce { filter: brightness(.62) saturate(.8); }
 .xp-hero-photo { margin: 1.5rem -.4rem 0; border-radius: 4px; overflow: hidden; aspect-ratio: 16/9; background: #e8eef4; }
 .xp-hero-photo img { width: 100%; height: 100%; object-fit: cover; }
 .xp-article { padding-top: 2.6rem; padding-bottom: 2rem; }
-.xp-excerpt { font-size: 1.15rem; color: #34465c; font-style: italic; }
+/* Defaults also cover published text without inline colour annotations. */
+.xp-excerpt { font-size: 1.15rem; color: #b91c1c; font-style: italic; }
+.xp-article .blog-quote .quote-content { color: #2d5a3d; }
 
 .xp-comments { position: relative; margin: 2rem 0 3rem; padding: 3rem 0 2.5rem;
   background: radial-gradient(ellipse at 50% 0%, rgba(201, 147, 46, .16), transparent 60%), #f1e8d8;
