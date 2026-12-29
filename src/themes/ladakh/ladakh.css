@@ -275,8 +275,8 @@ html[data-tod='night'] .lk-foot { background: #14264e; height: clamp(27rem, 39vw
 }
 .lk-candles-cave { inset: auto 8% 6%; height: 21%; }
 .lk-candles-lake { inset: auto 10% 13% auto; width: 39%; height: 19%; }
-.lk-cluster { position: relative; width: 49%; }
-.lk-candles-cave .lk-cluster { width: 23%; }
+.lk-cluster { position: relative; display: flex; align-items: flex-end; justify-content: space-between; width: 49%; }
+.lk-candles-cave .lk-cluster { width: 24%; max-width: 28rem; }
 .lk-cluster::before {
   content: '';
   position: absolute;
@@ -284,14 +284,15 @@ html[data-tod='night'] .lk-foot { background: #14264e; height: clamp(27rem, 39vw
   background: radial-gradient(ellipse, #ffb039a8, #e87f1838 45%, transparent 69%);
 }
 .lk-candle {
-  position: absolute;
-  background: url('/images/hero-ladakh/beeswax.webp') center / 100% 100% no-repeat;
+  position: relative;
+  aspect-ratio: 156 / 188;
+  background: url('/images/hero-ladakh/butter-lamp.svg') center / contain no-repeat;
   filter: drop-shadow(1px 3px 2px #3a140c8f);
 }
-.lk-candle:nth-child(even) { scale: -1 1; }
+.lk-candle:nth-child(even) .lk-flame { scale: -1 1; }
 .lk-flame {
   position: absolute;
-  bottom: 83%;
+  bottom: 88%;
   left: 35%;
   width: 30%;
   aspect-ratio: 0.44;

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-78 -151 156 188">
+  <!-- One cup from the original butter-lamps artwork. The flame sits on the oil at y = -128. -->
+  <g stroke="#5a3f33" stroke-width="6" stroke-linejoin="round">
+    <path fill="#b9873f" d="M-50 24 C-50 -4 -16 -8 -13 -42 L13 -42 C16 -8 50 -4 50 24 C20 38 -20 38 -50 24Z"/>
+    <path fill="#d9a951" stroke="none" d="M-74 -128 C-70 -60 -34 -40 0 -40 C34 -40 70 -60 74 -128Z"/>
+    <path fill="#9c6c2f" stroke="none" d="M20 -128 C22 -80 14 -50 0 -40 C34 -40 70 -60 74 -128Z"/>
+    <path fill="none" d="M-74 -128 C-70 -60 -34 -40 0 -40 C34 -40 70 -60 74 -128"/>
+    <ellipse cy="-128" rx="74" ry="19" fill="#ffe3a0"/>
+  </g>
+</svg>
